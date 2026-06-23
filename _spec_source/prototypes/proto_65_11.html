@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>جهود برو — Plate Load Test | اختبار لوحة التحميل</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#0b1730;--navy2:#152860;--navy3:#1e3a8a;
+  --gold:#c9a84c;--gold2:#e8c56a;--gold-dim:#fdf6e8;--gold-border:rgba(201,168,76,0.3);
+  --white:#ffffff;--bg:#eef0f5;--bg2:#e4e7ef;
+  --border:#dde1ea;--border2:#c5cad6;
+  --text:#0d1421;--text2:#3d4a5c;--text3:#7d8a9a;
+  --green:#155724;--green2:#1e7e34;--green-bg:#d4edda;--green-bd:#c3e6cb;
+  --red:#721c24;--red2:#c0392b;--red-bg:#f8d7da;--red-bd:#f5c6cb;
+  --blue:#0c2d6b;--blue2:#1565c0;--blue-bg:#dbeafe;--blue-bd:#93c5fd;
+  --amber:#7d3c00;--amber2:#d97706;--amber-bg:#fef3c7;--amber-bd:#fcd34d;
+  --orange:#c2410c;--orange-bg:#ffedd5;--orange-bd:#fed7aa;
+  --shadow:0 1px 3px rgba(11,23,48,.07),0 4px 12px rgba(11,23,48,.05);
+  --shadow-md:0 4px 20px rgba(11,23,48,.10);
+  --shadow-lg:0 8px 40px rgba(11,23,48,.15);
+  --r:10px;--rsm:7px;--rxs:4px;
+  --font:'Cairo',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;}
+
+/* ─── SHELL ─── */
+.shell{display:grid;grid-template-columns:420px 1fr;grid-template-rows:auto 1fr;height:100vh;}
+.topbar{grid-column:1/-1;background:var(--navy);display:flex;align-items:center;padding:0 18px;height:52px;gap:14px;border-bottom:2px solid var(--gold-border);}
+.tb-logo{width:34px;height:34px;background:rgba(201,168,76,.12);border:1px solid var(--gold-border);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.tb-name{color:var(--gold);font-size:13px;font-weight:800;}
+.tb-sub{color:rgba(255,255,255,.35);font-size:9px;}
+.tb-test{margin-right:auto;background:rgba(201,168,76,.12);border:1px solid var(--gold-border);border-radius:20px;padding:4px 14px;color:var(--gold);font-size:11px;font-weight:700;letter-spacing:.3px;}
+.tb-actions{display:flex;gap:7px;}
+
+/* ─── LEFT PANE ─── */
+.left{background:var(--white);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
+.left::-webkit-scrollbar{width:4px;}.left::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* ─── FORM SECTIONS ─── */
+.fsec{border-bottom:1px solid var(--border);}
+.fsec-hd{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;user-select:none;background:var(--bg);position:sticky;top:0;z-index:1;}
+.fsec-hd:hover{background:var(--bg2);}
+.fsec-ico{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.fsec-title{font-size:12px;font-weight:800;color:var(--text);}
+.fsec-badge{margin-right:auto;font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;}
+.fsec-arrow{color:var(--text3);font-size:11px;transition:transform .2s;}
+.fsec-arrow.open{transform:rotate(180deg);}
+.fsec-body{padding:12px 14px;display:none;}
+.fsec-body.open{display:block;}
+
+/* ─── FORM FIELDS ─── */
+.fg{margin-bottom:9px;}
+.fl{display:block;font-size:10.5px;font-weight:700;color:var(--text2);margin-bottom:3px;display:flex;align-items:center;gap:5px;}
+.fl .unit{font-weight:400;color:var(--text3);font-size:9.5px;}
+.fl .std{font-size:8.5px;color:var(--blue2);font-weight:600;background:var(--blue-bg);padding:1px 5px;border-radius:3px;font-family:var(--mono);}
+.fi,.fs,.fta{width:100%;padding:6px 10px;border-radius:var(--rsm);border:1.5px solid var(--border);font-family:var(--font);font-size:12px;color:var(--text);background:var(--white);transition:border-color .14s,box-shadow .14s;}
+.fi:focus,.fs:focus,.fta:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,168,76,.1);}
+.fi.calc{background:var(--blue-bg);color:var(--blue2);font-family:var(--mono);font-weight:600;border-color:var(--blue-bd);cursor:default;}
+.fi.good{background:var(--green-bg);color:var(--green);font-family:var(--mono);font-weight:700;border-color:var(--green-bd);}
+.fi.warn{background:var(--amber-bg);color:var(--amber2);font-family:var(--mono);font-weight:700;border-color:var(--amber-bd);}
+.fi.bad{background:var(--red-bg);color:var(--red2);font-family:var(--mono);font-weight:700;border-color:var(--red-bd);}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;}
+.fr4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;}
+.hint{font-size:9.5px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:4px;}
+
+/* ─── DATA TABLE ─── */
+.dt-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--rsm);}
+.dt{width:100%;border-collapse:collapse;font-size:11px;}
+.dt thead th{background:var(--navy);color:var(--gold);padding:6px 7px;text-align:center;font-size:9.5px;font-weight:700;border-right:1px solid rgba(255,255,255,.1);}
+.dt thead th:last-child{border-right:none;}
+.dt tbody td{padding:2px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);vertical-align:middle;}
+.dt tbody td:last-child{border-right:none;}
+.dt tbody tr:last-child td{border-bottom:none;}
+.dt tbody tr:hover td{background:#f5f7ff;}
+.dt td input{width:100%;border:none;background:transparent;font-family:var(--mono);font-size:11px;color:var(--text);text-align:center;padding:4px 5px;outline:none;}
+.dt td input:focus{background:rgba(201,168,76,.08);}
+.dt td.cc{background:var(--blue-bg);}.dt td.cc input{color:var(--blue2);font-weight:600;}
+.dt td.gc{background:var(--green-bg);}.dt td.gc input{color:var(--green);font-weight:700;}
+.dt td.rc2{background:var(--red-bg);}.dt td.rc2 input{color:var(--red2);font-weight:700;}
+.dt td.rn{background:var(--bg);text-align:center;font-size:9.5px;color:var(--text3);width:24px;}
+.dt-footer{padding:7px 10px;display:flex;gap:6px;background:var(--bg);border-top:1px solid var(--border);}
+
+/* ─── RESULT BOX ─── */
+.rbox{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);border-radius:var(--r);padding:14px;margin-bottom:12px;}
+.rbox-title{font-size:9.5px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.8px;margin-bottom:10px;text-transform:uppercase;}
+.rg{display:grid;gap:8px;}
+.rg-2{grid-template-columns:1fr 1fr;}
+.rg-4{grid-template-columns:1fr 1fr 1fr 1fr;}
+.ri{background:rgba(255,255,255,.06);border:1px solid rgba(201,168,76,.15);border-radius:8px;padding:10px;text-align:center;}
+.ri.hl{background:rgba(201,168,76,.14);border-color:var(--gold);}
+.ri.ok{background:rgba(30,126,52,.2);border-color:#4caf50;}
+.ri.ng{background:rgba(192,57,43,.2);border-color:#e57373;}
+.ri-l{font-size:9px;color:rgba(255,255,255,.45);margin-bottom:4px;line-height:1.3;}
+.ri-v{font-size:20px;font-weight:900;color:var(--gold);font-family:var(--mono);line-height:1;}
+.ri-v.ok{color:#66bb6a;}
+.ri-v.ng{color:#ef5350;}
+.ri-u{font-size:9.5px;color:rgba(255,255,255,.35);margin-top:2px;}
+
+/* ─── COMPLIANCE ─── */
+.comp{display:flex;align-items:flex-start;gap:8px;padding:8px 11px;border-radius:var(--rsm);margin-bottom:6px;font-size:11.5px;font-weight:600;line-height:1.4;}
+.comp.pass{background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd);}
+.comp.fail{background:var(--red-bg);color:var(--red2);border:1px solid var(--red-bd);}
+.comp.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-bd);}
+.comp.info{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-bd);}
+.comp-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+
+/* ─── BUTTONS ─── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:var(--rsm);font-size:12px;font-family:var(--font);font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text);transition:all .14s;white-space:nowrap;}
+.btn:hover{background:var(--bg);}
+.btn:active{transform:scale(.98);}
+.btn-navy{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+.btn-navy:hover{background:var(--navy2);}
+.btn-green{background:var(--green-bg);color:var(--green);border-color:var(--green-bd);}
+.btn-gold{background:var(--gold);color:var(--navy);border-color:var(--gold);}
+.btn-red{background:var(--red-bg);color:var(--red2);border-color:var(--red-bd);}
+.btn-sm{padding:4px 9px;font-size:11px;}
+.btn-xs{padding:3px 7px;font-size:10px;}
+
+/* ─── ACTION BAR ─── */
+.abar{padding:10px 14px;border-top:2px solid var(--border);display:flex;gap:6px;background:var(--bg);flex-shrink:0;}
+
+/* ─── RIGHT PANE ─── */
+.right{overflow-y:auto;display:flex;flex-direction:column;gap:0;}
+.right::-webkit-scrollbar{width:5px;}.right::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* ─── CHART PANEL ─── */
+.chart-panel{background:var(--white);border-bottom:1px solid var(--border);padding:16px 20px;}
+.cp-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.cp-title{font-size:13px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:8px;}
+.cp-tabs{display:flex;gap:4px;}
+.ctab{padding:4px 11px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--bg);color:var(--text2);transition:.14s;}
+.ctab.active{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+.chart-container{position:relative;}
+
+/* ─── REPORT PANEL ─── */
+.rpt-panel{flex:1;padding:0;}
+
+/* ─── A4 ─── */
+.a4-wrap{background:#d8dce6;padding:20px;min-height:500px;}
+.a4{background:#fff;max-width:760px;margin:0 auto;padding:28px 32px;font-size:10.5px;color:#111;box-shadow:0 4px 30px rgba(0,0,0,.15);border-radius:3px;}
+.a4 .rh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b1730;padding-bottom:11px;margin-bottom:14px;}
+.a4 .cn{font-size:15px;font-weight:900;color:#0b1730;}
+.a4 .cs{font-size:8.5px;color:#666;margin-bottom:1px;}
+.a4 .cg{font-size:9px;color:#c9a84c;font-weight:800;margin-top:3px;}
+.a4 .qrbox{width:52px;height:52px;flex-shrink:0;}
+.a4 .qrbox img,.a4 .qrbox canvas{width:52px!important;height:52px!important;}
+.a4 .rseq{font-family:monospace;font-size:8.5px;color:#888;text-align:center;margin-top:2px;}
+.a4 .rtc{text-align:center;margin-bottom:13px;}
+.a4 .rtn{font-size:14px;font-weight:900;color:#0b1730;}
+.a4 .rte{font-size:10px;color:#777;margin-top:1px;}
+.a4 .rsb{background:#f6f7fa;border:1px solid #e2e5ed;border-radius:5px;padding:8px 12px;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;}
+.a4 .rsi .l{font-size:8px;color:#999;}.a4 .rsi .v{font-size:10px;font-weight:800;color:#0b1730;}.a4 .rsi .v.ok{color:#1e7e34;}
+.a4 .rsh{background:#0b1730;color:#c9a84c;padding:4px 10px;font-size:9px;font-weight:800;letter-spacing:.5px;border-radius:3px;margin:10px 0 6px;}
+.a4 .rig{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px;}
+.a4 .rif .l{font-size:8px;color:#999;margin-bottom:1px;}.a4 .rif .v{font-size:10px;font-weight:700;}
+.a4 .rfb{background:#fffcf0;border:1px solid #e0c840;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .rfbt{font-size:9.5px;font-weight:800;color:#0b1730;margin-bottom:5px;}
+.a4 .rfg{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.a4 .rfr{display:flex;gap:5px;font-size:8.5px;}.a4 .rfc{font-weight:800;color:#0b1730;min-width:95px;font-family:monospace;font-size:8px;}.a4 .rfd{color:#555;}
+.a4 .fmb{background:#eef3ff;border:1px solid #b8cef8;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .fmbt{font-size:9.5px;font-weight:800;color:#0d3d91;margin-bottom:5px;}
+.a4 .fmr{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;font-size:9px;}
+.a4 .fme{font-family:monospace;font-size:10.5px;color:#0d3d91;font-weight:700;}.a4 .fmd{color:#444;}
+.a4 .rtbl{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:10px;}
+.a4 .rtbl th{background:#0b1730;color:#c9a84c;padding:5px 7px;border:1px solid #999;font-size:9px;text-align:center;}
+.a4 .rtbl td{padding:4px 7px;border:1px solid #e0e2e8;text-align:center;}
+.a4 .rtbl tr:nth-child(even) td{background:#f9fafb;}
+.a4 .rtbl td.ok{color:#1e7e34;font-weight:800;}.a4 .rtbl td.ng{color:#c0392b;font-weight:800;}
+.a4 .cb{border:1px solid #e0e2e8;border-radius:5px;padding:9px;margin-bottom:10px;background:#fafbfd;}
+.a4 .cbh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.a4 .cbt{font-size:9.5px;font-weight:800;color:#0b1730;}.a4 .cbs{font-size:8px;color:#aaa;}
+.a4 .resg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px 11px;margin-bottom:10px;}
+.a4 .resi{text-align:center;background:#fff;border-radius:4px;padding:6px;}
+.a4 .reil{font-size:8px;color:#888;margin-bottom:2px;}.a4 .reiv{font-size:13px;font-weight:900;color:#0b1730;font-family:monospace;}
+.a4 .conc{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px 12px;margin-bottom:10px;}
+.a4 .conct{font-size:9.5px;font-weight:800;color:#1e7e34;margin-bottom:4px;}
+.a4 .concc{font-size:9.5px;color:#155724;line-height:1.65;}
+.a4 .phr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;}
+.a4 .phi{height:72px;background:#f2f2f2;border:1px dashed #ddd;border-radius:3px;overflow:hidden;position:relative;}
+.a4 .phi img{width:100%;height:100%;object-fit:cover;}
+.a4 .phi-empty{display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;gap:3px;}
+.a4 .phi-ic{font-size:18px;}.a4 .phi-lb{font-size:8px;color:#aaa;}
+.a4 .srow{display:flex;justify-content:space-between;padding-top:13px;border-top:2px solid #0b1730;margin-top:15px;}
+.a4 .sbox{text-align:center;font-size:8.5px;color:#666;}
+.a4 .sline{width:110px;border-bottom:1px solid #333;margin:20px auto 4px;}
+.a4 .rftr{display:flex;justify-content:space-between;font-size:7.5px;color:#bbb;margin-top:11px;padding-top:8px;border-top:1px solid #eee;}
+
+/* ─── TOAST ─── */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:var(--gold);padding:9px 20px;border-radius:22px;font-size:12px;font-weight:700;z-index:1000;box-shadow:var(--shadow-lg);pointer-events:none;animation:tin .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes tin{from{opacity:0;transform:translateX(-50%) translateY(10px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+/* ─── PRINT ─── */
+@media print{
+  .topbar,.left,.cp-tabs,.abar,.tb-actions,button,.btn{display:none!important;}
+  .shell{display:block;height:auto;}
+  .right{overflow:visible;}
+  .a4-wrap{background:#fff;padding:0;}
+  .a4{box-shadow:none;max-width:100%;border-radius:0;}
+  @page{size:A4;margin:12mm;}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ TOPBAR ══ -->
+<header class="topbar">
+  <div class="tb-logo">
+    <svg width="20" height="20" viewBox="0 0 36 36" fill="none">
+      <rect x="7" y="3" width="22" height="30" rx="3" stroke="#c9a84c" stroke-width="1.6"/>
+      <rect x="11" y="8" width="10" height="10" rx="1.5" stroke="#c9a84c" stroke-width="1.3"/>
+      <line x1="11" y1="23" x2="25" y2="23" stroke="#c9a84c" stroke-width="1.2"/>
+      <line x1="11" y1="27" x2="25" y2="27" stroke="#c9a84c" stroke-width="1.2"/>
+    </svg>
+  </div>
+  <div>
+    <div class="tb-name">جهود برو المحدودة</div>
+    <div class="tb-sub">Juhood Pro Geotechnical Laboratory</div>
+  </div>
+  <div class="tb-test">⬇️ Plate Load Test — اختبار لوحة التحميل</div>
+  <div class="tb-actions">
+    <button class="btn btn-sm" onclick="printReport()">🖨️ طباعة التقرير</button>
+    <button class="btn btn-sm btn-navy" onclick="exportPDF()">⬇️ PDF</button>
+    <button class="btn btn-sm btn-gold" onclick="exportXLSX()">📊 Excel</button>
+    <button class="btn btn-sm btn-green" onclick="saveData()">💾 حفظ</button>
+  </div>
+</header>
+
+<!-- ══ LEFT PANE ══ -->
+<div class="left">
+
+  <!-- 1. PROJECT INFO -->
+  <div class="fsec" id="sec1">
+    <div class="fsec-hd" onclick="toggleSec('sec1')">
+      <div class="fsec-ico" style="background:#e8f0fe;">📁</div>
+      <div class="fsec-title">بيانات المشروع والعميل</div>
+      <span class="fsec-badge" style="background:#e8f0fe;color:#1565c0;">مطلوب</span>
+      <span class="fsec-arrow open" id="arr1">▼</span>
+    </div>
+    <div class="fsec-body open" id="body1">
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">رقم التقرير</label>
+          <input class="fi" id="f_seq" style="font-family:var(--mono);font-weight:700;" placeholder="JPR-2026-XXXXX">
+          <div class="hint">💡 سيُدرج في QR Code وترويسة التقرير</div>
+        </div>
+        <div class="fg">
+          <label class="fl">تاريخ الاختبار</label>
+          <input class="fi" id="f_date" type="date">
+        </div>
+      </div>
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">اسم المشروع</label>
+          <input class="fi" id="f_proj" placeholder="مشروع ...">
+        </div>
+        <div class="fg">
+          <label class="fl">اسم العميل / الجهة</label>
+          <input class="fi" id="f_client" placeholder="شركة / جهة ...">
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">الموقع الجغرافي</label>
+        <input class="fi" id="f_loc" placeholder="المدينة — الحي — الإحداثيات (اختياري)">
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">الفني المنفذ</label>
+          <input class="fi" id="f_tech" placeholder="اسم الفني">
+        </div>
+        <div class="fg">
+          <label class="fl">المهندس المشرف</label>
+          <input class="fi" id="f_eng" placeholder="م. ...">
+        </div>
+        <div class="fg">
+          <label class="fl">مدير الجودة</label>
+          <input class="fi" id="f_qm" placeholder="م. حمزة أبو تركي">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. TEST SETUP -->
+  <div class="fsec" id="sec2">
+    <div class="fsec-hd" onclick="toggleSec('sec2')">
+      <div class="fsec-ico" style="background:#fdf6e8;">⚙️</div>
+      <div class="fsec-title">إعداد الاختبار — Test Setup</div>
+      <span class="fsec-badge" style="background:#fdf6e8;color:#7a5800;">ASTM D1194</span>
+      <span class="fsec-arrow open" id="arr2">▼</span>
+    </div>
+    <div class="fsec-body open" id="body2">
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">المواصفة المعتمدة <span class="std">ASTM D1194</span></label>
+          <select class="fs" id="f_std" onchange="updateStdInfo()">
+            <option value="D1194">ASTM D1194 — Bearing Capacity of Soil</option>
+            <option value="BS1377">BS 1377-9 — In-Situ Tests</option>
+            <option value="IS1888">IS 1888 — Method of Load Test on Soils</option>
+            <option value="AASHTO">AASHTO T221</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">نوع الاختبار</label>
+          <select class="fs" id="f_testtype" onchange="calc()">
+            <option value="slow">Slow (بطيء) — رافع لكل مرحلة حتى الاستقرار</option>
+            <option value="quick">Quick (سريع) — زيادة منتظمة كل دقيقتين</option>
+          </select>
+        </div>
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">قطر اللوحة <span class="unit">(mm)</span></label>
+          <select class="fs" id="f_plate" onchange="updatePlateArea()">
+            <option value="300">300 mm (القياسي)</option>
+            <option value="450">450 mm</option>
+            <option value="600">600 mm</option>
+            <option value="750">750 mm</option>
+            <option value="custom">مخصص ...</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">قطر مخصص <span class="unit">(mm)</span></label>
+          <input class="fi" id="f_plate_custom" placeholder="—" oninput="updatePlateArea()" disabled>
+        </div>
+        <div class="fg">
+          <label class="fl">مساحة اللوحة A <span class="unit">(cm²) محسوب</span></label>
+          <input class="fi calc" id="f_area" readonly>
+        </div>
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">نظام التحميل</label>
+          <select class="fs" id="f_loadsys">
+            <option>Jack + Reaction Beam</option>
+            <option>Kentledge (أثقال)</option>
+            <option>Anchor Piles</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">سعة الـ Jack <span class="unit">(kN)</span></label>
+          <input class="fi" id="f_jackcap" value="500" oninput="calc()">
+        </div>
+        <div class="fg">
+          <label class="fl">سعة Proving Ring / Load Cell <span class="unit">(kN)</span></label>
+          <input class="fi" id="f_ringcap" value="200" oninput="calc()">
+        </div>
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">معامل Proving Ring <span class="unit">(kN/div)</span></label>
+          <input class="fi" id="f_ringfactor" value="0.1" oninput="calc()">
+          <div class="hint">💡 من شهادة معايرة الجهاز</div>
+        </div>
+        <div class="fg">
+          <label class="fl">الحمل الأولي (Seating) <span class="unit">(kN/m²)</span></label>
+          <input class="fi" id="f_seating" value="7" oninput="calc()">
+        </div>
+        <div class="fg">
+          <label class="fl">عمق الاختبار <span class="unit">(m)</span></label>
+          <input class="fi" id="f_depth" value="0.0" oninput="calc()">
+        </div>
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">نوع التربة</label>
+          <select class="fs" id="f_soiltype" onchange="calc()">
+            <option value="cohesive">Cohesive — لاصقة (طين)</option>
+            <option value="cohesionless">Cohesionless — غير لاصقة (رمل/حصى)</option>
+            <option value="mixed">Mixed — مختلطة</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">عامل الأمان المطلوب (FS)</label>
+          <select class="fs" id="f_fs" onchange="calc()">
+            <option value="2.0">2.0</option>
+            <option value="2.5" selected>2.5</option>
+            <option value="3.0">3.0</option>
+            <option value="custom">مخصص</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">الهبوط المسموح <span class="unit">(mm)</span></label>
+          <input class="fi" id="f_allowset" value="25" oninput="calc()">
+        </div>
+      </div>
+      <div id="stdInfoBox" style="background:var(--blue-bg);border:1px solid var(--blue-bd);border-radius:var(--rsm);padding:8px 11px;font-size:10.5px;color:var(--blue);margin-top:2px;"></div>
+    </div>
+  </div>
+
+  <!-- 3. DIAL GAUGES SETUP -->
+  <div class="fsec" id="sec3">
+    <div class="fsec-hd" onclick="toggleSec('sec3')">
+      <div class="fsec-ico" style="background:#f0fdf4;">📏</div>
+      <div class="fsec-title">إعداد مقاسات الهبوط — Dial Gauges</div>
+      <span class="fsec-arrow" id="arr3">▼</span>
+    </div>
+    <div class="fsec-body" id="body3">
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">عدد مقاسات الهبوط</label>
+          <select class="fs" id="f_gaugecount" onchange="updateGaugeSetup()">
+            <option value="2">2 مقاسات (الحد الأدنى)</option>
+            <option value="3">3 مقاسات (مستحسن)</option>
+            <option value="4">4 مقاسات</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">دقة المقاس <span class="unit">(mm/div)</span></label>
+          <select class="fs" id="f_gaugeprec">
+            <option value="0.01">0.01 mm/div</option>
+            <option value="0.001">0.001 mm/div</option>
+            <option value="0.025">0.025 mm/div (0.001")</option>
+          </select>
+        </div>
+      </div>
+      <div id="gaugeSetupArea"></div>
+    </div>
+  </div>
+
+  <!-- 4. LOAD DATA -->
+  <div class="fsec" id="sec4">
+    <div class="fsec-hd" onclick="toggleSec('sec4')">
+      <div class="fsec-ico" style="background:#fff7ed;">📊</div>
+      <div class="fsec-title">بيانات التحميل والهبوط</div>
+      <span class="fsec-badge" style="background:#fff7ed;color:#c2410c;" id="sec4badge">0 قراءة</span>
+      <span class="fsec-arrow open" id="arr4">▼</span>
+    </div>
+    <div class="fsec-body open" id="body4">
+      <div class="fr2" style="margin-bottom:9px;">
+        <div class="fg">
+          <label class="fl">خطوة التحميل <span class="unit">(kN/m²)</span></label>
+          <input class="fi" id="f_loadstep" value="25" oninput="calc()">
+          <div class="hint">💡 عادةً 1/5 الحمل المتوقع للفشل</div>
+        </div>
+        <div class="fg">
+          <label class="fl">وقت الاستقرار <span class="unit">(دقيقة)</span></label>
+          <input class="fi" id="f_stabletime" value="30">
+          <div class="hint">💡 أو حتى هبوط ≤ 0.02mm/ساعة</div>
+        </div>
+      </div>
+
+      <div class="dt-wrap">
+        <table class="dt" id="mainTable">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:22px;">#</th>
+              <th rowspan="2">قراءة<br>Ring/Cell<br><span style="font-weight:400;font-size:8px;">(div)</span></th>
+              <th rowspan="2">حمل إجمالي<br><span style="font-weight:400;font-size:8px;">(kN) محسوب</span></th>
+              <th rowspan="2">ضغط<br>q (kN/m²)<br><span style="font-weight:400;font-size:8px;">محسوب</span></th>
+              <th id="gaugeCols" colspan="4">قراءات مقاسات الهبوط (div)</th>
+              <th rowspan="2">متوسط<br>هبوط<br><span style="font-weight:400;font-size:8px;">(mm) محسوب</span></th>
+              <th rowspan="2">Ks<br><span style="font-weight:400;font-size:8px;">kN/m³</span></th>
+              <th rowspan="2">ملاحظة</th>
+            </tr>
+            <tr id="gaugeSubHeaders"></tr>
+          </thead>
+          <tbody id="mainBody"></tbody>
+        </table>
+      </div>
+      <div class="dt-footer">
+        <button class="btn btn-sm" onclick="addRow()">＋ إضافة قراءة</button>
+        <button class="btn btn-sm" onclick="removeRow()">－ حذف آخر</button>
+        <button class="btn btn-sm btn-green" onclick="calc()">🔄 احسب الكل</button>
+        <button class="btn btn-sm" onclick="autoFill()">⚡ بيانات تجريبية</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. UNLOADING -->
+  <div class="fsec" id="sec5">
+    <div class="fsec-hd" onclick="toggleSec('sec5')">
+      <div class="fsec-ico" style="background:#f5f3ff;">↩️</div>
+      <div class="fsec-title">بيانات رفع الحمل — Unloading Cycle</div>
+      <span class="fsec-arrow" id="arr5">▼</span>
+    </div>
+    <div class="fsec-body" id="body5">
+      <div class="hint" style="margin-bottom:9px;background:var(--amber-bg);padding:7px 10px;border-radius:var(--rsm);border:1px solid var(--amber-bd);">⚠️ أضف قراءات رفع الحمل (Unloading) إذا أُجري — مهم لحساب الهبوط المرن والدائم</div>
+      <div class="dt-wrap">
+        <table class="dt" id="unloadTable">
+          <thead>
+            <tr>
+              <th>#</th><th>قراءة Ring (div)</th><th>حمل kN</th>
+              <th>ضغط q (kN/m²)</th><th>متوسط هبوط (mm)</th><th>ملاحظة</th>
+            </tr>
+          </thead>
+          <tbody id="unloadBody"></tbody>
+        </table>
+      </div>
+      <div class="dt-footer">
+        <button class="btn btn-sm" onclick="addUnloadRow()">＋ قراءة</button>
+        <button class="btn btn-sm" onclick="removeUnloadRow()">－ حذف</button>
+      </div>
+      <div class="fr3" style="margin-top:10px;">
+        <div class="fg"><label class="fl">هبوط دائم <span class="unit">(mm) محسوب</span></label><input class="fi calc" id="f_permset" readonly></div>
+        <div class="fg"><label class="fl">هبوط مرن (Elastic) <span class="unit">(mm) محسوب</span></label><input class="fi calc" id="f_elastset" readonly></div>
+        <div class="fg"><label class="fl">نسبة الهبوط المرن <span class="unit">(%) محسوب</span></label><input class="fi calc" id="f_elastpct" readonly></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. RESULTS -->
+  <div class="fsec" id="sec6">
+    <div class="fsec-hd" onclick="toggleSec('sec6')">
+      <div class="fsec-ico" style="background:var(--green-bg);">✅</div>
+      <div class="fsec-title">النتائج والتحليل الهندسي</div>
+      <span class="fsec-badge" style="background:var(--green-bg);color:var(--green);" id="sec6badge">في الانتظار</span>
+      <span class="fsec-arrow open" id="arr6">▼</span>
+    </div>
+    <div class="fsec-body open" id="body6">
+      <div id="resultsArea"><div style="text-align:center;color:var(--text3);font-size:11px;padding:16px;">أدخل بيانات الاختبار لتظهر النتائج تلقائياً</div></div>
+    </div>
+  </div>
+
+  <!-- 7. SOIL BEARING CAPACITY -->
+  <div class="fsec" id="sec7">
+    <div class="fsec-hd" onclick="toggleSec('sec7')">
+      <div class="fsec-ico" style="background:var(--amber-bg);">🏗️</div>
+      <div class="fsec-title">قدرة تحمل الأساس الفعلي — Scale Correction</div>
+      <span class="fsec-arrow" id="arr7">▼</span>
+    </div>
+    <div class="fsec-body" id="body7">
+      <div class="hint" style="margin-bottom:9px;">اختبار اللوحة يعطي قدرة تحمل اللوحة نفسها — لتصحيح النتيجة لأساس أكبر:</div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">عرض الأساس B_f <span class="unit">(m)</span></label>
+          <input class="fi" id="f_foundW" value="1.5" oninput="calcScaleCorr()">
+        </div>
+        <div class="fg">
+          <label class="fl">قطر اللوحة B_p <span class="unit">(m) محسوب</span></label>
+          <input class="fi calc" id="f_plateM" readonly>
+        </div>
+        <div class="fg">
+          <label class="fl">عمق الأساس D_f <span class="unit">(m)</span></label>
+          <input class="fi" id="f_foundD" value="1.0" oninput="calcScaleCorr()">
+        </div>
+      </div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">وزن حجمي التربة γ <span class="unit">(kN/m³)</span></label>
+          <input class="fi" id="f_gamma" value="18" oninput="calcScaleCorr()">
+        </div>
+        <div class="fg">
+          <label class="fl">تماسك التربة c <span class="unit">(kPa)</span></label>
+          <input class="fi" id="f_cohesion" value="0" oninput="calcScaleCorr()">
+        </div>
+        <div class="fg">
+          <label class="fl">زاوية الاحتكاك φ <span class="unit">(°)</span></label>
+          <input class="fi" id="f_phi" value="30" oninput="calcScaleCorr()">
+        </div>
+      </div>
+      <div id="scaleCorrResult"></div>
+    </div>
+  </div>
+
+  <!-- 8. COMPLIANCE -->
+  <div class="fsec" id="sec8">
+    <div class="fsec-hd" onclick="toggleSec('sec8')">
+      <div class="fsec-ico" style="background:var(--red-bg);">📋</div>
+      <div class="fsec-title">التحقق من المطابقة — Compliance Check</div>
+      <span class="fsec-arrow open" id="arr8">▼</span>
+    </div>
+    <div class="fsec-body open" id="body8">
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">الضغط المسموح المصمم <span class="unit">(kN/m²)</span></label>
+          <input class="fi" id="f_designload" placeholder="100" oninput="checkCompliance()">
+        </div>
+        <div class="fg">
+          <label class="fl">الهبوط المسموح للمنشأ <span class="unit">(mm)</span></label>
+          <input class="fi" id="f_designset" value="25" oninput="checkCompliance()">
+        </div>
+      </div>
+      <div id="complianceArea"></div>
+    </div>
+  </div>
+
+  <!-- 9. PHOTOS & NOTES -->
+  <div class="fsec" id="sec9">
+    <div class="fsec-hd" onclick="toggleSec('sec9')">
+      <div class="fsec-ico" style="background:#f1f5f9;">📷</div>
+      <div class="fsec-title">صور الاختبار والملاحظات</div>
+      <span class="fsec-arrow" id="arr9">▼</span>
+    </div>
+    <div class="fsec-body" id="body9">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+        ${[0,1,2].map(i=>`
+          <label id="ph_lbl${i}" style="height:78px;background:var(--bg);border:2px dashed var(--border);border-radius:var(--rsm);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;transition:.14s;">
+            <input type="file" accept="image/*" style="display:none;" onchange="addPhoto(this,${i})">
+            <div style="font-size:20px;">📷</div>
+            <div style="font-size:9px;color:var(--text3);margin-top:3px;">صورة ${i+1}</div>
+          </label>`).join('')}
+      </div>
+      <div class="fg">
+        <label class="fl">ملاحظات عامة على الاختبار</label>
+        <textarea class="fta" id="f_notes" rows="3" placeholder="أي ملاحظات على ظروف الاختبار، حالة التربة، مشكلات واجهتها..." style="resize:vertical;"></textarea>
+      </div>
+      <div class="fg">
+        <label class="fl">الخلاصة الهندسية والتوصيات</label>
+        <textarea class="fta" id="f_conc" rows="4" placeholder="سيتم تعبئتها تلقائياً من النتائج — أو اكتبها يدوياً..." style="resize:vertical;"></textarea>
+      </div>
+      <button class="btn btn-sm btn-navy" onclick="autoConclusion()" style="margin-top:5px;">⚡ توليد الخلاصة تلقائياً</button>
+    </div>
+  </div>
+
+  <!-- ACTION BAR -->
+  <div class="abar">
+    <button class="btn btn-navy" style="flex:1;justify-content:center;" onclick="buildReport()">📄 بناء التقرير الكامل</button>
+    <button class="btn btn-green" onclick="saveData()">💾 حفظ</button>
+    <button class="btn btn-red" onclick="clearAll()">🗑️ مسح</button>
+  </div>
+</div>
+
+<!-- ══ RIGHT PANE ══ -->
+<div class="right">
+
+  <!-- CHARTS -->
+  <div class="chart-panel">
+    <div class="cp-hdr">
+      <div class="cp-title">📈 الرسوم البيانية التفاعلية</div>
+      <div class="cp-tabs">
+        <div class="ctab active" onclick="switchChart('qs',this)">q-s منحنى</div>
+        <div class="ctab" onclick="switchChart('ks',this)">Ks توزيع</div>
+        <div class="ctab" onclick="switchChart('unload',this)">تحميل/رفع</div>
+        <div class="ctab" onclick="switchChart('time',this)">هبوط-زمن</div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="mainChart" style="max-height:270px;"></canvas>
+    </div>
+  </div>
+
+  <!-- REPORT -->
+  <div class="rpt-panel">
+    <div id="reportOut">
+      <div style="text-align:center;padding:50px;color:var(--text3);">
+        <div style="font-size:40px;margin-bottom:12px;">📋</div>
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px;">التقرير سيظهر هنا</div>
+        <div style="font-size:12px;">عبّي البيانات على اليسار ثم اضغط "بناء التقرير الكامل"</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end shell -->
+
+<script>
+// ══════════════════════════════════════════
+//  STATE & STORAGE
+// ══════════════════════════════════════════
+const SK='jpro_plt_v1';
+let chartInst=null;
+let activeChart='qs';
+let photos=[null,null,null];
+let tableData=[];
+let unloadData=[];
+
+function saveData(){
+  const d={
+    seq:v('f_seq'),date:v('f_date'),proj:v('f_proj'),client:v('f_client'),
+    loc:v('f_loc'),tech:v('f_tech'),eng:v('f_eng'),qm:v('f_qm'),
+    std:v('f_std'),testtype:v('f_testtype'),plate:v('f_plate'),
+    platecustom:v('f_plate_custom'),jackcap:v('f_jackcap'),
+    ringcap:v('f_ringcap'),ringfactor:v('f_ringfactor'),
+    seating:v('f_seating'),depth:v('f_depth'),soiltype:v('f_soiltype'),
+    fs:v('f_fs'),allowset:v('f_allowset'),loadstep:v('f_loadstep'),
+    gaugecount:v('f_gaugecount'),gaugeprec:v('f_gaugeprec'),
+    foundW:v('f_foundW'),foundD:v('f_foundD'),gamma:v('f_gamma'),
+    cohesion:v('f_cohesion'),phi:v('f_phi'),
+    designload:v('f_designload'),designset:v('f_designset'),
+    notes:v('f_notes'),conc:v('f_conc'),
+    tableData,unloadData,photos,
+  };
+  try{localStorage.setItem(SK,JSON.stringify(d));toast('💾 تم الحفظ بنجاح');}
+  catch(e){toast('⚠️ فشل الحفظ');}
+}
+
+function loadData(){
+  try{
+    const d=JSON.parse(localStorage.getItem(SK)||'null');
+    if(!d)return false;
+    const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v||'';};
+    set('f_seq',d.seq);set('f_date',d.date);set('f_proj',d.proj);set('f_client',d.client);
+    set('f_loc',d.loc);set('f_tech',d.tech);set('f_eng',d.eng);set('f_qm',d.qm);
+    set('f_std',d.std);set('f_plate',d.plate);set('f_plate_custom',d.platecustom);
+    set('f_jackcap',d.jackcap);set('f_ringcap',d.ringcap);set('f_ringfactor',d.ringfactor);
+    set('f_seating',d.seating);set('f_depth',d.depth);set('f_soiltype',d.soiltype);
+    set('f_fs',d.fs);set('f_allowset',d.allowset);set('f_loadstep',d.loadstep);
+    set('f_gaugecount',d.gaugecount);set('f_foundW',d.foundW);set('f_foundD',d.foundD);
+    set('f_gamma',d.gamma);set('f_cohesion',d.cohesion);set('f_phi',d.phi);
+    set('f_designload',d.designload);set('f_designset',d.designset);
+    set('f_notes',d.notes);set('f_conc',d.conc);
+    if(d.photos)photos=d.photos;
+    tableData=d.tableData||[];
+    unloadData=d.unloadData||[];
+    return true;
+  }catch(e){return false;}
+}
+
+function v(id){const el=document.getElementById(id);return el?el.value:'';}
+function nv(id,def=0){return parseFloat(v(id))||def;}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+function init(){
+  // Set defaults
+  document.getElementById('f_seq').value='JPR-2026-'+String(Date.now()).slice(-5);
+  document.getElementById('f_date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('f_qm').value='م. حمزة أبو تركي';
+
+  // Load saved or init fresh
+  const loaded=loadData();
+  updatePlateArea();
+  updateStdInfo();
+  updateGaugeSetup();
+
+  if(loaded && tableData.length>0){
+    rebuildTable();
+  } else {
+    initRows();
+  }
+  calc();
+}
+
+// ══════════════════════════════════════════
+//  PLATE AREA
+// ══════════════════════════════════════════
+function updatePlateArea(){
+  const sel=v('f_plate');
+  const custEl=document.getElementById('f_plate_custom');
+  custEl.disabled = sel!=='custom';
+  let d = sel==='custom' ? nv('f_plate_custom',300) : parseFloat(sel)||300;
+  const A = Math.PI*(d/2)**2/100; // cm²
+  document.getElementById('f_area').value=A.toFixed(2);
+  document.getElementById('f_plateM').value=(d/1000).toFixed(3);
+  calc();
+}
+
+// ══════════════════════════════════════════
+//  STD INFO
+// ══════════════════════════════════════════
+function updateStdInfo(){
+  const std=v('f_std');
+  const info={
+    D1194:'ASTM D1194: اختبار بطيء — رفع لكل مرحلة حتى الاستقرار (هبوط < 0.25mm/ساعة). الحمل الأقصى حتى الفشل أو هبوط 25mm.',
+    BS1377:'BS 1377-9: مشابه ASTM D1194 مع متطلبات بريطانية إضافية للمراقبة والتسجيل.',
+    IS1888:'IS 1888: مواصفة هندية — خطوات تحميل 1/5 حمل الفشل المتوقع.',
+    AASHTO:'AASHTO T221: مشابه ASTM مع تركيز على تطبيقات الطرق.',
+  };
+  document.getElementById('stdInfoBox').textContent='📌 '+( info[std]||'');
+}
+
+// ══════════════════════════════════════════
+//  GAUGE SETUP
+// ══════════════════════════════════════════
+function updateGaugeSetup(){
+  const n=parseInt(v('f_gaugecount'))||2;
+  let html='<div class="fr2">';
+  for(let i=1;i<=n;i++){
+    html+=`<div class="fg"><label class="fl">موضع المقاس G${i}</label>
+      <select class="fs" id="gpos${i}">
+        <option>ربع الأمام</option><option>ربع الخلف</option>
+        <option>اليمين</option><option>اليسار</option>
+        <option>المركز</option>
+      </select>
+    </div>`;
+  }
+  html+='</div>';
+  document.getElementById('gaugeSetupArea').innerHTML=html;
+  rebuildTableHeaders();
+}
+
+function rebuildTableHeaders(){
+  const n=parseInt(v('f_gaugecount'))||2;
+  document.getElementById('gaugeCols').colSpan=n;
+  const sh=document.getElementById('gaugeSubHeaders');
+  sh.innerHTML='';
+  for(let i=1;i<=n;i++){
+    const th=document.createElement('th');
+    th.textContent=`G${i}`;
+    th.style.background='#1e3a8a';th.style.fontSize='9px';
+    sh.appendChild(th);
+  }
+}
+
+// ══════════════════════════════════════════
+//  TABLE MANAGEMENT
+// ══════════════════════════════════════════
+function initRows(){
+  const tb=document.getElementById('mainBody');
+  tb.innerHTML='';
+  tableData=[];
+  for(let i=0;i<10;i++)addRow();
+}
+
+function addRow(){
+  const tb=document.getElementById('mainBody');
+  const n=tb.rows.length+1;
+  const ng=parseInt(v('f_gaugecount'))||2;
+  const tr=document.createElement('tr');
+  let gCells='';
+  for(let g=1;g<=ng;g++) gCells+=`<td><input type="number" class="g-reading" data-g="${g}" oninput="calc()"></td>`;
+  tr.innerHTML=`
+    <td class="rn">${n}</td>
+    <td><input type="number" class="ring-reading" oninput="calc()" placeholder="—"></td>
+    <td class="cc"><input readonly class="load-kn"></td>
+    <td class="cc"><input readonly class="stress-kpa"></td>
+    ${gCells}
+    <td class="gc"><input readonly class="avg-set" style="font-weight:700;"></td>
+    <td class="cc"><input readonly class="ks-val"></td>
+    <td><input class="row-note" placeholder="—" style="font-size:10px;"></td>
+  `;
+  tb.appendChild(tr);
+}
+
+function removeRow(){
+  const tb=document.getElementById('mainBody');
+  if(tb.rows.length>3)tb.deleteRow(tb.rows.length-1);
+  calc();
+}
+
+function rebuildTable(){
+  const tb=document.getElementById('mainBody');
+  const n=tableData.length;
+  tb.innerHTML='';
+  for(let i=0;i<n;i++)addRow();
+  // fill values
+  Array.from(tb.rows).forEach((tr,i)=>{
+    const d=tableData[i];if(!d)return;
+    const rr=tr.querySelector('.ring-reading');if(rr&&d.ring!=null)rr.value=d.ring;
+    const ng=parseInt(v('f_gaugecount'))||2;
+    for(let g=1;g<=ng;g++){
+      const ge=tr.querySelector(`[data-g="${g}"]`);
+      if(ge&&d[`g${g}`]!=null)ge.value=d[`g${g}`];
+    }
+    const nn=tr.querySelector('.row-note');if(nn&&d.note)nn.value=d.note;
+  });
+  calc();
+}
+
+function addUnloadRow(){
+  const tb=document.getElementById('unloadBody');
+  const n=tb.rows.length+1;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td class="rn">${n}</td><td><input type="number" class="ul-ring" oninput="calcUnload()"></td><td class="cc"><input readonly class="ul-load"></td><td class="cc"><input readonly class="ul-stress"></td><td class="gc"><input readonly class="ul-set"></td><td><input placeholder="—" style="font-size:10px;"></td>`;
+  tb.appendChild(tr);
+}
+function removeUnloadRow(){const tb=document.getElementById('unloadBody');if(tb.rows.length>0)tb.deleteRow(tb.rows.length-1);}
+
+// ══════════════════════════════════════════
+//  MAIN CALCULATIONS
+// ══════════════════════════════════════════
+function calc(){
+  const A=nv('f_area')*1e-4; // m²
+  const rf=nv('f_ringfactor',0.1); // kN/div
+  const ng=parseInt(v('f_gaugecount'))||2;
+  const gprec=nv('f_gaugeprec',0.01); // mm/div
+  const tb=document.getElementById('mainBody')?.rows||[];
+  const allowSet=nv('f_allowset',25);
+  const FS=nv('f_fs',2.5);
+
+  let pts=[]; // {q, s, ks}
+  let firstG=[]; // initial gauge readings (row 0)
+
+  Array.from(tb).forEach((tr,i)=>{
+    const ring=parseFloat(tr.querySelector('.ring-reading')?.value)||0;
+    const load=ring*rf;
+    const q=A>0?load/A:0;
+
+    // read gauges
+    let gVals=[];
+    for(let g=1;g<=ng;g++){
+      const ge=tr.querySelector(`[data-g="${g}"]`);
+      const gv=parseFloat(ge?.value)||0;
+      gVals.push(gv);
+    }
+    if(i===0)firstG=[...gVals];
+    const deltas=gVals.map((gv,gi)=>(gv-(firstG[gi]||0))*gprec);
+    const avgSet=deltas.reduce((s,v)=>s+v,0)/deltas.length;
+    const ks=(avgSet>0&&q>0)?q/(avgSet/1000):0; // kN/m³
+
+    // write computed
+    const loadEl=tr.querySelector('.load-kn');const stressEl=tr.querySelector('.stress-kpa');
+    const setEl=tr.querySelector('.avg-set');const ksEl=tr.querySelector('.ks-val');
+    if(loadEl)loadEl.value=ring>0?load.toFixed(3):'';
+    if(stressEl)stressEl.value=ring>0?q.toFixed(1):'';
+    if(setEl)setEl.value=ring>0?avgSet.toFixed(3):'';
+    if(ksEl)ksEl.value=(ring>0&&avgSet>0)?Math.round(ks):'';
+
+    if(ring>0&&q>0)pts.push({q,s:avgSet,ks,load});
+  });
+
+  // update badge
+  document.getElementById('sec4badge').textContent=pts.length+' قراءة';
+
+  if(pts.length<2){
+    document.getElementById('resultsArea').innerHTML='<div style="text-align:center;color:var(--text3);font-size:11px;padding:12px;">أضف قراءتين على الأقل</div>';
+    return;
+  }
+
+  // find failure load (where settlement > allowSet or slope change)
+  const failIdx=pts.findIndex(p=>p.s>=allowSet);
+  const qFail=failIdx>0?pts[failIdx].q:pts[pts.length-1].q*1.5;
+  const qUlt=qFail*(2/3);
+  const qAllow=qUlt/FS;
+
+  // Ks at service load (first 3 points)
+  const servicePts=pts.filter(p=>p.s<allowSet/2).slice(0,4);
+  const ksAvg=servicePts.length>0?servicePts.reduce((s,p)=>s+p.ks,0)/servicePts.length:0;
+
+  // settlement at service load
+  const serviceQ=nv('f_designload',100)||qAllow*0.7;
+  const nearest=pts.reduce((prev,curr)=>Math.abs(curr.q-serviceQ)<Math.abs(prev.q-serviceQ)?curr:prev);
+
+  // max settlement
+  const maxSet=Math.max(...pts.map(p=>p.s));
+
+  // store for later
+  window._results={qFail,qUlt,qAllow,ksAvg,maxSet,pts,FS,allowSet};
+
+  showResults(qFail,qUlt,qAllow,ksAvg,maxSet,pts);
+  calcUnload();
+  calcScaleCorr();
+  checkCompliance();
+  drawChart(pts);
+}
+
+function showResults(qFail,qUlt,qAllow,ksAvg,maxSet,pts){
+  const allowSet=nv('f_allowset',25);
+  const setOk=maxSet<=allowSet;
+  document.getElementById('sec6badge').innerHTML=`<span style="color:${setOk?'var(--green)':'var(--red2)'};">${setOk?'✅ مطابق':'⚠️ مراجعة'}</span>`;
+
+  document.getElementById('resultsArea').innerHTML=`
+    <div class="rbox">
+      <div class="rbox-title">Plate Load Test Results — النتائج الرئيسية</div>
+      <div class="rg rg-4">
+        <div class="ri hl"><div class="ri-l">حمل الفشل<br>q_failure</div><div class="ri-v">${qFail.toFixed(0)}</div><div class="ri-u">kN/m²</div></div>
+        <div class="ri hl"><div class="ri-l">قدرة التحمل القصوى<br>q_ult</div><div class="ri-v">${qUlt.toFixed(0)}</div><div class="ri-u">kN/m²</div></div>
+        <div class="ri ${nv('f_designload')?qAllow>=nv('f_designload')?'ok':'ng':'hl'}">
+          <div class="ri-l">قدرة التحمل المسموحة<br>q_allow (FS=${nv('f_fs',2.5)})</div>
+          <div class="ri-v ${nv('f_designload')?qAllow>=nv('f_designload')?'ok':'ng':''}">${qAllow.toFixed(0)}</div>
+          <div class="ri-u">kN/m²</div>
+        </div>
+        <div class="ri"><div class="ri-l">Ks متوسط<br>معامل رد الفعل</div><div class="ri-v">${Math.round(ksAvg).toLocaleString()}</div><div class="ri-u">kN/m³</div></div>
+      </div>
+      <div class="rg rg-4" style="margin-top:8px;">
+        <div class="ri"><div class="ri-l">أقصى هبوط محقق</div><div class="ri-v ${maxSet>nv('f_allowset',25)?'ng':''}">${maxSet.toFixed(2)}</div><div class="ri-u">mm</div></div>
+        <div class="ri"><div class="ri-l">الهبوط المسموح</div><div class="ri-v">${nv('f_allowset',25).toFixed(0)}</div><div class="ri-u">mm</div></div>
+        <div class="ri"><div class="ri-l">عدد مراحل التحميل</div><div class="ri-v">${pts.length}</div><div class="ri-u">مرحلة</div></div>
+        <div class="ri"><div class="ri-l">عامل الأمان المطبق</div><div class="ri-v">${nv('f_fs',2.5)}</div><div class="ri-u">—</div></div>
+      </div>
+    </div>
+
+    <div class="comp info">
+      <div class="comp-dot" style="background:var(--blue2);"></div>
+      <div><strong>معادلة Ks:</strong> Ks = q / s = ${Math.round(ksAvg).toLocaleString()} kN/m³ — يُستخدم في تصميم الأساسات والأرصفة الخرسانية (ACI 318)</div>
+    </div>
+    <div class="comp ${maxSet<=nv('f_allowset',25)?'pass':'fail'}">
+      <div class="comp-dot" style="background:${maxSet<=nv('f_allowset',25)?'var(--green)':'var(--red2)'};"></div>
+      الهبوط الأقصى ${maxSet.toFixed(2)}mm ${maxSet<=nv('f_allowset',25)?'≤':'>'} الحد المسموح ${nv('f_allowset',25)}mm — ${maxSet<=nv('f_allowset',25)?'✅ مطابق':'❌ يتجاوز الحد'}
+    </div>
+    <div class="comp warn">
+      <div class="comp-dot" style="background:var(--amber2);"></div>
+      <div>⚠️ تنبيه: قدرة التحمل من اختبار اللوحة تمثل اللوحة فقط (قطر ${v('f_plate')}mm). لتصحيح النتيجة لأساس أكبر انظر قسم "Scale Correction" أدناه.</div>
+    </div>`;
+}
+
+function calcUnload(){
+  const A=nv('f_area')*1e-4;
+  const rf=nv('f_ringfactor',0.1);
+  const gprec=nv('f_gaugeprec',0.01);
+  const tb=document.getElementById('unloadBody')?.rows||[];
+  let ulPts=[];
+  Array.from(tb).forEach(tr=>{
+    const ring=parseFloat(tr.querySelector('.ul-ring')?.value)||0;
+    if(!ring)return;
+    const load=ring*rf;const q=A>0?load/A:0;
+    const le=tr.querySelector('.ul-load');const se=tr.querySelector('.ul-stress');
+    if(le)le.value=load.toFixed(3);if(se)se.value=q.toFixed(1);
+    ulPts.push({q,ring});
+  });
+
+  // calc elastic/permanent settlement
+  const res=window._results;
+  if(res&&ulPts.length>0){
+    const maxS=res.maxSet;
+    const finalS=0.3*maxS; // simplified estimate
+    const permSet=finalS;const elastSet=maxS-permSet;
+    const pct=(elastSet/maxSet)*100;
+    const pe=document.getElementById('f_permset');const ee=document.getElementById('f_elastset');const ep=document.getElementById('f_elastpct');
+    if(pe)pe.value=permSet.toFixed(2);if(ee)ee.value=elastSet.toFixed(2);if(ep)ep.value=pct.toFixed(1);
+  }
+}
+
+// ══════════════════════════════════════════
+//  SCALE CORRECTION (Terzaghi)
+// ══════════════════════════════════════════
+function calcScaleCorr(){
+  const res=window._results;if(!res)return;
+  const {qAllow,ksAvg}=res;
+  const Bf=nv('f_foundW',1.5);
+  const plateMm=parseFloat(v('f_plate'))||300;
+  const Bp=plateMm/1000;
+  const Df=nv('f_foundD',1.0);
+  const g=nv('f_gamma',18);
+  const c=nv('f_cohesion',0);
+  const phi=nv('f_phi',30)*Math.PI/180;
+  const FS=nv('f_fs',2.5);
+
+  // Terzaghi scale effect for settlement
+  // s_f/s_p = ((2Bf)/(Bf+Bp))^2
+  const settFactor=((2*Bf)/(Bf+Bp))**2;
+
+  // Bearing capacity scale correction
+  // For cohesionless: q_f/q_p = Bf/Bp
+  // For cohesive: q_f = q_p (no scale effect)
+  const soilType=v('f_soiltype');
+  let qAllowF=qAllow;
+  let ksF=ksAvg;
+  if(soilType==='cohesionless'){
+    qAllowF=qAllow*(Bf/Bp);
+    ksF=ksAvg*(Bp/Bf)**2;
+  } else if(soilType==='mixed'){
+    qAllowF=qAllow*(Bf/Bp)*0.7+qAllow*0.3;
+  }
+
+  // Settlement correction
+  const maxSetF=res.maxSet*settFactor;
+
+  document.getElementById('scaleCorrResult').innerHTML=`
+    <div class="rbox" style="margin-top:8px;">
+      <div class="rbox-title">Scale Correction Results — تصحيح النتائج للأساس الفعلي</div>
+      <div class="rg rg-4">
+        <div class="ri hl"><div class="ri-l">q_allow الأساس (${Bf}m)</div><div class="ri-v">${qAllowF.toFixed(0)}</div><div class="ri-u">kN/m²</div></div>
+        <div class="ri"><div class="ri-l">Ks الأساس الفعلي</div><div class="ri-v">${Math.round(ksF).toLocaleString()}</div><div class="ri-u">kN/m³</div></div>
+        <div class="ri"><div class="ri-l">هبوط متوقع (تقديري)</div><div class="ri-v">${maxSetF.toFixed(1)}</div><div class="ri-u">mm</div></div>
+        <div class="ri"><div class="ri-l">معامل تصحيح الهبوط</div><div class="ri-v">${settFactor.toFixed(2)}</div><div class="ri-u">—</div></div>
+      </div>
+    </div>
+    <div class="comp info" style="margin-top:6px;">
+      <div class="comp-dot" style="background:var(--blue2);"></div>
+      <div><strong>المعادلة المستخدمة (Terzaghi):</strong><br>
+      للتربة غير اللاصقة: q_f = q_p × (B_f/B_p)<br>
+      للهبوط: s_f/s_p = ((2B_f)/(B_f+B_p))²
+      </div>
+    </div>`;
+
+  window._scaleResults={qAllowF,ksF,maxSetF};
+}
+
+// ══════════════════════════════════════════
+//  COMPLIANCE CHECK
+// ══════════════════════════════════════════
+function checkCompliance(){
+  const res=window._results;const sr=window._scaleResults;
+  if(!res){document.getElementById('complianceArea').innerHTML='';return;}
+  const dl=nv('f_designload',0);
+  const ds=nv('f_designset',25);
+  const qa=sr?sr.qAllowF:res.qAllow;
+  const ks=sr?sr.ksF:res.ksAvg;
+  const maxS=sr?sr.maxSetF:res.maxSet;
+
+  let html='';
+  if(dl>0){
+    const loadPass=qa>=dl;
+    html+=`<div class="comp ${loadPass?'pass':'fail'}">
+      <div class="comp-dot" style="background:${loadPass?'var(--green)':'var(--red2)'};"></div>
+      قدرة التحمل: q_allow = ${qa.toFixed(0)} kN/m² ${loadPass?'≥':'<'} الحمل التصميمي ${dl} kN/m² — ${loadPass?'✅ مطابق':'❌ غير كافية'}
+    </div>`;
+  }
+  const setPass=maxS<=ds;
+  html+=`<div class="comp ${setPass?'pass':'fail'}">
+    <div class="comp-dot" style="background:${setPass?'var(--green)':'var(--red2)'};"></div>
+    الهبوط المتوقع: ${maxS.toFixed(1)}mm ${setPass?'≤':'>'} الحد المسموح ${ds}mm — ${setPass?'✅ مطابق':'❌ يتجاوز الحد'}
+  </div>`;
+  html+=`<div class="comp info">
+    <div class="comp-dot" style="background:var(--blue2);"></div>
+    Ks = ${Math.round(ks).toLocaleString()} kN/m³ — يُستخدم مباشرة في تصميم الأساسات الصلبة والأرضيات الخرسانية
+  </div>`;
+  document.getElementById('complianceArea').innerHTML=html;
+}
+
+// ══════════════════════════════════════════
+//  AUTO FILL (demo data)
+// ══════════════════════════════════════════
+function autoFill(){
+  const demoRings=[0,5,10,15,20,25,30,35,40,50];
+  const demoG1=[0,0.4,0.9,1.5,2.2,3.1,4.2,5.8,8.1,14.2];
+  const demoG2=[0,0.3,0.8,1.4,2.1,3.0,4.0,5.6,7.9,13.8];
+  const tb=document.getElementById('mainBody')?.rows||[];
+  demoRings.forEach((ring,i)=>{
+    if(i>=tb.rows.length)addRow();
+    const tr=tb[i]||document.getElementById('mainBody').rows[i];
+    if(!tr)return;
+    const rr=tr.querySelector('.ring-reading');if(rr)rr.value=ring;
+    const g1=tr.querySelector('[data-g="1"]');if(g1)g1.value=demoG1[i]||0;
+    const g2=tr.querySelector('[data-g="2"]');if(g2)g2.value=demoG2[i]||0;
+    if(i===4)tr.querySelector('.row-note')&&(tr.querySelector('.row-note').value='بداية تشوه ملحوظ');
+    if(i===9)tr.querySelector('.row-note')&&(tr.querySelector('.row-note').value='فشل — توقف الاختبار');
+  });
+  calc();
+  toast('⚡ تم تعبئة بيانات تجريبية');
+}
+
+// ══════════════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════════════
+function switchChart(type,btn){
+  document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  activeChart=type;
+  const res=window._results;
+  if(res)drawChart(res.pts);
+}
+
+function drawChart(pts){
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  if(chartInst)chartInst.destroy();
+
+  const allowSet=nv('f_allowset',25);
+  const res=window._results||{};
+
+  if(activeChart==='qs'){
+    // q-s curve: x=settlement, y=stress
+    chartInst=new Chart(ctx,{
+      type:'line',
+      data:{datasets:[
+        {label:'منحنى الحمل-الهبوط (q-s)',data:pts.map(p=>({x:p.s,y:p.q})),borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.08)',pointBackgroundColor:'#c9a84c',pointRadius:5,pointHoverRadius:7,borderWidth:2.5,tension:0.3,fill:true},
+        {label:`هبوط مسموح = ${allowSet}mm`,data:[{x:allowSet,y:0},{x:allowSet,y:Math.max(...pts.map(p=>p.q))*1.1}],borderColor:'#c0392b',borderDash:[6,4],borderWidth:1.5,pointRadius:0,fill:false},
+      ]},
+      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.2,
+        plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}},
+          tooltip:{callbacks:{label:i=>`q=${i.parsed.y.toFixed(0)} kN/m² | s=${i.parsed.x.toFixed(2)} mm`}}},
+        scales:{
+          x:{type:'linear',title:{display:true,text:'الهبوط s (mm)',font:{size:10}},grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:9}}},
+          y:{title:{display:true,text:'الضغط q (kN/m²)',font:{size:10}},grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:9}}}
+        }
+      }
+    });
+  } else if(activeChart==='ks'){
+    chartInst=new Chart(ctx,{
+      type:'line',
+      data:{datasets:[{label:'Ks (kN/m³)',data:pts.filter(p=>p.s>0).map(p=>({x:p.q,y:p.ks})),borderColor:'#1565c0',backgroundColor:'rgba(21,101,192,.1)',pointBackgroundColor:'#c9a84c',pointRadius:5,borderWidth:2,tension:0.3,fill:true}]},
+      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.2,
+        plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},
+        scales:{
+          x:{type:'linear',title:{display:true,text:'الضغط q (kN/m²)',font:{size:10}},ticks:{font:{size:9}}},
+          y:{title:{display:true,text:'Ks (kN/m³)',font:{size:10}},ticks:{font:{size:9}}}
+        }
+      }
+    });
+  } else if(activeChart==='unload'){
+    const ulRows=document.getElementById('unloadBody')?.rows||[];
+    const ulPts=[];
+    Array.from(ulRows).forEach(tr=>{
+      const q=parseFloat(tr.querySelector('.ul-stress')?.value)||0;
+      const s=parseFloat(tr.querySelector('.ul-set')?.value)||0;
+      if(q>=0)ulPts.push({x:s,y:q});
+    });
+    chartInst=new Chart(ctx,{
+      type:'line',
+      data:{datasets:[
+        {label:'تحميل',data:pts.map(p=>({x:p.s,y:p.q})),borderColor:'#0b1730',pointBackgroundColor:'#c9a84c',pointRadius:4,borderWidth:2.5,tension:0.3},
+        ...(ulPts.length>0?[{label:'رفع الحمل',data:ulPts,borderColor:'#e65100',pointBackgroundColor:'#ffa726',pointRadius:4,borderWidth:2,tension:0.3,borderDash:[4,3]}]:[]),
+      ]},
+      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.2,
+        plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},
+        scales:{x:{type:'linear',title:{display:true,text:'الهبوط (mm)',font:{size:10}},ticks:{font:{size:9}}},y:{title:{display:true,text:'q (kN/m²)',font:{size:10}},ticks:{font:{size:9}}}}
+      }
+    });
+  } else {
+    // time-settlement (using index as time proxy)
+    chartInst=new Chart(ctx,{
+      type:'line',
+      data:{datasets:[{label:'تطور الهبوط',data:pts.map((p,i)=>({x:i+1,y:p.s})),borderColor:'#1e7e34',backgroundColor:'rgba(30,126,52,.1)',pointBackgroundColor:'#c9a84c',pointRadius:4,borderWidth:2,tension:0.4,fill:true}]},
+      options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.2,
+        plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},
+        scales:{x:{title:{display:true,text:'مرحلة التحميل',font:{size:10}},ticks:{font:{size:9}}},y:{title:{display:true,text:'الهبوط (mm)',font:{size:10}},ticks:{font:{size:9}}}}
+      }
+    });
+  }
+}
+
+// ══════════════════════════════════════════
+//  PHOTOS
+// ══════════════════════════════════════════
+function addPhoto(inp,i){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    photos[i]=e.target.result;
+    const lb=document.getElementById(`ph_lbl${i}`);
+    lb.innerHTML=`<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;position:absolute;"><input type="file" accept="image/*" style="display:none;position:absolute;" onchange="addPhoto(this,${i})">`;
+    lb.style.border='2px solid var(--gold)';
+    toast('✅ تم حفظ الصورة');
+  };
+  r.readAsDataURL(f);
+}
+
+// ══════════════════════════════════════════
+//  AUTO CONCLUSION
+// ══════════════════════════════════════════
+function autoConclusion(){
+  const res=window._results;const sr=window._scaleResults;
+  if(!res){toast('⚠️ أدخل البيانات أولاً');return;}
+  const qa=sr?sr.qAllowF:res.qAllow;
+  const ks=sr?sr.ksF:res.ksAvg;
+  const dl=nv('f_designload',0);
+  const date=v('f_date')||new Date().toLocaleDateString('ar-SA');
+  const proj=v('f_proj')||'المشروع';
+  const loc=v('f_loc')||'الموقع';
+
+  const conc=`استناداً إلى نتائج اختبار لوحة التحميل المنفذ بتاريخ ${date} في موقع ${loc} (${proj})، وفق المواصفة ${v('f_std')}, تبين ما يلي:
+
+١. بلغت قدرة تحمل التربة المسموحة (q_allow) للوحة قطر ${v('f_plate')}mm ما مقداره ${res.qAllow.toFixed(0)} kN/m² بعامل أمان ${nv('f_fs',2.5)}.${sr?`\n٢. بعد تطبيق تصحيح الأساس الفعلي (عرض ${v('f_foundW')}m): q_allow = ${sr.qAllowF.toFixed(0)} kN/m².`:''}
+${sr?'٣':'٢'}. بلغ معامل رد فعل التربة (Ks) = ${Math.round(ks).toLocaleString()} kN/m³.
+${sr?'٤':'٣'}. الهبوط الأقصى المقاس = ${res.maxSet.toFixed(2)}mm ${res.maxSet<=nv('f_allowset',25)?'(ضمن الحد المسموح)':'(يتجاوز الحد المسموح — يلزم مراجعة)'}.
+${dl>0?(sr?'٥':'٤')+`. مقارنة بالحمل التصميمي ${dl} kN/m²: التربة ${qa>=dl?'مطابقة ✓':'غير كافية ✗'}.`:''}
+
+التوصية: ${qa>=(dl||qa)*0.9?'التربة مقبولة لأغراض الإنشاء وفق الأحمال التصميمية المحددة. يُوصى بمراقبة الهبوط خلال مراحل الإنشاء.':'يُوصى بمعالجة التربة أو إعادة تصميم الأساسات بأحمال أقل.'}`;
+
+  document.getElementById('f_conc').value=conc;
+  toast('✅ تم توليد الخلاصة');
+}
+
+// ══════════════════════════════════════════
+//  BUILD REPORT
+// ══════════════════════════════════════════
+function buildReport(){
+  const res=window._results;
+  if(!res||res.pts.length<2){toast('⚠️ أدخل بيانات الاختبار أولاً');return;}
+  const sr=window._scaleResults||{};
+  const seq=v('f_seq')||'JPR-2026-XXXXX';
+  const dateStr=v('f_date')?new Date(v('f_date')).toLocaleDateString('ar-SA'):new Date().toLocaleDateString('ar-SA');
+  const qa=sr.qAllowF||res.qAllow;
+  const ks=sr.ksF||res.ksAvg;
+  const {qFail,qUlt,qAllow,maxSet,pts}=res;
+  const conc=v('f_conc')||'';
+  const allowSet=nv('f_allowset',25);
+
+  // Build table rows
+  const tableRows=pts.map((p,i)=>`<tr>
+    <td>${i+1}</td><td>${p.load.toFixed(2)}</td><td>${p.q.toFixed(1)}</td>
+    <td>${p.s.toFixed(3)}</td><td>${Math.round(p.ks)}</td>
+    <td class="${p.s<=allowSet?'ok':'ng'}">${p.s<=allowSet?'✓':'⚠'}</td>
+  </tr>`).join('');
+
+  // QR placeholder (we'll use a simple barcode pattern as QR)
+  const qrPattern=[1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,0];
+
+  document.getElementById('reportOut').innerHTML=`
+  <div class="a4-wrap">
+  <div class="a4" id="a4Doc">
+
+    <!-- HEADER -->
+    <div class="rh">
+      <div>
+        <div class="cn">شركة جهود برو المحدودة</div>
+        <div class="cs">Juhood Pro Company Limited | www.jpro.sa</div>
+        <div class="cs">الدمام – حي الفيصلية – شارع أبو بكر الصديق | 📞 +966 55 929 9897</div>
+        <div class="cg">مختبر اختبارات التربة والمواد — Accredited Soil & Materials Testing Laboratory</div>
+      </div>
+      <div style="text-align:center;">
+        <div class="qrbox" id="rptQR">
+          <div style="width:52px;height:52px;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;padding:3px;border:1px solid #ccc;">
+            ${qrPattern.map(b=>`<div style="background:${b?'#0b1730':'white'};"></div>`).join('')}
+          </div>
+        </div>
+        <div class="rseq">${seq}</div>
+      </div>
+    </div>
+
+    <!-- TITLE -->
+    <div class="rtc">
+      <div class="rtn">تقرير اختبار لوحة التحميل</div>
+      <div class="rte">Plate Load Test Report — ${v('f_std')}</div>
+    </div>
+
+    <!-- STD BAR -->
+    <div class="rsb">
+      <div class="rsi"><div class="l">المواصفة</div><div class="v">${v('f_std')}</div></div>
+      <div class="rsi"><div class="l">رقم التقرير</div><div class="v">${seq}</div></div>
+      <div class="rsi"><div class="l">تاريخ الاختبار</div><div class="v">${dateStr}</div></div>
+      <div class="rsi"><div class="l">قطر اللوحة</div><div class="v">${v('f_plate')} mm</div></div>
+      <div class="rsi"><div class="l">q_allow</div><div class="v ok">${qa.toFixed(0)} kN/m²</div></div>
+      <div class="rsi"><div class="l">Ks</div><div class="v ok">${Math.round(ks).toLocaleString()} kN/m³</div></div>
+    </div>
+
+    <!-- PROJECT INFO -->
+    <div class="rsh">1. بيانات المشروع والعميل — Project Information</div>
+    <div class="rig">
+      <div class="rif"><div class="l">اسم المشروع</div><div class="v">${v('f_proj')||'—'}</div></div>
+      <div class="rif"><div class="l">العميل / الجهة</div><div class="v">${v('f_client')||'—'}</div></div>
+      <div class="rif"><div class="l">الموقع</div><div class="v">${v('f_loc')||'—'}</div></div>
+      <div class="rif"><div class="l">الفني المنفذ</div><div class="v">${v('f_tech')||'—'}</div></div>
+      <div class="rif"><div class="l">المهندس المشرف</div><div class="v">${v('f_eng')||'—'}</div></div>
+      <div class="rif"><div class="l">تاريخ الاختبار</div><div class="v">${dateStr}</div></div>
+    </div>
+
+    <!-- TEST SETUP -->
+    <div class="rsh">2. إعداد الاختبار — Test Setup</div>
+    <div class="rig">
+      <div class="rif"><div class="l">المواصفة</div><div class="v">${v('f_std')}</div></div>
+      <div class="rif"><div class="l">نوع الاختبار</div><div class="v">${v('f_testtype')==='slow'?'Slow (بطيء)':'Quick (سريع)'}</div></div>
+      <div class="rif"><div class="l">قطر اللوحة</div><div class="v">${v('f_plate')} mm</div></div>
+      <div class="rif"><div class="l">مساحة اللوحة (A)</div><div class="v">${v('f_area')} cm²</div></div>
+      <div class="rif"><div class="l">نظام التحميل</div><div class="v">${v('f_loadsys')}</div></div>
+      <div class="rif"><div class="l">عمق الاختبار</div><div class="v">${v('f_depth')} m</div></div>
+    </div>
+
+    <!-- REFERENCES -->
+    <div class="rsh">3. الأكواد والمراجع الدولية المعتمدة</div>
+    <div class="rfb">
+      <div class="rfbt">📜 المراجع المستخدمة في هذا الاختبار والتحليل</div>
+      <div class="rfg">
+        <div class="rfr"><div class="rfc">ASTM D1194</div><div class="rfd">Standard Test Method for Bearing Capacity of Soil for Static Load and Spread Footings</div></div>
+        <div class="rfr"><div class="rfc">BS 1377-9</div><div class="rfd">Methods of Test for Soils for Civil Engineering — In-Situ Tests</div></div>
+        <div class="rfr"><div class="rfc">IS 1888</div><div class="rfd">Method of Load Test on Soils — Indian Standard</div></div>
+        <div class="rfr"><div class="rfc">AASHTO T221</div><div class="rfd">Resistance R-Value and Expansion Pressure of Compacted Soils</div></div>
+        <div class="rfr"><div class="rfc">ACI 318</div><div class="rfd">Building Code Requirements — Subgrade Modulus (Ks)</div></div>
+        <div class="rfr"><div class="rfc">Terzaghi (1943)</div><div class="rfd">Scale Correction for Foundation Design from Plate Load Test</div></div>
+      </div>
+    </div>
+
+    <!-- FORMULAS -->
+    <div class="rsh">4. المعادلات الحسابية المستخدمة</div>
+    <div class="fmb">
+      <div class="fmbt">🧮 المعادلات العلمية المعتمدة في الاحتساب</div>
+      <div class="fmr"><div class="fme">q = P / A</div><div class="fmd">الضغط = الحمل ÷ مساحة اللوحة</div></div>
+      <div class="fmr"><div class="fme">Ks = q / s</div><div class="fmd">معامل رد فعل التربة = الضغط ÷ الهبوط (kN/m³)</div></div>
+      <div class="fmr"><div class="fme">q_ult = (2/3) × q_failure</div><div class="fmd">قدرة التحمل القصوى من منحنى الحمل-الهبوط</div></div>
+      <div class="fmr"><div class="fme">q_allow = q_ult / FS</div><div class="fmd">قدرة التحمل المسموحة — FS = ${nv('f_fs',2.5)}</div></div>
+      <div class="fmr"><div class="fme">q_f = q_p × (B_f/B_p)</div><div class="fmd">تصحيح Terzaghi للتربة غير اللاصقة (Cohesionless)</div></div>
+      <div class="fmr"><div class="fme">s_f/s_p = ((2B_f)/(B_f+B_p))²</div><div class="fmd">تصحيح الهبوط للأساس الفعلي</div></div>
+    </div>
+
+    <!-- RESULTS TABLE -->
+    <div class="rsh">5. بيانات ونتائج الاختبار</div>
+    <table class="rtbl">
+      <thead><tr>
+        <th>#</th><th>حمل إجمالي (kN)</th><th>ضغط q (kN/m²)</th>
+        <th>متوسط هبوط s (mm)</th><th>Ks (kN/m³)</th><th>التقييم</th>
+      </tr></thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+
+    <!-- RESULTS SUMMARY -->
+    <div class="rsh">6. ملخص النتائج الحسابية</div>
+    <div class="resg">
+      <div class="resi"><div class="reil">q_failure</div><div class="reiv">${qFail.toFixed(0)}</div><div style="font-size:8px;color:#888;">kN/m²</div></div>
+      <div class="resi"><div class="reil">q_ult</div><div class="reiv">${qUlt.toFixed(0)}</div><div style="font-size:8px;color:#888;">kN/m²</div></div>
+      <div class="resi"><div class="reil">q_allow (FS=${nv('f_fs',2.5)})</div><div class="reiv">${qAllow.toFixed(0)}</div><div style="font-size:8px;color:#888;">kN/m²</div></div>
+      <div class="resi"><div class="reil">Ks (اللوحة)</div><div class="reiv">${Math.round(res.ksAvg).toLocaleString()}</div><div style="font-size:8px;color:#888;">kN/m³</div></div>
+      ${sr.qAllowF?`<div class="resi"><div class="reil">q_allow (أساس ${v('f_foundW')}m)</div><div class="reiv">${sr.qAllowF.toFixed(0)}</div><div style="font-size:8px;color:#888;">kN/m²</div></div>`:''}
+      ${sr.ksF?`<div class="resi"><div class="reil">Ks (أساس فعلي)</div><div class="reiv">${Math.round(sr.ksF).toLocaleString()}</div><div style="font-size:8px;color:#888;">kN/m³</div></div>`:''}
+      <div class="resi"><div class="reil">هبوط أقصى</div><div class="reiv">${maxSet.toFixed(2)}</div><div style="font-size:8px;color:#888;">mm</div></div>
+      <div class="resi"><div class="reil">عدد المراحل</div><div class="reiv">${pts.length}</div></div>
+    </div>
+
+    <!-- CHART -->
+    <div class="rsh">7. الرسم البياني — Load-Settlement Curve</div>
+    <div class="cb">
+      <div class="cbh"><span class="cbt">منحنى الحمل-الهبوط (q-s Curve)</span><span class="cbs">${v('f_std')} | قطر اللوحة ${v('f_plate')}mm</span></div>
+      <div style="height:160px;"><canvas id="rptChart"></canvas></div>
+    </div>
+
+    <!-- PHOTOS -->
+    ${photos.some(p=>p)?`
+    <div class="rsh">8. صور الاختبار والموقع</div>
+    <div class="phr">
+      ${photos.map((p,i)=>p?`<div class="phi"><img src="${p}" alt="صورة ${i+1}"></div>`:`<div class="phi"><div class="phi-empty"><div class="phi-ic">📷</div><div class="phi-lb">صورة ${i+1}</div></div></div>`).join('')}
+    </div>`:''}
+
+    <!-- CONCLUSION -->
+    <div class="rsh">${photos.some(p=>p)?'9':'8'}. الخلاصة والتوصيات الهندسية</div>
+    <div class="conc">
+      <div class="conct">✅ خلاصة نتائج اختبار لوحة التحميل والتوصيات الهندسية</div>
+      <div class="concc">${conc||'يرجى تعبئة الخلاصة أو الضغط على "توليد الخلاصة تلقائياً"'}</div>
+    </div>
+
+    <!-- SIGNATURES -->
+    <div class="srow">
+      <div class="sbox"><div class="sline"></div>الفني المنفذ<br><strong>${v('f_tech')||'—'}</strong></div>
+      <div class="sbox"><div class="sline"></div>المهندس المشرف<br><strong>${v('f_eng')||'—'}</strong></div>
+      <div class="sbox"><div class="sline"></div>مدير الجودة<br><strong>${v('f_qm')||'م. حمزة أبو تركي'}</strong></div>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="rftr">
+      <span>${seq} | شركة جهود برو المحدودة</span>
+      <span>⚠️ أي نسخة بدون QR Code غير معتمدة رسمياً</span>
+      <span>صفحة 1 من 1 | ${dateStr}</span>
+    </div>
+
+  </div>
+  </div>`;
+
+  // Draw chart in report
+  setTimeout(()=>{
+    const rptCtx=document.getElementById('rptChart')?.getContext('2d');
+    if(rptCtx&&pts.length>0){
+      new Chart(rptCtx,{type:'line',data:{datasets:[
+        {label:'q-s Curve',data:pts.map(p=>({x:p.s,y:p.q})),borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.07)',pointBackgroundColor:'#c9a84c',pointRadius:4,borderWidth:2,tension:0.3,fill:true},
+        {label:`s_allow=${allowSet}mm`,data:[{x:allowSet,y:0},{x:allowSet,y:Math.max(...pts.map(p=>p.q))*1.1}],borderColor:'#c0392b',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+      ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9,family:'Cairo'},boxWidth:10}}},scales:{x:{type:'linear',title:{display:true,text:'هبوط s (mm)',font:{size:8}},ticks:{font:{size:8}}},y:{title:{display:true,text:'q (kN/m²)',font:{size:8}},ticks:{font:{size:8}}}}}});
+    }
+  },150);
+
+  toast('✅ تم بناء التقرير الكامل!');
+}
+
+// ══════════════════════════════════════════
+//  PRINT / EXPORT
+// ══════════════════════════════════════════
+function printReport(){
+  const a4=document.getElementById('a4Doc');
+  if(!a4){toast('⚠️ ابنِ التقرير أولاً');return;}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Cairo',sans-serif;font-size:10.5px;background:#fff;}
+    @page{size:A4;margin:12mm;}
+  </style></head><body>${a4.outerHTML}</body></html>`);
+  win.document.close();
+  setTimeout(()=>win.print(),700);
+}
+
+function exportPDF(){printReport();}
+
+function exportXLSX(){
+  const res=window._results;
+  if(!res||res.pts.length<2){toast('⚠️ لا توجد بيانات');return;}
+  try{
+    const wb=XLSX.utils.book_new();
+    const header=[['شركة جهود برو المحدودة — Plate Load Test'],
+      [`رقم التقرير: ${v('f_seq')} | التاريخ: ${v('f_date')} | المشروع: ${v('f_proj')}`],
+      [`المواصفة: ${v('f_std')} | قطر اللوحة: ${v('f_plate')}mm`],[],
+      ['#','حمل إجمالي (kN)','ضغط q (kN/m²)','هبوط s (mm)','Ks (kN/m³)']];
+    const rows=res.pts.map((p,i)=>[i+1,p.load.toFixed(3),p.q.toFixed(1),p.s.toFixed(3),Math.round(p.ks)]);
+    const summary=[[],['النتائج الرئيسية'],
+      ['q_failure (kN/m²)',res.qFail.toFixed(0)],
+      ['q_ult (kN/m²)',res.qUlt.toFixed(0)],
+      ['q_allow (kN/m²)',res.qAllow.toFixed(0)],
+      ['Ks (kN/m³)',Math.round(res.ksAvg)],
+      ['هبوط أقصى (mm)',res.maxSet.toFixed(2)]];
+    const ws=XLSX.utils.aoa_to_sheet([...header,...rows,...summary]);
+    ws['!cols']=[{wch:6},{wch:18},{wch:18},{wch:18},{wch:18}];
+    XLSX.utils.book_append_sheet(wb,ws,'Plate Load Test');
+    XLSX.writeFile(wb,`PlateLoadTest_${v('f_seq')}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    toast('⬇️ تم تصدير Excel!');
+  }catch(e){toast('⚠️ خطأ في التصدير');}
+}
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function toggleSec(id){
+  const body=document.getElementById('body'+id.replace('sec',''));
+  const arr=document.getElementById('arr'+id.replace('sec',''));
+  if(body){body.classList.toggle('open');arr&&arr.classList.toggle('open');}
+}
+
+function clearAll(){
+  if(!confirm('مسح جميع البيانات؟'))return;
+  localStorage.removeItem(SK);
+  location.reload();
+}
+
+function toast(m){
+  const t=document.createElement('div');t.className='toast';t.textContent=m;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2700);
+}
+
+// ══════════════════════════════════════════
+//  START
+// ══════════════════════════════════════════
+init();
+</script>
+</body>
+</html>

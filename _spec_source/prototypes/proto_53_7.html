@@ -1,0 +1,253 @@
+// ══════════════════════════════════════════════════════
+//  QR CODE — Real QR using qrcodejs
+// ══════════════════════════════════════════════════════
+function makeQR(containerId, text){
+  const el=document.getElementById(containerId);
+  if(!el)return;
+  el.innerHTML='';
+  try{
+    new QRCode(el,{text:text||'https://jpro.sa',width:52,height:52,colorDark:'#0b1730',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  }catch(e){
+    // fallback grid if lib not loaded
+    el.innerHTML=buildQRFallback();
+  }
+}
+function buildQRFallback(){
+  const p=[1,1,1,0,1,0,1,1,0,1,0,0,1,0,1,1,1,0,0,1,1,0,0,1,1,1,0,0,1,0,0,1,0,1,1,1];
+  return `<div style="width:52px;height:52px;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;padding:3px;border:1px solid #ccc;">${p.map(b=>`<div style="background:${b?'#0b1730':'white'};"></div>`).join('')}</div>`;
+}
+
+// ══════════════════════════════════════════════════════
+//  PRINT REPORT ONLY
+// ══════════════════════════════════════════════════════
+function printReportOnly(){
+  // open report in new blank window and print
+  const a4=document.getElementById('a4Doc');
+  if(!a4){toast('⚠️ لا يوجد تقرير مفتوح');return;}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Cairo',sans-serif;background:#fff;color:#111;font-size:10.5px;}
+  @page{size:A4;margin:0;}
+  @media print{body{margin:0;}}
+  </style></head><body>${a4.outerHTML}</body></html>`);
+  win.document.close();
+  setTimeout(()=>{win.print();},800);
+}
+
+function printBuiltReport(){
+  const prev=document.getElementById('builderPreview');
+  const a4=prev?.querySelector('.a4');
+  if(!a4){toast('⚠️ المعاينة فارغة، عبّي البيانات أولاً');return;}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Cairo',sans-serif;font-size:10.5px;}@page{size:A4;margin:0;}</style>
+  </head><body>${a4.outerHTML}</body></html>`);
+  win.document.close();
+  setTimeout(()=>{win.print();},800);
+}
+
+// ══════════════════════════════════════════════════════
+//  SWITCH REPORT MODE
+// ══════════════════════════════════════════════════════
+function switchRptMode(mode,el){
+  document.querySelectorAll('.rpt-mode-tab').forEach(t=>{t.style.borderBottom='none';t.style.color='var(--text2)';});
+  if(el){el.style.borderBottom='2px solid var(--gold)';el.style.color='var(--navy)';}
+  document.getElementById('rptViewMode').style.display=mode==='view'?'block':'none';
+  document.getElementById('rptBuildMode').style.display=mode==='build'?'block':'none';
+  if(mode==='build')initBuilder();
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORT BUILDER
+// ══════════════════════════════════════════════════════
+let bPhotos=[null,null,null,null];
+let bPreviewDebounce=null;
+
+function genSeq(){seqN++;return `JPR-2026-${String(seqN).padStart(5,'0')}`;}
+
+function initBuilder(){
+  // populate selects
+  const ts=document.getElementById('bTestType');
+  if(ts&&ts.options.length<=1){
+    TESTS.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=`${t.icon} ${t.ar} — ${t.en}`;ts.appendChild(o);});
+  }
+  const cs=document.getElementById('bClient');
+  if(cs&&cs.options.length<=1){
+    CLIENTS.forEach(c=>{const o=document.createElement('option');o.value=c.name;o.textContent=c.name;cs.appendChild(o);});
+  }
+  const es=document.getElementById('bEng');
+  if(es&&es.options.length<=1){
+    EMPLOYEES.filter(e=>e.status==='نشط').forEach(e=>{const o=document.createElement('option');o.value=e.name;o.textContent=e.name;es.appendChild(o);});
+  }
+  // set today's date
+  document.getElementById('bDate').value=new Date().toISOString().split('T')[0];
+  // auto seq
+  if(!document.getElementById('bSeq').value) document.getElementById('bSeq').value=genSeq();
+}
+
+function bAddPhoto(inp,i){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    bPhotos[i]=e.target.result;
+    const ph=document.getElementById('bph'+i);
+    ph.innerHTML=`<img src="${e.target.result}"><input type="file" accept="image/*" style="display:none;position:absolute;" onchange="bAddPhoto(this,${i})">`;
+    updateBuilderPreview();
+  };
+  r.readAsDataURL(f);
+}
+
+function autoFillConc(){
+  const tid=document.getElementById('bTestType').value;
+  if(!tid){toast('⚠️ اختر نوع الاختبار أولاً');return;}
+  const t=TESTS.find(x=>x.id===tid);
+  document.getElementById('bConc').value=t.conc;
+  updateBuilderPreview();
+}
+
+function updateBuilderPreview(){
+  clearTimeout(bPreviewDebounce);
+  bPreviewDebounce=setTimeout(()=>_doUpdatePreview(),200);
+}
+
+function _doUpdatePreview(){
+  const tid=document.getElementById('bTestType')?.value;
+  const t=tid?TESTS.find(x=>x.id===tid):null;
+  const seq=document.getElementById('bSeq')?.value||'JPR-2026-XXXXX';
+  const proj=document.getElementById('bProj')?.value||'—';
+  const client=document.getElementById('bClient')?.value||'—';
+  const loc=document.getElementById('bLoc')?.value||'—';
+  const dateVal=document.getElementById('bDate')?.value;
+  const dateStr=dateVal?new Date(dateVal).toLocaleDateString('ar-SA'):dateNow();
+  const eng=document.getElementById('bEng')?.value||'—';
+  const sup=document.getElementById('bSup')?.value||'—';
+  const conc=document.getElementById('bConc')?.value||'';
+
+  // update results area
+  if(t){
+    document.getElementById('bResultsArea').innerHTML=`
+      <div style="margin-bottom:8px;font-size:11px;color:var(--text2);">نتيجة افتراضية من الاختبار — يمكن تعديلها في الجدول</div>
+      <div style="background:var(--green-bg);border:1px solid var(--green-bd);border-radius:6px;padding:8px 12px;font-size:11px;font-weight:700;color:var(--green2);">✅ ${t.result}</div>`;
+  }
+
+  const qrText=`https://jpro.sa/report/${seq}`;
+  const photosHtml=(bPhotos.filter(p=>p).length>0)?`
+    <div class="rsh">7. صور الموقع والعينات</div>
+    <div style="display:grid;grid-template-columns:repeat(${Math.min(bPhotos.filter(p=>p).length,4)},1fr);gap:7px;margin-bottom:10px;">
+      ${bPhotos.map((p,i)=>p?`<div style="height:72px;border-radius:3px;overflow:hidden;border:1px solid #ddd;"><img src="${p}" style="width:100%;height:100%;object-fit:cover;"></div>`:'').join('')}
+    </div>`:'';
+
+  const html=t?`
+  <div class="a4w"><div class="a4" id="builtA4">
+    <div class="rh">
+      <div>
+        <div class="rcn">شركة جهود برو المحدودة</div>
+        <div class="rcs">Juhood Pro Company Limited | www.jpro.sa | الدمام – حي الفيصلية</div>
+        <div class="rcs">📞 +966 55 929 9897 | 📧 info@jpro.sa</div>
+        <div class="rcg">مختبر اختبارات التربة والمواد — Accredited Laboratory</div>
+      </div>
+      <div style="text-align:center;">
+        <div id="bQrBox" style="width:52px;height:52px;flex-shrink:0;"></div>
+        <div class="rseq">${seq}</div>
+      </div>
+    </div>
+    <div class="rtc"><div class="rtn">${t.ar}</div><div class="rte">${t.en}</div></div>
+    <div class="rsb">
+      <div class="rsi"><div class="l">المواصفة</div><div class="v">${t.std}</div></div>
+      <div class="rsi"><div class="l">رقم التقرير</div><div class="v">${seq}</div></div>
+      <div class="rsi"><div class="l">التاريخ</div><div class="v">${dateStr}</div></div>
+      <div class="rsi"><div class="l">النتيجة</div><div class="v ok">${t.result}</div></div>
+    </div>
+    <div class="rsh">1. بيانات المشروع</div>
+    <div class="rig">
+      <div class="rif"><div class="l">المشروع</div><div class="v">${proj}</div></div>
+      <div class="rif"><div class="l">العميل</div><div class="v">${client}</div></div>
+      <div class="rif"><div class="l">الموقع</div><div class="v">${loc}</div></div>
+      <div class="rif"><div class="l">المهندس</div><div class="v">${eng}</div></div>
+      <div class="rif"><div class="l">تاريخ الزيارة</div><div class="v">${dateStr}</div></div>
+      <div class="rif"><div class="l">نوع الاختبار</div><div class="v">${t.en}</div></div>
+    </div>
+    <div class="rsh">2. الأكواد والمراجع</div>
+    <div class="rfb"><div class="rfbt">📜 المراجع الدولية المعتمدة</div>
+      <div class="rfg">${t.refs.map(r=>`<div class="rfr"><div class="rfc">${r}</div><div class="rfd">مواصفة دولية</div></div>`).join('')}</div>
+    </div>
+    <div class="rsh">3. المعادلات الحسابية</div>
+    <div class="rfmb"><div class="rfmt">🧮 المعادلات العلمية</div>
+      ${t.fmls.map(f=>`<div class="rfmr"><div class="rfme">${f.eq}</div><div class="rfmd">${f.d}</div></div>`).join('')}
+    </div>
+    <div class="rsh">4. نتائج الاختبار</div>
+    <table class="rtbl">
+      <thead><tr>${t.thead.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${t.tdata.map(r=>`<tr>${r.map(c=>`<td class="${c==='مطابق'||c==='جيد'||c==='جيد جداً'?'ok':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>
+    <div class="rsh">5. الرسم البياني</div>
+    <div class="rcbx">
+      <div class="rcbh"><span class="rcbt">${t.ar} — Graphical Representation</span><span class="rcbs">${t.std}</span></div>
+      <div style="height:130px;"><canvas id="bChartC"></canvas></div>
+    </div>
+    ${photosHtml}
+    <div class="rsh">${bPhotos.filter(p=>p).length>0?'8':'7'}. الخلاصة والتوصيات</div>
+    <div class="concb"><div class="conct">✅ خلاصة النتائج والتوصيات</div>
+      <div class="concc">${conc||t.conc}</div>
+    </div>
+    <div class="srow">
+      <div class="sbox"><div class="sline"></div>الفني المنفذ<br><strong>${eng}</strong></div>
+      <div class="sbox"><div class="sline"></div>المهندس المشرف<br><strong>${sup}</strong></div>
+      <div class="sbox"><div class="sline"></div>مدير الجودة<br><strong>م. حمزة أبو تركي</strong></div>
+    </div>
+    <div class="rftr">
+      <span>${seq} | جهود برو المحدودة</span>
+      <span>⚠️ أي نسخة بدون QR غير معتمدة</span>
+      <span>صفحة 1 من 1 | ${dateStr}</span>
+    </div>
+  </div></div>`:'<div style="text-align:center;padding:60px;color:var(--text3);font-size:13px;">اختر نوع الاختبار لتظهر المعاينة</div>';
+
+  document.getElementById('builderPreview').innerHTML=html;
+  // draw QR
+  if(t) setTimeout(()=>{
+    const qrEl=document.getElementById('bQrBox');
+    if(qrEl){qrEl.innerHTML='';try{new QRCode(qrEl,{text:qrText,width:52,height:52,colorDark:'#0b1730',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M});}catch(e){qrEl.innerHTML=buildQRFallback();}}
+    // draw mini chart
+    const cc=document.getElementById('bChartC');
+    if(cc){try{new Chart(cc.getContext('2d'),{type:'line',data:{labels:t.lbl,datasets:[{label:t.yLab,data:t.dat,borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.07)',pointBackgroundColor:'#c9a84c',pointRadius:4,borderWidth:2,tension:0.4,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:8,family:'Cairo'}}}},scales:{x:{ticks:{font:{size:7}},grid:{display:false}},y:{ticks:{font:{size:7}},grid:{color:'rgba(0,0,0,.05)'}}}}});}catch(e){}}
+  },120);
+}
+
+function finalizeReport(){
+  const tid=document.getElementById('bTestType')?.value;
+  if(!tid){toast('⚠️ اختر نوع الاختبار أولاً');return;}
+  const seq=document.getElementById('bSeq').value;
+  const t=TESTS.find(x=>x.id===tid);
+  SAVED_REPORTS[tid]={
+    seq,
+    project:document.getElementById('bProj').value,
+    client:document.getElementById('bClient').value,
+    loc:document.getElementById('bLoc').value,
+    tech:document.getElementById('bEng').value,
+    date:document.getElementById('bDate').value,
+    conc:document.getElementById('bConc').value||t.conc,
+    photos:[...bPhotos],
+    savedAt:dateNow(),
+  };
+  saveState();
+  addActivity('#66bb6a',`إنشاء تقرير جديد: ${t.ar}`,seq);
+  toast('✅ تم إنشاء وحفظ التقرير!');
+  // switch to view and open it
+  switchRptMode('view',document.querySelectorAll('.rpt-mode-tab')[0]);
+  setTimeout(()=>{
+    renderReports();
+    const el=Array.from(document.querySelectorAll('#rptList div')).find(d=>d.getAttribute('onclick')?.includes(tid));
+    loadRpt(tid,el);
+  },200);
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORTS — with saved data, per-report charts & excel
+// ══════════════════════════════════════════════════════
+let rptChartInst=null;
+let currentRptKey='proctor';
+let currentRptOverride={};

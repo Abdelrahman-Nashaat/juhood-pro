@@ -1,0 +1,19 @@
+{
+  "keys": [
+    "uuid",
+    "text",
+    "content",
+    "sender",
+    "index",
+    "created_at",
+    "updated_at",
+    "truncated",
+    "attachments",
+    "files",
+    "sync_sources",
+    "parent_message_uuid"
+  ],
+  "sampleContentTypes": [
+    "text"
+  ]
+}

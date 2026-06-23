@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f8fa;
+  --foreground: #0a1626;
+
+  /* Juhood Pro brand palette */
+  --brand-navy: #01122c;
+  --brand-navy-700: #0a1a3a;
+  --brand-navy-500: #16284d;
+  --brand-gold: #c9a24b;
+  --brand-gold-600: #b8902f;
+  --brand-gold-300: #e3c987;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-navy: var(--brand-navy);
+  --color-navy-700: var(--brand-navy-700);
+  --color-navy-500: var(--brand-navy-500);
+  --color-gold: var(--brand-gold);
+  --color-gold-600: var(--brand-gold-600);
+  --color-gold-300: var(--brand-gold-300);
+
+  --font-sans: var(--font-tajawal);
+  --font-display: var(--font-cairo);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-tajawal), "Segoe UI", Tahoma, sans-serif;
+}

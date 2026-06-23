@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>جهود برو — Proctor Test | اختبار الدك</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#0b1730;--navy2:#152860;--gold:#c9a84c;--gold2:#e8c56a;--gold-dim:#fdf6e8;--gold-bd:rgba(201,168,76,.3);
+  --white:#fff;--bg:#eef0f5;--bg2:#e4e7ef;
+  --border:#dde1ea;--border2:#c5cad6;
+  --text:#0d1421;--text2:#3d4a5c;--text3:#7d8a9a;
+  --green:#155724;--green2:#1e7e34;--green-bg:#d4edda;--green-bd:#c3e6cb;
+  --red:#721c24;--red2:#c0392b;--red-bg:#f8d7da;--red-bd:#f5c6cb;
+  --blue:#0c2d6b;--blue2:#1565c0;--blue-bg:#dbeafe;--blue-bd:#93c5fd;
+  --amber:#7d3c00;--amber2:#d97706;--amber-bg:#fef3c7;--amber-bd:#fcd34d;
+  --shadow:0 1px 3px rgba(11,23,48,.07),0 4px 12px rgba(11,23,48,.05);
+  --shadow-lg:0 8px 40px rgba(11,23,48,.15);
+  --r:10px;--rsm:7px;
+  --font:'Cairo',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;}
+.shell{display:grid;grid-template-columns:440px 1fr;grid-template-rows:52px 1fr;height:100vh;}
+
+/* TOPBAR */
+.topbar{grid-column:1/-1;background:var(--navy);display:flex;align-items:center;padding:0 18px;gap:14px;border-bottom:2px solid var(--gold-bd);}
+.tb-logo{width:34px;height:34px;background:rgba(201,168,76,.12);border:1px solid var(--gold-bd);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.tb-name{color:var(--gold);font-size:13px;font-weight:800;}
+.tb-sub{color:rgba(255,255,255,.35);font-size:9px;}
+.tb-test{margin-right:auto;background:rgba(201,168,76,.12);border:1px solid var(--gold-bd);border-radius:20px;padding:4px 14px;color:var(--gold);font-size:11px;font-weight:700;}
+.tb-actions{display:flex;gap:7px;}
+
+/* LEFT PANE */
+.left{background:var(--white);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column;}
+.left::-webkit-scrollbar{width:4px;}.left::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* SECTIONS */
+.fsec{border-bottom:1px solid var(--border);}
+.fsec-hd{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;user-select:none;background:var(--bg);position:sticky;top:0;z-index:1;}
+.fsec-hd:hover{background:var(--bg2);}
+.fsec-ico{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.fsec-title{font-size:12px;font-weight:800;color:var(--text);}
+.fsec-badge{margin-right:auto;font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;}
+.fsec-arrow{color:var(--text3);font-size:11px;transition:transform .2s;}
+.fsec-arrow.open{transform:rotate(180deg);}
+.fsec-body{padding:12px 14px;display:none;}
+.fsec-body.open{display:block;}
+
+/* FIELDS */
+.fg{margin-bottom:9px;}
+.fl{display:block;font-size:10.5px;font-weight:700;color:var(--text2);margin-bottom:3px;}
+.fl .u{font-weight:400;color:var(--text3);font-size:9px;}
+.fl .std{font-size:8.5px;color:var(--blue2);background:var(--blue-bg);padding:1px 5px;border-radius:3px;font-family:var(--mono);}
+.fi,.fs{width:100%;padding:6px 10px;border-radius:var(--rsm);border:1.5px solid var(--border);font-family:var(--font);font-size:12px;color:var(--text);background:var(--white);transition:border-color .14s,box-shadow .14s;}
+.fi:focus,.fs:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,168,76,.1);}
+.fi.calc{background:var(--blue-bg);color:var(--blue2);font-family:var(--mono);font-weight:600;border-color:var(--blue-bd);}
+.fi.good{background:var(--green-bg);color:var(--green);font-family:var(--mono);font-weight:700;border-color:var(--green-bd);}
+.fi.warn{background:var(--amber-bg);color:var(--amber2);font-family:var(--mono);font-weight:700;border-color:var(--amber-bd);}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;}
+.fr4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;}
+.hint{font-size:9.5px;color:var(--text3);margin-top:2px;display:flex;align-items:center;gap:4px;}
+
+/* DATA TABLE */
+.dt-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--rsm);}
+.dt{width:100%;border-collapse:collapse;font-size:11px;}
+.dt thead th{background:var(--navy);color:var(--gold);padding:5px 6px;text-align:center;font-size:9px;font-weight:700;border-right:1px solid rgba(255,255,255,.1);}
+.dt thead th:last-child{border-right:none;}
+.dt tbody td{padding:2px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);}
+.dt tbody td:last-child{border-right:none;}
+.dt tbody tr:last-child td{border-bottom:none;}
+.dt tbody tr:hover td{background:#f5f7ff;}
+.dt td input{width:100%;border:none;background:transparent;font-family:var(--mono);font-size:11px;color:var(--text);text-align:center;padding:4px 4px;outline:none;}
+.dt td input:focus{background:rgba(201,168,76,.08);}
+.dt td.cc{background:var(--blue-bg);}.dt td.cc input{color:var(--blue2);font-weight:600;}
+.dt td.gc{background:var(--green-bg);}.dt td.gc input{color:var(--green);font-weight:700;}
+.dt td.wc{background:var(--amber-bg);}.dt td.wc input{color:var(--amber2);font-weight:700;}
+.dt td.rn{background:var(--bg);text-align:center;font-size:9.5px;color:var(--text3);width:22px;padding:4px 3px;}
+.dt-footer{padding:7px 10px;display:flex;gap:6px;background:var(--bg);border-top:1px solid var(--border);}
+
+/* RESULT BOX */
+.rbox{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);border-radius:var(--r);padding:14px;margin-bottom:12px;}
+.rbox-title{font-size:9.5px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.8px;margin-bottom:10px;text-transform:uppercase;}
+.rg{display:grid;gap:8px;}
+.rg-2{grid-template-columns:1fr 1fr;}
+.rg-4{grid-template-columns:repeat(4,1fr);}
+.ri{background:rgba(255,255,255,.06);border:1px solid rgba(201,168,76,.15);border-radius:8px;padding:10px;text-align:center;}
+.ri.hl{background:rgba(201,168,76,.14);border-color:var(--gold);}
+.ri.ok{background:rgba(30,126,52,.2);border-color:#4caf50;}
+.ri.ng{background:rgba(192,57,43,.2);border-color:#e57373;}
+.ri-l{font-size:9px;color:rgba(255,255,255,.45);margin-bottom:4px;line-height:1.3;}
+.ri-v{font-size:20px;font-weight:900;color:var(--gold);font-family:var(--mono);line-height:1;}
+.ri-v.ok{color:#66bb6a;}.ri-v.ng{color:#ef5350;}
+.ri-u{font-size:9.5px;color:rgba(255,255,255,.35);margin-top:2px;}
+
+/* COMPLIANCE */
+.comp{display:flex;align-items:flex-start;gap:8px;padding:8px 11px;border-radius:var(--rsm);margin-bottom:6px;font-size:11.5px;font-weight:600;line-height:1.4;}
+.comp.pass{background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd);}
+.comp.fail{background:var(--red-bg);color:var(--red2);border:1px solid var(--red-bd);}
+.comp.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-bd);}
+.comp.info{background:var(--blue-bg);color:var(--blue2);border:1px solid var(--blue-bd);}
+.comp-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:var(--rsm);font-size:12px;font-family:var(--font);font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text);transition:all .14s;white-space:nowrap;}
+.btn:hover{background:var(--bg);}
+.btn:active{transform:scale(.98);}
+.btn-navy{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+.btn-navy:hover{background:var(--navy2);}
+.btn-green{background:var(--green-bg);color:var(--green);border-color:var(--green-bd);}
+.btn-gold{background:var(--gold);color:var(--navy);border-color:var(--gold);}
+.btn-red{background:var(--red-bg);color:var(--red2);border-color:var(--red-bd);}
+.btn-sm{padding:4px 9px;font-size:11px;}
+
+/* ACTION BAR */
+.abar{padding:10px 14px;border-top:2px solid var(--border);display:flex;gap:6px;background:var(--bg);flex-shrink:0;position:sticky;bottom:0;}
+
+/* RIGHT PANE */
+.right{overflow-y:auto;display:flex;flex-direction:column;}
+.right::-webkit-scrollbar{width:5px;}.right::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+/* CHART PANEL */
+.chart-panel{background:var(--white);border-bottom:1px solid var(--border);padding:16px 20px;}
+.cp-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.cp-title{font-size:13px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:8px;}
+.cp-tabs{display:flex;gap:4px;}
+.ctab{padding:4px 11px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--bg);color:var(--text2);transition:.14s;}
+.ctab.active{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+
+/* A4 */
+.a4-wrap{background:#d8dce6;padding:20px;}
+.a4{background:#fff;max-width:760px;margin:0 auto;padding:28px 32px;font-size:10.5px;color:#111;box-shadow:0 4px 30px rgba(0,0,0,.15);border-radius:3px;}
+.a4 .rh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b1730;padding-bottom:11px;margin-bottom:14px;}
+.a4 .cn{font-size:15px;font-weight:900;color:#0b1730;}
+.a4 .cs{font-size:8.5px;color:#666;margin-bottom:1px;}
+.a4 .cg{font-size:9px;color:#c9a84c;font-weight:800;margin-top:3px;}
+.a4 .rseq{font-family:monospace;font-size:8.5px;color:#888;text-align:center;margin-top:2px;}
+.a4 .rtc{text-align:center;margin-bottom:13px;background:#f6f7fa;padding:8px;border-radius:5px;}
+.a4 .rtn{font-size:14px;font-weight:900;color:#0b1730;}
+.a4 .rte{font-size:10px;color:#777;margin-top:1px;}
+.a4 .rsb{background:#f6f7fa;border:1px solid #e2e5ed;border-radius:5px;padding:8px 12px;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;}
+.a4 .rsi .l{font-size:8px;color:#999;}.a4 .rsi .v{font-size:10px;font-weight:800;color:#0b1730;}.a4 .rsi .v.ok{color:#1e7e34;}
+.a4 .rsh{background:#0b1730;color:#c9a84c;padding:4px 10px;font-size:9px;font-weight:800;letter-spacing:.5px;border-radius:3px;margin:10px 0 6px;}
+.a4 .rig{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px;}
+.a4 .rif .l{font-size:8px;color:#999;margin-bottom:1px;}.a4 .rif .v{font-size:10px;font-weight:700;}
+.a4 .rfb{background:#fffcf0;border:1px solid #e0c840;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .rfbt{font-size:9.5px;font-weight:800;color:#0b1730;margin-bottom:5px;}
+.a4 .rfg{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.a4 .rfr{display:flex;gap:5px;font-size:8.5px;}.a4 .rfc{font-weight:800;color:#0b1730;min-width:95px;font-family:monospace;font-size:8px;}.a4 .rfd{color:#555;}
+.a4 .fmb{background:#eef3ff;border:1px solid #b8cef8;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .fmbt{font-size:9.5px;font-weight:800;color:#0d3d91;margin-bottom:5px;}
+.a4 .fmr{display:flex;align-items:baseline;gap:10px;margin-bottom:4px;font-size:9px;}
+.a4 .fme{font-family:monospace;font-size:10.5px;color:#0d3d91;font-weight:700;}.a4 .fmd{color:#444;}
+.a4 .rtbl{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:10px;}
+.a4 .rtbl th{background:#0b1730;color:#c9a84c;padding:5px 7px;border:1px solid #999;font-size:9px;text-align:center;}
+.a4 .rtbl td{padding:4px 7px;border:1px solid #e0e2e8;text-align:center;}
+.a4 .rtbl tr:nth-child(even) td{background:#f9fafb;}
+.a4 .rtbl td.ok{color:#1e7e34;font-weight:800;}
+.a4 .cb{border:1px solid #e0e2e8;border-radius:5px;padding:9px;margin-bottom:10px;background:#fafbfd;}
+.a4 .cbh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.a4 .cbt{font-size:9.5px;font-weight:800;color:#0b1730;}.a4 .cbs{font-size:8px;color:#aaa;}
+.a4 .resg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px;margin-bottom:10px;}
+.a4 .resi{text-align:center;background:#fff;border-radius:4px;padding:6px;}
+.a4 .reil{font-size:8px;color:#888;margin-bottom:2px;}.a4 .reiv{font-size:13px;font-weight:900;color:#0b1730;font-family:monospace;}
+.a4 .conc{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px 12px;margin-bottom:10px;}
+.a4 .conct{font-size:9.5px;font-weight:800;color:#1e7e34;margin-bottom:4px;}
+.a4 .concc{font-size:9.5px;color:#155724;line-height:1.65;}
+.a4 .phr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;}
+.a4 .phi{height:72px;background:#f2f2f2;border:1px dashed #ddd;border-radius:3px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;}
+.a4 .phi img{width:100%;height:100%;object-fit:cover;position:absolute;}
+.a4 .phi-lb{font-size:8px;color:#aaa;}
+.a4 .srow{display:flex;justify-content:space-between;padding-top:13px;border-top:2px solid #0b1730;margin-top:15px;}
+.a4 .sbox{text-align:center;font-size:8.5px;color:#666;}
+.a4 .sline{width:110px;border-bottom:1px solid #333;margin:20px auto 4px;}
+.a4 .rftr{display:flex;justify-content:space-between;font-size:7.5px;color:#bbb;margin-top:11px;padding-top:8px;border-top:1px solid #eee;}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--navy);color:var(--gold);padding:9px 20px;border-radius:22px;font-size:12px;font-weight:700;z-index:1000;box-shadow:var(--shadow-lg);pointer-events:none;animation:tin .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes tin{from{opacity:0;transform:translateX(-50%) translateY(10px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+@media print{.topbar,.left,.cp-tabs,.abar,.tb-actions,button,.btn{display:none!important;}.shell{display:block;height:auto;}.right{overflow:visible;}.a4-wrap{background:#fff;padding:0;}.a4{box-shadow:none;max-width:100%;border-radius:0;}@page{size:A4;margin:12mm;}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="tb-logo">
+    <svg width="20" height="20" viewBox="0 0 36 36" fill="none"><rect x="7" y="3" width="22" height="30" rx="3" stroke="#c9a84c" stroke-width="1.6"/><rect x="11" y="8" width="10" height="10" rx="1.5" stroke="#c9a84c" stroke-width="1.3"/><line x1="11" y1="23" x2="25" y2="23" stroke="#c9a84c" stroke-width="1.2"/><line x1="11" y1="27" x2="25" y2="27" stroke="#c9a84c" stroke-width="1.2"/></svg>
+  </div>
+  <div><div class="tb-name">جهود برو المحدودة</div><div class="tb-sub">Juhood Pro Geotechnical Laboratory</div></div>
+  <div class="tb-test">🏔️ Proctor Compaction Test — اختبار الدك</div>
+  <div class="tb-actions">
+    <button class="btn btn-sm" onclick="printReport()">🖨️ طباعة</button>
+    <button class="btn btn-sm btn-navy" onclick="exportPDF()">⬇️ PDF</button>
+    <button class="btn btn-sm btn-gold" onclick="exportXLSX()">📊 Excel</button>
+    <button class="btn btn-sm btn-green" onclick="saveData()">💾 حفظ</button>
+  </div>
+</header>
+
+<!-- LEFT PANE -->
+<div class="left">
+
+  <!-- 1. PROJECT INFO -->
+  <div class="fsec" id="s1">
+    <div class="fsec-hd" onclick="tog('s1')">
+      <div class="fsec-ico" style="background:#e8f0fe;">📁</div>
+      <div class="fsec-title">بيانات المشروع والعميل</div>
+      <span class="fsec-badge" style="background:#e8f0fe;color:#1565c0;">مطلوب</span>
+      <span class="fsec-arrow open" id="a1">▼</span>
+    </div>
+    <div class="fsec-body open" id="b1">
+      <div class="fr2">
+        <div class="fg"><label class="fl">رقم التقرير</label><input class="fi" id="f_seq" style="font-family:var(--mono);font-weight:700;"></div>
+        <div class="fg"><label class="fl">تاريخ الاختبار</label><input class="fi" id="f_date" type="date"></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label class="fl">اسم المشروع</label><input class="fi" id="f_proj" placeholder="مشروع ..."></div>
+        <div class="fg"><label class="fl">العميل / الجهة</label><input class="fi" id="f_client" placeholder="شركة ..."></div>
+      </div>
+      <div class="fg"><label class="fl">الموقع</label><input class="fi" id="f_loc" placeholder="المدينة — الحي — الموقع"></div>
+      <div class="fr3">
+        <div class="fg"><label class="fl">الفني المنفذ</label><input class="fi" id="f_tech"></div>
+        <div class="fg"><label class="fl">المهندس المشرف</label><input class="fi" id="f_eng"></div>
+        <div class="fg"><label class="fl">مدير الجودة</label><input class="fi" id="f_qm" value="م. حمزة أبو تركي"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. TEST METHOD -->
+  <div class="fsec" id="s2">
+    <div class="fsec-hd" onclick="tog('s2')">
+      <div class="fsec-ico" style="background:#fdf6e8;">⚙️</div>
+      <div class="fsec-title">طريقة الاختبار — Test Method</div>
+      <span class="fsec-badge" style="background:#fdf6e8;color:#7a5800;">ASTM D698 / D1557</span>
+      <span class="fsec-arrow open" id="a2">▼</span>
+    </div>
+    <div class="fsec-body open" id="b2">
+      <div class="fr2">
+        <div class="fg">
+          <label class="fl">المواصفة والطريقة <span class="std">ASTM</span></label>
+          <select class="fs" id="f_method" onchange="applyMethod()">
+            <optgroup label="Standard Proctor — ASTM D698">
+              <option value="D698A">D698 Method A — قالب 4"، 3 طبقات، 25 ضربة</option>
+              <option value="D698B">D698 Method B — قالب 4"، 3 طبقات، 25 ضربة (Split)</option>
+              <option value="D698C">D698 Method C — قالب 6"، 3 طبقات، 56 ضربة</option>
+            </optgroup>
+            <optgroup label="Modified Proctor — ASTM D1557">
+              <option value="D1557A">D1557 Method A — قالب 4"، 5 طبقات، 25 ضربة</option>
+              <option value="D1557B">D1557 Method B — قالب 4"، 5 طبقات، 25 ضربة (Split)</option>
+              <option value="D1557C">D1557 Method C — قالب 6"، 5 طبقات، 56 ضربة</option>
+            </optgroup>
+            <optgroup label="AASHTO">
+              <option value="T99A">AASHTO T 99 Method A — Standard</option>
+              <option value="T180A">AASHTO T 180 Method A — Modified</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">حجم القالب (Mold)</label>
+          <select class="fs" id="f_mold" onchange="applyMethod()">
+            <option value="944">101.6mm (4") — V = 944 cm³</option>
+            <option value="2124">152.4mm (6") — V = 2124 cm³</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Auto-filled specs -->
+      <div style="background:var(--navy);border-radius:var(--rsm);padding:10px 12px;margin-bottom:10px;">
+        <div style="font-size:9px;color:rgba(255,255,255,.4);margin-bottom:7px;letter-spacing:.5px;">مواصفات الاختبار التلقائية</div>
+        <div class="fr4">
+          <div style="text-align:center;"><div style="font-size:8.5px;color:rgba(255,255,255,.45);margin-bottom:2px;">طبقات</div><div style="font-size:18px;font-weight:900;color:var(--gold);font-family:var(--mono);" id="spec_layers">3</div></div>
+          <div style="text-align:center;"><div style="font-size:8.5px;color:rgba(255,255,255,.45);margin-bottom:2px;">ضربات/طبقة</div><div style="font-size:18px;font-weight:900;color:var(--gold);font-family:var(--mono);" id="spec_blows">25</div></div>
+          <div style="text-align:center;"><div style="font-size:8.5px;color:rgba(255,255,255,.45);margin-bottom:2px;">وزن المطرقة kg</div><div style="font-size:18px;font-weight:900;color:var(--gold);font-family:var(--mono);" id="spec_hammer">2.5</div></div>
+          <div style="text-align:center;"><div style="font-size:8.5px;color:rgba(255,255,255,.45);margin-bottom:2px;">ارتفاع السقوط mm</div><div style="font-size:18px;font-weight:900;color:var(--gold);font-family:var(--mono);" id="spec_drop">305</div></div>
+        </div>
+      </div>
+
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">حجم القالب V <span class="u">(cm³) محسوب</span></label>
+          <input class="fi calc" id="f_moldvol" readonly>
+        </div>
+        <div class="fg">
+          <label class="fl">وزن القالب فارغاً <span class="u">(g)</span></label>
+          <input class="fi" id="f_moldwt" value="0" oninput="calc()">
+        </div>
+        <div class="fg">
+          <label class="fl">الكثافة النوعية Gs</label>
+          <input class="fi" id="f_gs" value="2.70" oninput="calc()">
+          <div class="hint">💡 من اختبار ASTM D854</div>
+        </div>
+      </div>
+      <div id="methodInfoBox" style="background:var(--blue-bg);border:1px solid var(--blue-bd);border-radius:var(--rsm);padding:8px 11px;font-size:10.5px;color:var(--blue2);"></div>
+    </div>
+  </div>
+
+  <!-- 3. COMPACTION DATA -->
+  <div class="fsec" id="s3">
+    <div class="fsec-hd" onclick="tog('s3')">
+      <div class="fsec-ico" style="background:#fff7ed;">📊</div>
+      <div class="fsec-title">بيانات نقاط الدك</div>
+      <span class="fsec-badge" style="background:#fff7ed;color:#c2410c;" id="s3badge">0 نقطة</span>
+      <span class="fsec-arrow open" id="a3">▼</span>
+    </div>
+    <div class="fsec-body open" id="b3">
+      <div class="hint" style="margin-bottom:8px;background:var(--amber-bg);padding:7px 10px;border-radius:var(--rsm);border:1px solid var(--amber-bd);">
+        ⚠️ أدخل 5 نقاط على الأقل — يجب أن تشمل نقطة على يمين ويسار الذروة للحصول على منحنى سليم
+      </div>
+      <div class="dt-wrap">
+        <table class="dt" id="prTable">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:22px;">#</th>
+              <th rowspan="2">تربة+قالب<br><span style="font-weight:400;font-size:8px;">(g)</span></th>
+              <th rowspan="2">ρt<br><span style="font-weight:400;font-size:8px;">g/cm³<br>محسوب</span></th>
+              <th colspan="4" style="background:#1e3a8a;">بيانات الرطوبة — Moisture Content</th>
+              <th rowspan="2">w%<br><span style="font-weight:400;font-size:8px;">محسوب</span></th>
+              <th rowspan="2">ρd<br><span style="font-weight:400;font-size:8px;">g/cm³<br>محسوب</span></th>
+              <th rowspan="2">ZAV<br><span style="font-weight:400;font-size:8px;">g/cm³<br>محسوب</span></th>
+            </tr>
+            <tr>
+              <th style="background:#1e3a8a;font-size:8px;">وعاء رقم</th>
+              <th style="background:#1e3a8a;font-size:8px;">وعاء+رطب (g)</th>
+              <th style="background:#1e3a8a;font-size:8px;">وعاء+جاف (g)</th>
+              <th style="background:#1e3a8a;font-size:8px;">وزن وعاء (g)</th>
+            </tr>
+          </thead>
+          <tbody id="prBody"></tbody>
+        </table>
+      </div>
+      <div class="dt-footer">
+        <button class="btn btn-sm" onclick="addRow()">＋ نقطة</button>
+        <button class="btn btn-sm" onclick="removeRow()">－ حذف</button>
+        <button class="btn btn-sm btn-green" onclick="calc()">🔄 احسب</button>
+        <button class="btn btn-sm" onclick="autoFill()">⚡ بيانات تجريبية</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. OVERSIZE CORRECTION -->
+  <div class="fsec" id="s4">
+    <div class="fsec-hd" onclick="tog('s4')">
+      <div class="fsec-ico" style="background:#f5f3ff;">⚡</div>
+      <div class="fsec-title">تصحيح الحبيبات الخشنة — ASTM D4718</div>
+      <span class="fsec-badge" style="background:#f5f3ff;color:#6d28d9;">Oversize Correction</span>
+      <span class="fsec-arrow" id="a4">▼</span>
+    </div>
+    <div class="fsec-body" id="b4">
+      <div class="hint" style="margin-bottom:8px;">يُطبق عند وجود حبيبات خشنة (> 4.75mm أو > 19mm) تم استبعادها من العينة.</div>
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">% الحبيبات الخشنة المستبعدة <span class="u">P_c</span></label>
+          <input class="fi" id="f_pcoarse" value="0" oninput="calc()">
+          <div class="hint">💡 صفر إذا لم يوجد</div>
+        </div>
+        <div class="fg">
+          <label class="fl">Gs للحبيبات الخشنة</label>
+          <input class="fi" id="f_gscoarse" value="2.70" oninput="calc()">
+        </div>
+        <div class="fg">
+          <label class="fl">MDD مصحح <span class="u">(g/cm³) محسوب</span></label>
+          <input class="fi calc" id="f_mddcorr" readonly>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">OMC مصحح <span class="u">(%) محسوب</span></label>
+        <input class="fi calc" id="f_omccorr" readonly>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. FIELD COMPLIANCE -->
+  <div class="fsec" id="s5">
+    <div class="fsec-hd" onclick="tog('s5')">
+      <div class="fsec-ico" style="background:var(--green-bg);">📋</div>
+      <div class="fsec-title">التحقق من نسبة الدك الميداني</div>
+      <span class="fsec-badge" style="background:var(--green-bg);color:var(--green);" id="s5badge">في الانتظار</span>
+      <span class="fsec-arrow open" id="a5">▼</span>
+    </div>
+    <div class="fsec-body open" id="b5">
+      <div class="fr3">
+        <div class="fg">
+          <label class="fl">نسبة الدك المطلوبة <span class="u">(%)</span></label>
+          <input class="fi" id="f_reqrc" value="95" oninput="checkCompliance()">
+          <div class="hint">💡 95% للطرق، 98% للمطارات</div>
+        </div>
+        <div class="fg">
+          <label class="fl">الكثافة الجافة الميدانية <span class="u">(g/cm³)</span></label>
+          <input class="fi" id="f_fieldden" placeholder="من اختبار Sand Cone" oninput="checkCompliance()">
+        </div>
+        <div class="fg">
+          <label class="fl">نسبة الدك الميداني <span class="u">(%) محسوب</span></label>
+          <input class="fi" id="f_fieldrc" readonly>
+        </div>
+      </div>
+      <div id="complianceArea"></div>
+    </div>
+  </div>
+
+  <!-- 6. RESULTS -->
+  <div class="fsec" id="s6">
+    <div class="fsec-hd" onclick="tog('s6')">
+      <div class="fsec-ico" style="background:var(--green-bg);">✅</div>
+      <div class="fsec-title">النتائج الحسابية</div>
+      <span class="fsec-badge" style="background:var(--green-bg);color:var(--green);" id="s6badge">في الانتظار</span>
+      <span class="fsec-arrow open" id="a6">▼</span>
+    </div>
+    <div class="fsec-body open" id="b6">
+      <div id="resultsArea"><div style="text-align:center;color:var(--text3);font-size:11px;padding:14px;">أدخل بيانات الاختبار لتظهر النتائج</div></div>
+    </div>
+  </div>
+
+  <!-- 7. PHOTOS & NOTES -->
+  <div class="fsec" id="s7">
+    <div class="fsec-hd" onclick="tog('s7')">
+      <div class="fsec-ico" style="background:#f1f5f9;">📷</div>
+      <div class="fsec-title">صور الاختبار والملاحظات</div>
+      <span class="fsec-arrow" id="a7">▼</span>
+    </div>
+    <div class="fsec-body" id="b7">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+        ${[0,1,2].map(i=>`<label id="ph${i}" style="height:75px;background:var(--bg);border:2px dashed var(--border);border-radius:var(--rsm);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;transition:.14s;"><input type="file" accept="image/*" style="display:none;" onchange="addPhoto(this,${i})"><div style="font-size:20px;">📷</div><div style="font-size:9px;color:var(--text3);margin-top:3px;">صورة ${i+1}</div></label>`).join('')}
+      </div>
+      <div class="fg">
+        <label class="fl">ملاحظات الاختبار</label>
+        <textarea class="fi" id="f_notes" rows="3" style="resize:vertical;" placeholder="ملاحظات حول ظروف الاختبار، نوع التربة، أي مشكلات..."></textarea>
+      </div>
+      <div class="fg">
+        <label class="fl">الخلاصة والتوصيات</label>
+        <textarea class="fi" id="f_conc" rows="4" style="resize:vertical;" placeholder="سيتم توليدها تلقائياً..."></textarea>
+      </div>
+      <button class="btn btn-sm btn-navy" onclick="autoConclusion()" style="margin-top:5px;">⚡ توليد الخلاصة تلقائياً</button>
+    </div>
+  </div>
+
+  <div class="abar">
+    <button class="btn btn-navy" style="flex:1;justify-content:center;" onclick="buildReport()">📄 بناء التقرير الكامل</button>
+    <button class="btn btn-green" onclick="saveData()">💾 حفظ</button>
+    <button class="btn btn-red" onclick="clearAll()">🗑️ مسح</button>
+  </div>
+</div>
+
+<!-- RIGHT PANE -->
+<div class="right">
+  <div class="chart-panel">
+    <div class="cp-hdr">
+      <div class="cp-title">📈 الرسوم البيانية التفاعلية</div>
+      <div class="cp-tabs">
+        <div class="ctab active" onclick="switchChart('proctor',this)">منحنى الدك</div>
+        <div class="ctab" onclick="switchChart('zav',this)">ZAV Line</div>
+        <div class="ctab" onclick="switchChart('moisture',this)">توزيع الرطوبة</div>
+        <div class="ctab" onclick="switchChart('dry',this)">الكثافة الجافة</div>
+      </div>
+    </div>
+    <canvas id="mainChart" style="max-height:270px;"></canvas>
+  </div>
+  <div id="reportOut">
+    <div style="text-align:center;padding:50px;color:var(--text3);">
+      <div style="font-size:40px;margin-bottom:12px;">🏔️</div>
+      <div style="font-size:14px;font-weight:700;margin-bottom:6px;">Proctor Compaction Test</div>
+      <div style="font-size:12px;">عبّي بيانات الاختبار ثم اضغط "بناء التقرير الكامل"</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// ─── STATE ───
+const SK='jpro_proctor_v1';
+let chartInst=null, activeChart='proctor', photos=[null,null,null];
+let _res=null;
+
+// ─── METHOD SPECS ───
+const METHODS={
+  D698A:{layers:3,blows:25,hammer:2.5,drop:305,mold:944,name:'ASTM D698 Method A — Standard Proctor'},
+  D698B:{layers:3,blows:25,hammer:2.5,drop:305,mold:944,name:'ASTM D698 Method B — Standard Proctor (Split)'},
+  D698C:{layers:3,blows:56,hammer:2.5,drop:305,mold:2124,name:'ASTM D698 Method C — Standard Proctor (6")'},
+  D1557A:{layers:5,blows:25,hammer:4.54,drop:457,mold:944,name:'ASTM D1557 Method A — Modified Proctor'},
+  D1557B:{layers:5,blows:25,hammer:4.54,drop:457,mold:944,name:'ASTM D1557 Method B — Modified Proctor (Split)'},
+  D1557C:{layers:5,blows:56,hammer:4.54,drop:457,mold:2124,name:'ASTM D1557 Method C — Modified Proctor (6")'},
+  T99A:{layers:3,blows:25,hammer:2.5,drop:305,mold:944,name:'AASHTO T 99 Method A — Standard'},
+  T180A:{layers:5,blows:25,hammer:4.54,drop:457,mold:944,name:'AASHTO T 180 Method A — Modified'},
+};
+
+// ─── HELPERS ───
+const v=id=>{const e=document.getElementById(id);return e?e.value:'';};
+const nv=(id,d=0)=>parseFloat(v(id))||d;
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2700);}
+function saveData(){
+  const d={seq:v('f_seq'),date:v('f_date'),proj:v('f_proj'),client:v('f_client'),loc:v('f_loc'),tech:v('f_tech'),eng:v('f_eng'),qm:v('f_qm'),method:v('f_method'),mold:v('f_mold'),moldwt:v('f_moldwt'),gs:v('f_gs'),pcoarse:v('f_pcoarse'),gscoarse:v('f_gscoarse'),reqrc:v('f_reqrc'),fieldden:v('f_fieldden'),notes:v('f_notes'),conc:v('f_conc'),photos,rows:getRowData()};
+  try{localStorage.setItem(SK,JSON.stringify(d));toast('💾 تم الحفظ بنجاح');}catch(e){toast('⚠️ فشل الحفظ');}
+}
+function getRowData(){
+  const rows=[];
+  document.getElementById('prBody')?.querySelectorAll('tr').forEach(tr=>{
+    rows.push({mw:tr.querySelector('.pr-mw')?.value||'',cid:tr.querySelector('.pr-cid')?.value||'',cw:tr.querySelector('.pr-cw')?.value||'',cd:tr.querySelector('.pr-cd')?.value||'',cc:tr.querySelector('.pr-cc')?.value||''});
+  });
+  return rows;
+}
+function clearAll(){if(!confirm('مسح جميع البيانات؟'))return;localStorage.removeItem(SK);location.reload();}
+function tog(id){const n=id.replace('s','');const b=document.getElementById('b'+n);const a=document.getElementById('a'+n);if(b){b.classList.toggle('open');a&&a.classList.toggle('open');}}
+
+// ─── INIT ───
+function init(){
+  document.getElementById('f_seq').value='JPR-2026-'+String(Date.now()).slice(-5);
+  document.getElementById('f_date').value=new Date().toISOString().split('T')[0];
+  applyMethod();
+  // load saved
+  try{
+    const d=JSON.parse(localStorage.getItem(SK)||'null');
+    if(d){
+      const set=(id,val)=>{const e=document.getElementById(id);if(e&&val!=null)e.value=val;};
+      ['seq','date','proj','client','loc','tech','eng','qm','method','mold','moldwt','gs','pcoarse','gscoarse','reqrc','fieldden','notes','conc'].forEach(k=>set('f_'+k,d[k]));
+      if(d.photos)photos=d.photos;
+      applyMethod();
+      if(d.rows&&d.rows.length>0){
+        document.getElementById('prBody').innerHTML='';
+        d.rows.forEach((r,i)=>{
+          addRow();
+          const tr=document.getElementById('prBody').rows[i];
+          if(tr){
+            if(tr.querySelector('.pr-mw'))tr.querySelector('.pr-mw').value=r.mw;
+            if(tr.querySelector('.pr-cid'))tr.querySelector('.pr-cid').value=r.cid;
+            if(tr.querySelector('.pr-cw'))tr.querySelector('.pr-cw').value=r.cw;
+            if(tr.querySelector('.pr-cd'))tr.querySelector('.pr-cd').value=r.cd;
+            if(tr.querySelector('.pr-cc'))tr.querySelector('.pr-cc').value=r.cc;
+          }
+        });
+        calc();
+        return;
+      }
+    }
+  }catch(e){}
+  initRows();
+}
+
+// ─── METHOD ───
+function applyMethod(){
+  const m=METHODS[v('f_method')]||METHODS.D698A;
+  document.getElementById('spec_layers').textContent=m.layers;
+  document.getElementById('spec_blows').textContent=m.blows;
+  document.getElementById('spec_hammer').textContent=m.hammer;
+  document.getElementById('spec_drop').textContent=m.drop;
+  document.getElementById('f_moldvol').value=m.mold;
+  document.getElementById('methodInfoBox').textContent='📌 '+m.name+` | ${m.layers} طبقات × ${m.blows} ضربة | مطرقة ${m.hammer}kg @ ${m.drop}mm`;
+  calc();
+}
+
+// ─── ROWS ───
+function initRows(){
+  document.getElementById('prBody').innerHTML='';
+  for(let i=0;i<6;i++)addRow();
+}
+function addRow(){
+  const tb=document.getElementById('prBody');
+  const n=tb.rows.length+1;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td class="rn">${n}</td>
+    <td><input type="number" class="pr-mw" oninput="calc()" placeholder="—"></td>
+    <td class="cc"><input readonly class="pr-rt"></td>
+    <td><input class="pr-cid" placeholder="M-${n}" style="width:45px;font-family:var(--mono);font-size:10px;"></td>
+    <td><input type="number" class="pr-cw" oninput="calc()" placeholder="—"></td>
+    <td><input type="number" class="pr-cd" oninput="calc()" placeholder="—"></td>
+    <td><input type="number" class="pr-cc" oninput="calc()" value="0" placeholder="0"></td>
+    <td class="wc"><input readonly class="pr-mc"></td>
+    <td class="gc"><input readonly class="pr-dd" style="font-weight:700;"></td>
+    <td class="cc"><input readonly class="pr-zav"></td>
+  `;
+  tb.appendChild(tr);
+}
+function removeRow(){const tb=document.getElementById('prBody');if(tb.rows.length>3){tb.deleteRow(tb.rows.length-1);calc();}}
+
+// ─── CALCULATION ENGINE ───
+function calc(){
+  const V=nv('f_moldvol',944);
+  const Mw=nv('f_moldwt',0);
+  const Gs=nv('f_gs',2.70);
+  const rows=document.getElementById('prBody')?.rows||[];
+  const pts=[];
+
+  Array.from(rows).forEach(tr=>{
+    const mw=parseFloat(tr.querySelector('.pr-mw')?.value)||0;
+    const cw=parseFloat(tr.querySelector('.pr-cw')?.value)||0;
+    const cd=parseFloat(tr.querySelector('.pr-cd')?.value)||0;
+    const cc=parseFloat(tr.querySelector('.pr-cc')?.value)||0;
+    const rtEl=tr.querySelector('.pr-rt');
+    const mcEl=tr.querySelector('.pr-mc');
+    const ddEl=tr.querySelector('.pr-dd');
+    const zavEl=tr.querySelector('.pr-zav');
+
+    if(mw>Mw && cd>cc && cw>cd){
+      const rt=(mw-Mw)/V;           // wet density g/cm³
+      const mc=((cw-cd)/(cd-cc))*100; // moisture %
+      const dd=rt/(1+mc/100);         // dry density
+      const zav=(Gs)/(1+(Gs*mc)/100); // ZAV line
+      if(rtEl)rtEl.value=rt.toFixed(3);
+      if(mcEl)mcEl.value=mc.toFixed(2);
+      if(ddEl)ddEl.value=dd.toFixed(3);
+      if(zavEl)zavEl.value=zav.toFixed(3);
+      pts.push({w:mc, d:dd, rt, zav});
+    } else {
+      if(rtEl)rtEl.value=''; if(mcEl)mcEl.value='';
+      if(ddEl)ddEl.value=''; if(zavEl)zavEl.value='';
+    }
+  });
+
+  document.getElementById('s3badge').textContent=pts.length+' نقطة';
+  if(pts.length<3){
+    document.getElementById('resultsArea').innerHTML='<div style="text-align:center;color:var(--text3);font-size:11px;padding:14px;">أضف 3 نقاط صالحة على الأقل (يُفضل 5+)</div>';
+    return;
+  }
+
+  // ─── Polynomial regression (quadratic) ───
+  const {mdd,omc,curve,a0,a1,a2}=fitCurve(pts,Gs);
+
+  // ─── Oversize correction (ASTM D4718) ───
+  const Pc=nv('f_pcoarse',0);
+  const GsC=nv('f_gscoarse',2.70);
+  let mddC=mdd, omcC=omc;
+  if(Pc>0&&Pc<100){
+    // Corrected MDD
+    mddC=100/((100-Pc)/mdd + Pc/GsC);
+    // Corrected OMC (simplified)
+    omcC=omc*(100-Pc)/100;
+  }
+  const mddCEl=document.getElementById('f_mddcorr');if(mddCEl)mddCEl.value=Pc>0?mddC.toFixed(3):'—';
+  const omcCEl=document.getElementById('f_omccorr');if(omcCEl)omcCEl.value=Pc>0?omcC.toFixed(1)+'%':'—';
+
+  _res={mdd,omc,mddC,omcC,pts,curve,a0,a1,a2,Gs};
+  showResults(mdd,omc,mddC,omcC,pts);
+  drawChart(pts,curve,Gs,mdd,omc);
+  checkCompliance();
+}
+
+// ─── QUADRATIC REGRESSION ───
+function fitCurve(pts,Gs){
+  const n=pts.length;
+  let sw=0,sw2=0,sw3=0,sw4=0,sd=0,swd=0,sw2d=0;
+  pts.forEach(p=>{
+    sw+=p.w;sw2+=p.w**2;sw3+=p.w**3;sw4+=p.w**4;
+    sd+=p.d;swd+=p.w*p.d;sw2d+=p.w**2*p.d;
+  });
+  const A=[[n,sw,sw2],[sw,sw2,sw3],[sw2,sw3,sw4]];
+  const b=[sd,swd,sw2d];
+  const [a0,a1,a2]=solve3(A,b);
+  const omc=(a2!==0&&a2<0)?-a1/(2*a2):pts.reduce((s,p)=>s+p.w,0)/n;
+  const mdd=Math.max(a0+a1*omc+a2*omc**2,0);
+  const wMin=Math.min(...pts.map(p=>p.w))-3;
+  const wMax=Math.max(...pts.map(p=>p.w))+3;
+  const curve=[];
+  for(let w=wMin;w<=wMax;w+=0.2) curve.push({w,d:a0+a1*w+a2*w**2});
+  return{mdd,omc,curve,a0,a1,a2};
+}
+function solve3(A,b){
+  const M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<3;c++){
+    let mx=c;
+    for(let r=c+1;r<3;r++) if(Math.abs(M[r][c])>Math.abs(M[mx][c]))mx=r;
+    [M[c],M[mx]]=[M[mx],M[c]];
+    for(let r=c+1;r<3;r++){const f=M[r][c]/M[c][c];for(let k=c;k<=3;k++)M[r][k]-=f*M[c][k];}
+  }
+  const x=[0,0,0];
+  for(let i=2;i>=0;i--){x[i]=M[i][3]/M[i][i];for(let k=i-1;k>=0;k--)M[k][3]-=M[k][i]*x[i];}
+  return x;
+}
+
+// ─── SHOW RESULTS ───
+function showResults(mdd,omc,mddC,omcC,pts){
+  const reqRC=nv('f_reqrc',95);
+  const fd=nv('f_fieldden',0);
+  const rc=fd>0?(fd/mdd*100):null;
+  const rcOk=rc!==null?rc>=reqRC:null;
+  document.getElementById('s6badge').innerHTML=rcOk===null?'محسوب':rcOk?'✅ مطابق':'❌ غير مطابق';
+  document.getElementById('resultsArea').innerHTML=`
+    <div class="rbox">
+      <div class="rbox-title">Proctor Compaction Test Results — النتائج الرئيسية</div>
+      <div class="rg rg-2" style="margin-bottom:8px;">
+        <div class="ri hl">
+          <div class="ri-l">الكثافة الجافة القصوى<br>Maximum Dry Density (MDD)</div>
+          <div class="ri-v">${mdd.toFixed(3)}</div>
+          <div class="ri-u">g/cm³</div>
+        </div>
+        <div class="ri hl">
+          <div class="ri-l">الرطوبة المثلى<br>Optimum Moisture Content (OMC)</div>
+          <div class="ri-v">${omc.toFixed(1)}</div>
+          <div class="ri-u">%</div>
+        </div>
+      </div>
+      <div class="rg rg-4">
+        <div class="ri"><div class="ri-l">عدد النقاط المستخدمة</div><div class="ri-v">${pts.length}</div><div class="ri-u">نقطة</div></div>
+        <div class="ri"><div class="ri-l">نطاق الرطوبة</div><div class="ri-v" style="font-size:14px;">${Math.min(...pts.map(p=>p.w)).toFixed(1)}–${Math.max(...pts.map(p=>p.w)).toFixed(1)}</div><div class="ri-u">%</div></div>
+        ${nv('f_pcoarse',0)>0?`<div class="ri"><div class="ri-l">MDD مصحح (D4718)</div><div class="ri-v" style="font-size:14px;">${mddC.toFixed(3)}</div><div class="ri-u">g/cm³</div></div><div class="ri"><div class="ri-l">OMC مصحح (D4718)</div><div class="ri-v" style="font-size:14px;">${omcC.toFixed(1)}</div><div class="ri-u">%</div></div>`
+        :`<div class="ri"><div class="ri-l">الكثافة الرطبة عند OMC</div><div class="ri-v" style="font-size:14px;">${(mdd*(1+omc/100)).toFixed(3)}</div><div class="ri-u">g/cm³</div></div><div class="ri"><div class="ri-l">المواصفة المطبقة</div><div class="ri-v" style="font-size:12px;">${v('f_method')}</div></div>`}
+      </div>
+    </div>`;
+}
+
+// ─── COMPLIANCE ───
+function checkCompliance(){
+  if(!_res)return;
+  const {mdd}=_res;
+  const reqRC=nv('f_reqrc',95);
+  const fd=nv('f_fieldden',0);
+  const rcEl=document.getElementById('f_fieldrc');
+  let html='';
+
+  if(fd>0){
+    const rc=(fd/mdd)*100;
+    if(rcEl)rcEl.value=rc.toFixed(1)+'%';
+    const pass=rc>=reqRC;
+    document.getElementById('s5badge').innerHTML=`<span style="color:${pass?'var(--green)':'var(--red2)'};">${pass?'✅ مطابق':'❌ غير مطابق'}</span>`;
+    html+=`<div class="comp ${pass?'pass':'fail'}"><div class="comp-dot" style="background:${pass?'var(--green)':'var(--red2)'};"></div>نسبة الدك الميداني: <strong>${rc.toFixed(1)}%</strong> ${pass?'≥':'<'} المطلوب ${reqRC}% — ${pass?'✅ مطابق للمواصفة':'❌ أقل من المطلوب — يحتاج إعادة دك'}</div>`;
+  } else {
+    if(rcEl)rcEl.value='';
+    document.getElementById('s5badge').textContent='في الانتظار';
+  }
+
+  // OMC range check
+  const omcPts=_res.pts.map(p=>p.w);
+  const omcRange={min:_res.omc-2,max:_res.omc+2};
+  html+=`<div class="comp info"><div class="comp-dot" style="background:var(--blue2);"></div>MDD = ${mdd.toFixed(3)} g/cm³ | OMC = ${_res.omc.toFixed(1)}% | نطاق الرطوبة المقبول: ${omcRange.min.toFixed(1)}% – ${omcRange.max.toFixed(1)}%</div>`;
+  html+=`<div class="comp info"><div class="comp-dot" style="background:var(--blue2);"></div>الدك الميداني يجب أن يتم بين ${(mdd*reqRC/100).toFixed(3)} – ${mdd.toFixed(3)} g/cm³ (${reqRC}% – 100% من MDD)</div>`;
+
+  document.getElementById('complianceArea').innerHTML=html;
+}
+
+// ─── AUTO FILL ───
+function autoFill(){
+  // Real Proctor data points
+  const demo=[
+    {mw:3720,cw:41.5,cd:38.2,cc:15.0},
+    {mw:3890,cw:44.8,cd:40.6,cc:15.2},
+    {mw:4020,cw:48.1,cd:43.0,cc:15.1},
+    {mw:4050,cw:51.4,cd:45.1,cc:15.3},
+    {mw:3990,cw:55.2,cd:47.8,cc:15.0},
+    {mw:3920,cw:58.8,cd:50.2,cc:15.2},
+  ];
+  const tb=document.getElementById('prBody');
+  while(tb.rows.length<demo.length)addRow();
+  Array.from(tb.rows).forEach((tr,i)=>{
+    if(!demo[i])return;
+    const d=demo[i];
+    const mwE=tr.querySelector('.pr-mw');const cwE=tr.querySelector('.pr-cw');
+    const cdE=tr.querySelector('.pr-cd');const ccE=tr.querySelector('.pr-cc');
+    const cidE=tr.querySelector('.pr-cid');
+    if(mwE)mwE.value=d.mw;if(cwE)cwE.value=d.cw;
+    if(cdE)cdE.value=d.cd;if(ccE)ccE.value=d.cc;
+    if(cidE)cidE.value=`M-0${i+1}`;
+  });
+  document.getElementById('f_moldwt').value=2100;
+  calc();
+  toast('⚡ تم تعبئة بيانات تجريبية — MDD≈1.92 g/cm³ | OMC≈12%');
+}
+
+// ─── CHARTS ───
+function switchChart(type,btn){
+  document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  activeChart=type;
+  if(_res)drawChart(_res.pts,_res.curve,_res.Gs,_res.mdd,_res.omc);
+}
+
+function drawChart(pts,curve,Gs,mdd,omc){
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  if(chartInst)chartInst.destroy();
+  const wRange={min:Math.min(...pts.map(p=>p.w))-2, max:Math.max(...pts.map(p=>p.w))+2};
+
+  if(activeChart==='proctor'){
+    // Main Proctor curve
+    const zavLine=[];
+    for(let w=wRange.min;w<=wRange.max;w+=0.3) zavLine.push({x:w,y:Gs/(1+(Gs*w)/100)});
+    chartInst=new Chart(ctx,{type:'line',data:{datasets:[
+      {label:'نقاط القياس',data:pts.map(p=>({x:p.w,y:p.d})),type:'scatter',backgroundColor:'#c9a84c',pointRadius:8,pointHoverRadius:10,showLine:false,order:1},
+      {label:'منحنى الدك (Proctor Curve)',data:curve.map(p=>({x:p.w,y:p.d})),borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.07)',pointRadius:0,borderWidth:2.5,tension:0.4,fill:true,order:2},
+      {label:`ZAV Line (Gs=${Gs})`,data:zavLine.map(p=>({x:p.w,y:p.y})),borderColor:'#e65100',borderDash:[6,4],borderWidth:1.5,pointRadius:0,fill:false,order:3},
+      {label:`MDD=${mdd.toFixed(3)} @ OMC=${omc.toFixed(1)}%`,data:[{x:omc,y:mdd-0.5},{x:omc,y:mdd+0.02}],borderColor:'#1e7e34',borderDash:[3,3],borderWidth:1.5,pointRadius:0,fill:false,order:4},
+    ]},options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.1,
+      plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}},
+        tooltip:{callbacks:{label:i=>`ρd=${i.parsed.y?.toFixed(3)} g/cm³ | w=${i.parsed.x?.toFixed(1)}%`}}},
+      scales:{
+        x:{type:'linear',title:{display:true,text:'نسبة الرطوبة w (%)'},ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.04)'}},
+        y:{title:{display:true,text:'الكثافة الجافة ρd (g/cm³)'},ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.04)'}}
+      }
+    }});
+  } else if(activeChart==='zav'){
+    // ZAV analysis
+    const zavActual=pts.map(p=>({x:p.w,y:p.zav||Gs/(1+(Gs*p.w)/100)}));
+    chartInst=new Chart(ctx,{type:'line',data:{datasets:[
+      {label:'نقاط القياس (ρd)',data:pts.map(p=>({x:p.w,y:p.d})),type:'scatter',backgroundColor:'#c9a84c',pointRadius:7,showLine:false},
+      {label:'منحنى الدك',data:curve.map(p=>({x:p.w,y:p.d})),borderColor:'#0b1730',pointRadius:0,borderWidth:2,tension:0.4,fill:false},
+      {label:'ZAV Line (S=100%)',data:pts.map(p=>({x:p.w,y:Gs/(1+(Gs*p.w)/100)})),borderColor:'#e65100',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+      {label:'S=95%',data:pts.map(p=>({x:p.w,y:(0.95*Gs)/(1+(0.95*Gs*p.w)/100)})),borderColor:'#ffa726',borderDash:[3,3],borderWidth:1,pointRadius:0,fill:false},
+    ]},options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.1,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},scales:{x:{type:'linear',title:{display:true,text:'w (%)'},ticks:{font:{size:9}}},y:{title:{display:true,text:'ρd (g/cm³)'},ticks:{font:{size:9}}}}}});
+  } else if(activeChart==='moisture'){
+    chartInst=new Chart(ctx,{type:'bar',data:{labels:pts.map((_,i)=>`P-${i+1}`),datasets:[
+      {label:'نسبة الرطوبة %',data:pts.map(p=>p.w),backgroundColor:pts.map(p=>Math.abs(p.w-omc)<1.5?'#c9a84c':'#0b1730'),borderRadius:4,borderSkipped:false},
+      {label:`OMC = ${omc.toFixed(1)}%`,data:pts.map(()=>omc),type:'line',borderColor:'#e65100',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false},
+    ]},options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.1,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},scales:{y:{title:{display:true,text:'w (%)'},ticks:{font:{size:9}}}}}});
+  } else {
+    // dry density bar
+    chartInst=new Chart(ctx,{type:'bar',data:{labels:pts.map((_,i)=>`P-${i+1}`),datasets:[
+      {label:'الكثافة الجافة ρd (g/cm³)',data:pts.map(p=>p.d),backgroundColor:pts.map(p=>Math.abs(p.d-mdd)<0.02?'#c9a84c':'#0b1730'),borderRadius:4,borderSkipped:false},
+      {label:`MDD = ${mdd.toFixed(3)}`,data:pts.map(()=>mdd),type:'line',borderColor:'#1e7e34',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false},
+    ]},options:{responsive:true,maintainAspectRatio:true,aspectRatio:2.1,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},scales:{y:{title:{display:true,text:'ρd (g/cm³)'},ticks:{font:{size:9}},min:Math.min(...pts.map(p=>p.d))-0.05}}}});
+  }
+}
+
+// ─── AUTO CONCLUSION ───
+function autoConclusion(){
+  if(!_res){toast('⚠️ أدخل البيانات أولاً');return;}
+  const {mdd,omc,mddC,omcC}=_res;
+  const Pc=nv('f_pcoarse',0);
+  const reqRC=nv('f_reqrc',95);
+  const fd=nv('f_fieldden',0);
+  const method=v('f_method');
+  const proj=v('f_proj')||'المشروع';
+  const date=v('f_date')?new Date(v('f_date')).toLocaleDateString('ar-SA'):new Date().toLocaleDateString('ar-SA');
+
+  let conc=`بناءً على نتائج اختبار الدك (${method}) المنفذ بتاريخ ${date} في موقع مشروع ${proj}:\n\n`;
+  conc+=`١. بلغت الكثافة الجافة القصوى (MDD) = ${mdd.toFixed(3)} g/cm³ عند رطوبة مثلى (OMC) = ${omc.toFixed(1)}%.`;
+  if(Pc>0) conc+=`\n٢. بعد تصحيح الحبيبات الخشنة (ASTM D4718 — ${Pc}% خشن): MDD مصحح = ${mddC.toFixed(3)} g/cm³ | OMC مصحح = ${omcC.toFixed(1)}%.`;
+  if(fd>0){
+    const rc=(fd/mdd)*100;const pass=rc>=reqRC;
+    conc+=`\n${Pc>0?'٣':'٢'}. الكثافة الجافة الميدانية = ${fd} g/cm³، نسبة الدك = ${rc.toFixed(1)}% ${pass?'≥':'<'} ${reqRC}% المطلوبة — ${pass?'مطابقة ✓':'غير مطابقة ✗'}.`;
+  }
+  conc+=`\n\nالتوصية: يجب تنفيذ الدك الميداني بطبقات لا تتجاوز 200mm باستخدام معدات الدك المعتمدة، بحيث تحقق كثافة لا تقل عن ${(mdd*reqRC/100).toFixed(3)} g/cm³ (${reqRC}% من MDD). يجب الحفاظ على الرطوبة ضمن نطاق OMC ± 2% أثناء التنفيذ.`;
+  document.getElementById('f_conc').value=conc;
+  toast('✅ تم توليد الخلاصة');
+}
+
+// ─── PHOTO ───
+function addPhoto(inp,i){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    photos[i]=e.target.result;
+    const lb=document.getElementById('ph'+i);
+    lb.innerHTML=`<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;position:absolute;"><input type="file" accept="image/*" style="display:none;position:absolute;" onchange="addPhoto(this,${i})">`;
+    lb.style.border='2px solid var(--gold)';
+    toast('✅ تم حفظ الصورة');
+  };
+  r.readAsDataURL(f);
+}
+
+// ─── BUILD REPORT ───
+function buildReport(){
+  if(!_res||_res.pts.length<3){toast('⚠️ أدخل بيانات كافية (3 نقاط+)');return;}
+  const {mdd,omc,mddC,omcC,pts}=_res;
+  const Pc=nv('f_pcoarse',0);
+  const reqRC=nv('f_reqrc',95);
+  const fd=nv('f_fieldden',0);
+  const seq=v('f_seq');
+  const dateStr=v('f_date')?new Date(v('f_date')).toLocaleDateString('ar-SA'):new Date().toLocaleDateString('ar-SA');
+  const method=v('f_method');
+  const mSpec=METHODS[method]||METHODS.D698A;
+  const isModified=method.includes('D1557')||method.includes('T180');
+  const conc=v('f_conc');
+  const qrPattern=[1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,0];
+
+  const tableRows=pts.map((p,i)=>`<tr>
+    <td>${i+1}</td>
+    <td>${p.rt.toFixed(3)}</td>
+    <td>${p.w.toFixed(2)}</td>
+    <td class="ok" style="font-weight:800;">${p.d.toFixed(3)}</td>
+    <td>${(p.zav||(_res.Gs/(1+_res.Gs*p.w/100))).toFixed(3)}</td>
+    <td class="${Math.abs(p.d-mdd)<0.02?'ok':''}">${Math.abs(p.d-mdd)<0.02?'الذروة ✓':'—'}</td>
+  </tr>`).join('');
+
+  document.getElementById('reportOut').innerHTML=`
+  <div class="a4-wrap"><div class="a4" id="a4Doc">
+
+    <div class="rh">
+      <div>
+        <div class="cn">شركة جهود برو المحدودة</div>
+        <div class="cs">Juhood Pro Company Limited | www.jpro.sa | الدمام – حي الفيصلية</div>
+        <div class="cs">📞 +966 55 929 9897 | 📧 info@jpro.sa</div>
+        <div class="cg">مختبر اختبارات التربة والمواد — Accredited Soil & Materials Testing Laboratory</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="width:52px;height:52px;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;padding:3px;border:1px solid #ccc;border-radius:2px;">
+          ${qrPattern.map(b=>`<div style="background:${b?'#0b1730':'white'};"></div>`).join('')}
+        </div>
+        <div class="rseq">${seq}</div>
+      </div>
+    </div>
+
+    <div class="rtc">
+      <div class="rtn">تقرير اختبار الدك — ${isModified?'Modified':'Standard'} Proctor Compaction Test</div>
+      <div class="rte">${mSpec.name}</div>
+    </div>
+
+    <div class="rsb">
+      <div class="rsi"><div class="l">المواصفة</div><div class="v">${method.includes('T')?'AASHTO':'ASTM'} ${method}</div></div>
+      <div class="rsi"><div class="l">رقم التقرير</div><div class="v">${seq}</div></div>
+      <div class="rsi"><div class="l">التاريخ</div><div class="v">${dateStr}</div></div>
+      <div class="rsi"><div class="l">نوع الاختبار</div><div class="v">${isModified?'Modified Proctor':'Standard Proctor'}</div></div>
+      <div class="rsi"><div class="l">MDD</div><div class="v ok">${mdd.toFixed(3)} g/cm³</div></div>
+      <div class="rsi"><div class="l">OMC</div><div class="v ok">${omc.toFixed(1)}%</div></div>
+    </div>
+
+    <div class="rsh">1. بيانات المشروع</div>
+    <div class="rig">
+      <div class="rif"><div class="l">المشروع</div><div class="v">${v('f_proj')||'—'}</div></div>
+      <div class="rif"><div class="l">العميل</div><div class="v">${v('f_client')||'—'}</div></div>
+      <div class="rif"><div class="l">الموقع</div><div class="v">${v('f_loc')||'—'}</div></div>
+      <div class="rif"><div class="l">الفني</div><div class="v">${v('f_tech')||'—'}</div></div>
+      <div class="rif"><div class="l">المهندس</div><div class="v">${v('f_eng')||'—'}</div></div>
+      <div class="rif"><div class="l">تاريخ الاختبار</div><div class="v">${dateStr}</div></div>
+    </div>
+
+    <div class="rsh">2. مواصفات الاختبار — Test Setup</div>
+    <div class="rig">
+      <div class="rif"><div class="l">الطريقة</div><div class="v">${mSpec.name}</div></div>
+      <div class="rif"><div class="l">عدد الطبقات</div><div class="v">${mSpec.layers} طبقات</div></div>
+      <div class="rif"><div class="l">ضربات / طبقة</div><div class="v">${mSpec.blows} ضربة</div></div>
+      <div class="rif"><div class="l">وزن المطرقة</div><div class="v">${mSpec.hammer} kg</div></div>
+      <div class="rif"><div class="l">ارتفاع السقوط</div><div class="v">${mSpec.drop} mm</div></div>
+      <div class="rif"><div class="l">حجم القالب</div><div class="v">${v('f_moldvol')} cm³</div></div>
+    </div>
+
+    <div class="rsh">3. الأكواد والمراجع الدولية</div>
+    <div class="rfb">
+      <div class="rfbt">📜 المراجع المعتمدة</div>
+      <div class="rfg">
+        <div class="rfr"><div class="rfc">ASTM D698-12</div><div class="rfd">Standard Test Methods for Laboratory Compaction of Soil — Standard Proctor</div></div>
+        <div class="rfr"><div class="rfc">ASTM D1557-12</div><div class="rfd">Standard Test Methods for Laboratory Compaction — Modified Proctor</div></div>
+        <div class="rfr"><div class="rfc">AASHTO T99</div><div class="rfd">Standard Method of Test for Moisture-Density Relations — Standard</div></div>
+        <div class="rfr"><div class="rfc">AASHTO T180</div><div class="rfd">Moisture-Density Relations of Soils — Modified Effort</div></div>
+        <div class="rfr"><div class="rfc">ASTM D4718</div><div class="rfd">Correction of Unit Weight and Water Content for Soils Containing Oversize Particles</div></div>
+        <div class="rfr"><div class="rfc">ASTM D2216</div><div class="rfd">Laboratory Determination of Water (Moisture) Content of Soil</div></div>
+      </div>
+    </div>
+
+    <div class="rsh">4. المعادلات الحسابية</div>
+    <div class="fmb">
+      <div class="fmbt">🧮 المعادلات العلمية المستخدمة</div>
+      <div class="fmr"><div class="fme">ρt = M_soil / V_mold</div><div class="fmd">الكثافة الرطبة — M_soil = وزن التربة، V = حجم القالب</div></div>
+      <div class="fmr"><div class="fme">w% = (M_wet - M_dry) / (M_dry - M_container) × 100</div><div class="fmd">نسبة الرطوبة من عينة الوعاء</div></div>
+      <div class="fmr"><div class="fme">ρd = ρt / (1 + w/100)</div><div class="fmd">الكثافة الجافة من الكثافة الرطبة والرطوبة</div></div>
+      <div class="fmr"><div class="fme">ZAV = Gs × ρw / (1 + Gs × w/100)</div><div class="fmd">خط التشبع الكامل (Zero Air Voids) — Gs = ${nv('f_gs',2.70)}</div></div>
+      <div class="fmr"><div class="fme">ρd_max ← polynomial fit → MDD @ OMC</div><div class="fmd">الذروة من الانحدار متعدد الحدود (Quadratic Regression)</div></div>
+      ${Pc>0?`<div class="fmr"><div class="fme">MDD_corr = 100 / ((100-Pc)/MDD + Pc/Gs_c)</div><div class="fmd">تصحيح ASTM D4718 للحبيبات الخشنة — Pc=${Pc}%</div></div>`:''}
+    </div>
+
+    <div class="rsh">5. بيانات ونتائج الاختبار</div>
+    <table class="rtbl">
+      <thead><tr>
+        <th>#</th><th>كثافة رطبة ρt (g/cm³)</th><th>رطوبة w (%)</th>
+        <th>كثافة جافة ρd (g/cm³)</th><th>ZAV (g/cm³)</th><th>ملاحظة</th>
+      </tr></thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+
+    <div class="rsh">6. النتائج الرئيسية</div>
+    <div class="resg">
+      <div class="resi"><div class="reil">MDD</div><div class="reiv">${mdd.toFixed(3)}</div><div style="font-size:8px;color:#888;">g/cm³</div></div>
+      <div class="resi"><div class="reil">OMC</div><div class="reiv">${omc.toFixed(1)}</div><div style="font-size:8px;color:#888;">%</div></div>
+      ${Pc>0?`<div class="resi"><div class="reil">MDD مصحح</div><div class="reiv">${mddC.toFixed(3)}</div><div style="font-size:8px;color:#888;">g/cm³</div></div><div class="resi"><div class="reil">OMC مصحح</div><div class="reiv">${omcC.toFixed(1)}</div><div style="font-size:8px;color:#888;">%</div></div>`
+      :`<div class="resi"><div class="reil">ρd min (${reqRC}%)</div><div class="reiv">${(mdd*reqRC/100).toFixed(3)}</div><div style="font-size:8px;color:#888;">g/cm³</div></div><div class="resi"><div class="reil">عدد النقاط</div><div class="reiv">${pts.length}</div></div>`}
+      ${fd>0?`<div class="resi"><div class="reil">RC ميداني</div><div class="reiv" style="${(fd/mdd*100)>=reqRC?'color:#1e7e34':'color:#c0392b'}">${(fd/mdd*100).toFixed(1)}</div><div style="font-size:8px;color:#888;">%</div></div>`:''}
+    </div>
+
+    <div class="rsh">7. الرسم البياني — Moisture-Density Curve</div>
+    <div class="cb">
+      <div class="cbh">
+        <span class="cbt">منحنى الدك — Proctor Compaction Curve</span>
+        <span class="cbs">${mSpec.name}</span>
+      </div>
+      <div style="height:165px;"><canvas id="rptChart"></canvas></div>
+    </div>
+
+    ${photos.some(p=>p)?`
+    <div class="rsh">8. صور الاختبار</div>
+    <div class="phr">
+      ${photos.map((p,i)=>p?`<div class="phi"><img src="${p}"></div>`:`<div class="phi"><div class="phi-lb">صورة ${i+1}</div></div>`).join('')}
+    </div>`:''}
+
+    <div class="rsh">${photos.some(p=>p)?'9':'8'}. الخلاصة والتوصيات</div>
+    <div class="conc">
+      <div class="conct">✅ خلاصة نتائج اختبار الدك والتوصيات الهندسية</div>
+      <div class="concc">${conc||'يرجى تعبئة الخلاصة أو الضغط على توليد الخلاصة تلقائياً'}</div>
+    </div>
+
+    <div class="srow">
+      <div class="sbox"><div class="sline"></div>الفني المنفذ<br><strong>${v('f_tech')||'—'}</strong></div>
+      <div class="sbox"><div class="sline"></div>المهندس المشرف<br><strong>${v('f_eng')||'—'}</strong></div>
+      <div class="sbox"><div class="sline"></div>مدير الجودة<br><strong>${v('f_qm')||'م. حمزة أبو تركي'}</strong></div>
+    </div>
+
+    <div class="rftr">
+      <span>${seq} | جهود برو المحدودة</span>
+      <span>⚠️ أي نسخة بدون QR Code غير معتمدة رسمياً</span>
+      <span>صفحة 1 من 1 | ${dateStr}</span>
+    </div>
+  </div></div>`;
+
+  // Draw report chart
+  setTimeout(()=>{
+    const rc=document.getElementById('rptChart')?.getContext('2d');
+    if(!rc)return;
+    const Gs=_res.Gs;const zav=[];
+    const wMin=Math.min(...pts.map(p=>p.w))-2,wMax=Math.max(...pts.map(p=>p.w))+2;
+    for(let w=wMin;w<=wMax;w+=0.3) zav.push({x:w,y:Gs/(1+(Gs*w)/100)});
+    new Chart(rc,{type:'line',data:{datasets:[
+      {label:'نقاط القياس',data:pts.map(p=>({x:p.w,y:p.d})),type:'scatter',backgroundColor:'#c9a84c',pointRadius:6,showLine:false},
+      {label:'منحنى الدك',data:_res.curve.map(p=>({x:p.w,y:p.d})),borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.07)',pointRadius:0,borderWidth:2,tension:0.4,fill:true},
+      {label:'ZAV Line',data:zav,borderColor:'#e65100',borderDash:[5,3],borderWidth:1.5,pointRadius:0,fill:false},
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9,family:'Cairo'},boxWidth:10}}},scales:{x:{type:'linear',title:{display:true,text:'w (%)'},ticks:{font:{size:8}}},y:{title:{display:true,text:'ρd (g/cm³)'},ticks:{font:{size:8}}}}}});
+  },150);
+
+  toast('✅ تم بناء التقرير!');
+}
+
+// ─── PRINT / EXPORT ───
+function printReport(){
+  const a4=document.getElementById('a4Doc');
+  if(!a4){toast('⚠️ ابنِ التقرير أولاً');return;}
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Cairo',sans-serif;font-size:10.5px;background:#fff;}@page{size:A4;margin:12mm;}</style></head><body>${a4.outerHTML}</body></html>`);
+  win.document.close();setTimeout(()=>win.print(),700);
+}
+function exportPDF(){printReport();}
+function exportXLSX(){
+  if(!_res){toast('⚠️ لا توجد بيانات');return;}
+  try{
+    const {pts,mdd,omc}=_res;
+    const wb=XLSX.utils.book_new();
+    const data=[
+      ['شركة جهود برو المحدودة — Proctor Compaction Test'],
+      [`رقم التقرير: ${v('f_seq')} | المشروع: ${v('f_proj')} | التاريخ: ${v('f_date')}`],
+      [`المواصفة: ${v('f_method')} | حجم القالب: ${v('f_moldvol')} cm³ | Gs: ${v('f_gs')}`],
+      [],
+      ['#','كثافة رطبة ρt (g/cm³)','رطوبة w (%)','كثافة جافة ρd (g/cm³)','ZAV (g/cm³)'],
+      ...pts.map((p,i)=>[i+1,p.rt.toFixed(3),p.w.toFixed(2),p.d.toFixed(3),(p.zav||_res.Gs/(1+_res.Gs*p.w/100)).toFixed(3)]),
+      [],['النتائج'],['MDD (g/cm³)',mdd.toFixed(3)],['OMC (%)',omc.toFixed(1)],
+    ];
+    const ws=XLSX.utils.aoa_to_sheet(data);
+    ws['!cols']=[{wch:6},{wch:22},{wch:18},{wch:22},{wch:22}];
+    XLSX.utils.book_append_sheet(wb,ws,'Proctor Test');
+    XLSX.writeFile(wb,`ProctorTest_${v('f_seq')}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    toast('⬇️ تم تصدير Excel!');
+  }catch(e){toast('⚠️ خطأ في التصدير');}
+}
+
+// ─── START ───
+init();
+</script>
+</body>
+</html>

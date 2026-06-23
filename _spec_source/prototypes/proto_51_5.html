@@ -1,0 +1,1254 @@
+cat > /home/claude/juhood-pro-v3/app.html << 'ENDOFFILE'
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>جهود برو — النظام العملي v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#0b1730;--navy2:#142454;--navy3:#1e3a6e;
+  --gold:#c9a84c;--gold2:#e8c56a;--gold-dim:#fdf6e8;
+  --white:#fff;--bg:#f0f2f6;--surface:#fff;
+  --border:#e2e5ed;--border2:#c8cdd8;
+  --text:#0f1923;--text2:#4a5568;--text3:#8a95a8;
+  --green:#1b5e20;--green2:#2e7d32;--green-bg:#e8f5e9;--green-bd:#a5d6a7;
+  --red:#b71c1c;--red2:#c62828;--red-bg:#ffebee;--red-bd:#ef9a9a;
+  --blue:#0d3d91;--blue2:#1565c0;--blue-bg:#e8f0fe;--blue-bd:#90caf9;
+  --amber:#bf360c;--amber2:#e65100;--amber-bg:#fff3e0;--amber-bd:#ffcc80;
+  --shadow:0 1px 4px rgba(11,23,48,.08),0 4px 16px rgba(11,23,48,.06);
+  --shadow-md:0 4px 20px rgba(11,23,48,.12);
+  --shadow-lg:0 8px 40px rgba(11,23,48,.18);
+  --r:12px;--rsm:8px;--rxs:5px;
+  --sidebar:232px;--topbar:58px;
+  --font:'Cairo',sans-serif;--mono:'IBM Plex Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;line-height:1.5;}
+
+/* SIDEBAR */
+.sidebar{position:fixed;top:0;right:0;width:var(--sidebar);height:100vh;background:linear-gradient(175deg,var(--navy) 0%,var(--navy2) 100%);display:flex;flex-direction:column;z-index:100;border-left:1px solid rgba(201,168,76,.15);}
+.sl{padding:16px 14px;border-bottom:1px solid rgba(201,168,76,.15);display:flex;align-items:center;gap:10px;}
+.sl-sq{width:38px;height:38px;border-radius:10px;background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.25);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sl-t1{color:var(--gold);font-size:12.5px;font-weight:800;}.sl-t2{color:rgba(255,255,255,.3);font-size:8.5px;}
+.ns{padding:12px 14px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.25);letter-spacing:1.5px;text-transform:uppercase;}
+.ni{display:flex;align-items:center;gap:9px;padding:8px 14px;color:rgba(255,255,255,.55);font-size:12.5px;font-weight:500;cursor:pointer;border-right:3px solid transparent;transition:all .15s;}
+.ni:hover{background:rgba(201,168,76,.08);color:rgba(255,255,255,.9);}
+.ni.active{background:rgba(201,168,76,.13);color:var(--gold);border-right-color:var(--gold);font-weight:700;}
+.ni-ic{font-size:15px;width:18px;text-align:center;flex-shrink:0;}
+.nbdg{margin-right:auto;background:var(--gold);color:var(--navy);font-size:9px;font-weight:800;padding:1px 7px;border-radius:20px;}
+.sf{margin-top:auto;padding:11px 14px;border-top:1px solid rgba(201,168,76,.12);display:flex;align-items:center;gap:9px;}
+.ua{width:34px;height:34px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--navy);flex-shrink:0;}
+
+/* TOPBAR */
+.topbar{position:fixed;top:0;right:var(--sidebar);left:0;height:var(--topbar);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:12px;z-index:90;box-shadow:0 1px 0 var(--border);}
+.tl{display:flex;flex-direction:column;}.ttl{font-size:15px;font-weight:800;}.tbc{font-size:10px;color:var(--text3);}
+.tr{margin-right:auto;display:flex;align-items:center;gap:8px;}
+.tdate{font-size:10.5px;color:var(--text3);font-family:var(--mono);padding:4px 10px;background:var(--bg);border-radius:var(--rxs);border:1px solid var(--border);}
+.save-ind{font-size:10px;color:var(--green2);background:var(--green-bg);padding:3px 10px;border-radius:20px;border:1px solid var(--green-bd);}
+
+/* BTN */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:var(--rsm);font-size:12px;font-family:var(--font);font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text);transition:all .14s;white-space:nowrap;}
+.btn:hover{background:var(--bg);}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+.btn-primary:hover{background:var(--navy2);}
+.btn-gold{background:var(--gold);color:var(--navy);border-color:var(--gold);}
+.btn-success{background:var(--green-bg);color:var(--green);border-color:var(--green-bd);}
+.btn-danger{background:var(--red-bg);color:var(--red);border-color:var(--red-bd);}
+.btn-sm{padding:5px 10px;font-size:11px;}
+.btn-xs{padding:3px 8px;font-size:10px;}
+
+/* MAIN */
+.main{margin-right:var(--sidebar);margin-top:var(--topbar);padding:20px;min-height:calc(100vh - var(--topbar));}
+.screen{display:none;animation:fi .2s ease;}.screen.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* LAYOUT */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.flex{display:flex;}.f1{flex:1;}.gap8{gap:8px;}.gap12{gap:12px;}.gap16{gap:16px;}
+.mb12{margin-bottom:12px;}.mb16{margin-bottom:16px;}.mb20{margin-bottom:20px;}
+
+/* CARD */
+.card{background:var(--white);border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow);}
+.ch{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.ct{font-size:13px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:7px;}
+.cb{padding:14px 16px;}.cbf{padding:0;}
+
+/* KPI */
+.kpi{background:var(--white);border-radius:var(--r);border:1px solid var(--border);padding:14px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+.kpi-acc{position:absolute;top:0;right:0;width:4px;height:100%;border-radius:0 var(--r) var(--r) 0;}
+.kpi-lbl{font-size:11px;color:var(--text2);font-weight:600;margin-bottom:5px;}
+.kpi-val{font-size:28px;font-weight:900;line-height:1;}
+.kpi-sub{font-size:10px;color:var(--text3);margin-top:4px;}
+
+/* BADGE */
+.bdg{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;}
+.bdg::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.7;}
+.bdg-g{background:var(--green-bg);color:var(--green2);}
+.bdg-a{background:var(--amber-bg);color:var(--amber2);}
+.bdg-b{background:var(--blue-bg);color:var(--blue2);}
+.bdg-r{background:var(--red-bg);color:var(--red2);}
+.bdg-n{background:rgba(11,23,48,.08);color:var(--navy2);}
+.bdg-gold{background:var(--gold-dim);color:#7a5800;}
+
+/* TABLE */
+.tw{overflow-x:auto;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl thead th{background:var(--bg);padding:9px 13px;text-align:right;font-weight:700;color:var(--text2);border-bottom:2px solid var(--border2);white-space:nowrap;font-size:11px;}
+.tbl tbody td{padding:9px 13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.tbl tbody tr:hover td{background:#f7f9ff;}
+.tbl tbody tr:last-child td{border-bottom:none;}
+.tdm{font-family:var(--mono);font-size:11px;color:var(--gold);font-weight:600;}
+.tda{display:flex;gap:4px;}
+
+/* FORM */
+.fg{margin-bottom:12px;}
+.fl{display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:3px;}
+.fi,.fs,.fta{width:100%;padding:8px 11px;border-radius:var(--rsm);border:1.5px solid var(--border);font-family:var(--font);font-size:12.5px;color:var(--text);background:var(--white);transition:border-color .14s;}
+.fi:focus,.fs:focus,.fta:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,168,76,.12);}
+.fta{resize:vertical;min-height:70px;}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px;}
+
+/* SEC HEAD */
+.sh{display:flex;align-items:center;gap:7px;background:var(--navy);color:var(--gold);padding:5px 11px;font-size:9.5px;font-weight:800;letter-spacing:.8px;border-radius:var(--rxs);margin:12px 0 7px;}
+
+/* TOGGLE */
+.tgl{width:38px;height:22px;border-radius:11px;border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.tgl.on{background:var(--navy);}.tgl.off{background:#c0c8d8;}
+.tgl::after{content:'';position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.tgl.on::after{right:3px;}.tgl.off::after{right:19px;}
+
+/* MODAL */
+.mo{position:fixed;inset:0;background:rgba(11,23,48,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px);}
+.md{background:var(--white);border-radius:var(--r);box-shadow:var(--shadow-lg);width:100%;max-width:540px;max-height:90vh;overflow-y:auto;}
+.mh{padding:15px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.mt{font-size:14px;font-weight:800;}.mc{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:5px;}
+.mc:hover{background:var(--bg);}
+.mb2{padding:18px 20px;}.mf{padding:13px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
+
+/* TOAST */
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:var(--gold);padding:9px 20px;border-radius:22px;font-size:12px;font-weight:700;z-index:300;box-shadow:var(--shadow-lg);pointer-events:none;animation:tin .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes tin{from{opacity:0;transform:translateX(-50%) translateY(10px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+/* EXCEL */
+.xl-tb{display:flex;align-items:center;gap:8px;padding:7px 13px;background:var(--bg);border-bottom:1px solid var(--border);}
+.xl-ref{font-family:var(--mono);font-size:12px;padding:4px 8px;border:1.5px solid var(--border);border-radius:5px;width:60px;background:var(--white);text-align:center;}
+.xl-bar{flex:1;font-family:var(--mono);font-size:12px;padding:4px 10px;border:1.5px solid var(--border);border-radius:5px;background:var(--white);}
+.xl-wrap{overflow:auto;max-height:300px;}
+.xl-t{border-collapse:collapse;font-size:11px;}
+.xl-t .coh{background:var(--bg);padding:4px 12px;border:1px solid var(--border);font-size:9px;font-weight:700;color:var(--text2);min-width:86px;text-align:center;position:sticky;top:0;z-index:2;}
+.xl-t .roh{background:var(--bg);border:1px solid var(--border);text-align:center;font-size:9.5px;color:var(--text3);padding:0 6px;width:34px;position:sticky;right:0;}
+.xl-t td{border:1px solid var(--border);height:25px;padding:0;min-width:86px;}
+.xl-t td.hc input{background:var(--navy);color:var(--gold);font-weight:700;text-align:center;}
+.xl-t td.fc{background:#eef3ff;}.xl-t td.rc{background:#e8f5e9;}
+.xl-t td input{width:100%;height:100%;border:none;background:transparent;font-family:var(--mono);font-size:11px;color:var(--text);padding:0 6px;outline:none;text-align:center;}
+
+/* REPORT A4 */
+.a4w{background:#dde0e6;padding:18px;overflow-y:auto;}
+.a4{background:#fff;width:100%;max-width:750px;margin:0 auto;padding:28px 32px;font-size:10.5px;color:#111;box-shadow:0 4px 30px rgba(0,0,0,.15);border-radius:3px;}
+.a4 .rh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0b1730;padding-bottom:11px;margin-bottom:14px;}
+.a4 .rcn{font-size:15px;font-weight:900;color:#0b1730;}
+.a4 .rcs{font-size:8.5px;color:#666;margin-bottom:1px;}
+.a4 .rcg{font-size:9px;color:#c9a84c;font-weight:800;margin-top:3px;}
+.a4 .qr{width:50px;height:50px;border:1px solid #ccc;display:grid;grid-template-columns:repeat(6,1fr);gap:1px;padding:3px;flex-shrink:0;}
+.a4 .qc{background:#0b1730;}.a4 .qw{background:#fff;}
+.a4 .rseq{font-family:monospace;font-size:8.5px;color:#888;text-align:center;margin-top:2px;}
+.a4 .rtc{text-align:center;margin-bottom:13px;}
+.a4 .rtn{font-size:15px;font-weight:900;color:#0b1730;}
+.a4 .rte{font-size:10px;color:#777;margin-top:1px;}
+.a4 .rsb{background:#f6f7fa;border:1px solid #e2e5ed;border-radius:5px;padding:8px 12px;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:11px;}
+.a4 .rsi .l{font-size:8px;color:#999;}.a4 .rsi .v{font-size:10px;font-weight:800;color:#0b1730;}.a4 .rsi .v.ok{color:#2e7d32;}
+.a4 .rig{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px;}
+.a4 .rif .l{font-size:8px;color:#999;margin-bottom:1px;}.a4 .rif .v{font-size:10px;font-weight:700;}
+.a4 .rsh{display:flex;align-items:center;gap:6px;background:#0b1730;color:#c9a84c;padding:4px 10px;font-size:9px;font-weight:800;letter-spacing:.5px;border-radius:3px;margin:11px 0 6px;}
+.a4 .rfb{background:#fffcf0;border:1px solid #e0c840;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .rfbt{font-size:9.5px;font-weight:800;color:#0b1730;margin-bottom:5px;}
+.a4 .rfg{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.a4 .rfr{display:flex;gap:5px;font-size:8.5px;}.a4 .rfc{font-weight:800;color:#0b1730;min-width:96px;font-family:monospace;font-size:8px;}.a4 .rfd{color:#555;}
+.a4 .rfmb{background:#eef3ff;border:1px solid #b8cef8;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .rfmt{font-size:9.5px;font-weight:800;color:#0d3d91;margin-bottom:6px;}
+.a4 .rfmr{display:flex;align-items:baseline;gap:11px;margin-bottom:4px;font-size:9px;}
+.a4 .rfme{font-family:monospace;font-size:10.5px;color:#0d3d91;font-weight:700;}.a4 .rfmd{color:#444;}
+.a4 .rtbl{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:10px;}
+.a4 .rtbl th{background:#0b1730;color:#c9a84c;padding:4px 7px;text-align:center;border:1px solid #aaa;font-size:9px;}
+.a4 .rtbl td{padding:4px 7px;border:1px solid #e0e2e8;text-align:center;}
+.a4 .rtbl tr:nth-child(even) td{background:#f9fafb;}
+.a4 .rtbl td.ok{color:#2e7d32;font-weight:800;}
+.a4 .rcbx{border:1px solid #e0e2e8;border-radius:5px;padding:9px;margin-bottom:10px;background:#fafbfd;}
+.a4 .rcbh{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.a4 .rcbt{font-size:9.5px;font-weight:800;color:#0b1730;}.a4 .rcbs{font-size:8.5px;color:#aaa;}
+.a4 .rexb{border:1px solid #e0e2e8;border-radius:5px;overflow:hidden;margin-bottom:10px;}
+.a4 .rext{font-size:9.5px;font-weight:800;color:#0b1730;padding:5px 9px;background:#f6f7fa;border-bottom:1px solid #e0e2e8;}
+.a4 .rexg{overflow-x:auto;}.a4 .rextbl{border-collapse:collapse;font-size:9px;font-family:monospace;width:100%;}
+.a4 .rextbl th{background:#0b1730;color:#c9a84c;padding:3px 7px;border:1px solid #ccc;font-size:8.5px;}
+.a4 .rextbl td{padding:3px 7px;border:1px solid #e5e5e5;text-align:center;}
+.a4 .rextbl td.fc{background:#eef3ff;color:#0d3d91;}.a4 .rextbl td.rc{background:#e8f5e9;font-weight:700;}
+.a4 .phr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;}
+.a4 .phi{height:68px;background:#f2f2f2;border:1px solid #ddd;border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:.14s;position:relative;overflow:hidden;}
+.a4 .phi:hover{border-color:#c9a84c;}
+.a4 .phi img{width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0;}
+.a4 .phi-ic{font-size:18px;}.a4 .phi-lb{font-size:8px;color:#aaa;}
+.a4 .concb{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .conct{font-size:9.5px;font-weight:800;color:#2e7d32;margin-bottom:4px;}
+.a4 .concc{font-size:9.5px;color:#1b5e20;line-height:1.65;}
+.a4 .srow{display:flex;justify-content:space-between;padding-top:12px;border-top:2px solid #0b1730;margin-top:14px;}
+.a4 .sbox{text-align:center;font-size:8.5px;color:#666;}
+.a4 .sline{width:110px;border-bottom:1px solid #333;margin:18px auto 3px;}
+.a4 .rftr{display:flex;justify-content:space-between;font-size:7.5px;color:#bbb;margin-top:11px;padding-top:7px;border-top:1px solid #eee;}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-thumb{background:#c8cdd8;border-radius:3px;}
+
+/* PRINT */
+@media print{
+  .sidebar,.topbar,#rptPanel,.btn,button,.a4w{display:block!important;background:white!important;padding:0!important;}
+  .main{margin:0!important;padding:0!important;}
+  #screen-reports{display:block!important;}
+  .screen:not(#screen-reports){display:none!important;}
+  .a4{box-shadow:none!important;max-width:100%!important;}
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sl">
+    <div class="sl-sq">
+      <svg width="22" height="22" viewBox="0 0 36 36" fill="none">
+        <rect x="7" y="3" width="22" height="30" rx="3" stroke="#c9a84c" stroke-width="1.6"/>
+        <rect x="11" y="8" width="10" height="10" rx="1.5" stroke="#c9a84c" stroke-width="1.3"/>
+        <line x1="11" y1="23" x2="25" y2="23" stroke="#c9a84c" stroke-width="1.2"/>
+        <line x1="11" y1="27" x2="25" y2="27" stroke="#c9a84c" stroke-width="1.2"/>
+        <line x1="11" y1="31" x2="19" y2="31" stroke="#c9a84c" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div><div class="sl-t1">جهود برو المحدودة</div><div class="sl-t2">Juhood Pro Co. Ltd</div></div>
+  </div>
+  <nav style="flex:1;overflow-y:auto;padding:5px 0;">
+    <div class="ns">الرئيسية</div>
+    <div class="ni active" onclick="nav('dashboard',this)"><span class="ni-ic">◧</span>لوحة التحكم</div>
+    <div class="ni" onclick="nav('orders',this)"><span class="ni-ic">📋</span>الطلبات<span class="nbdg" id="oBdg">0</span></div>
+    <div class="ns">العمل الميداني</div>
+    <div class="ni" onclick="nav('tests',this)"><span class="ni-ic">🧪</span>الاختبارات</div>
+    <div class="ni" onclick="nav('reports',this)"><span class="ni-ic">📄</span>التقارير</div>
+    <div class="ni" onclick="nav('excel',this)"><span class="ni-ic">📊</span>جداول Excel</div>
+    <div class="ni" onclick="nav('charts',this)"><span class="ni-ic">📈</span>الرسوم البيانية</div>
+    <div class="ns">الإدارة</div>
+    <div class="ni" onclick="nav('employees',this)"><span class="ni-ic">👷</span>الموظفون</div>
+    <div class="ni" onclick="nav('clients',this)"><span class="ni-ic">👥</span>العملاء</div>
+    <div class="ni" onclick="nav('invoices',this)"><span class="ni-ic">🧾</span>الفواتير</div>
+    <div class="ni" onclick="nav('permissions',this)"><span class="ni-ic">🔐</span>الصلاحيات</div>
+  </nav>
+  <div class="sf">
+    <div class="ua" id="userAv">حم</div>
+    <div>
+      <div style="font-size:11.5px;color:#fff;font-weight:700;" id="userName">أبو تركي</div>
+      <div style="font-size:9px;color:rgba(255,255,255,.35);">مدير النظام</div>
+    </div>
+  </div>
+</aside>
+
+<header class="topbar">
+  <div class="tl">
+    <div class="ttl" id="pgTitle">لوحة التحكم</div>
+    <div class="tbc" id="pgCrumb">جهود برو ← لوحة التحكم</div>
+  </div>
+  <div class="tr">
+    <div class="tdate" id="tDate"></div>
+    <div class="save-ind" id="saveInd">✓ محفوظ</div>
+    <button class="btn btn-primary" onclick="showNewOrderModal()">＋ طلب جديد</button>
+  </div>
+</header>
+
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="screen active" id="screen-dashboard">
+  <div class="g4 mb16" id="kpiRow"></div>
+  <div class="g2 mb16" style="gap:16px;">
+    <div class="card">
+      <div class="ch"><div class="ct">📋 آخر الطلبات</div><button class="btn btn-sm" onclick="nav('orders',null)">عرض الكل</button></div>
+      <div class="cbf tw"><table class="tbl"><thead><tr><th>الرقم</th><th>الاختبار</th><th>العميل</th><th>الحالة</th></tr></thead><tbody id="dashOrd"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">📊 توزيع الاختبارات</div></div>
+      <div class="cb"><canvas id="dashPie" style="max-height:200px;"></canvas></div>
+    </div>
+  </div>
+  <div class="g2" style="gap:16px;">
+    <div class="card">
+      <div class="ch"><div class="ct">📈 الإنجاز الشهري</div></div>
+      <div class="cb"><canvas id="dashBar" style="max-height:160px;"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">⚡ آخر الأنشطة</div></div>
+      <div class="cb cbf" style="padding:0 16px;" id="dashAct"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDERS -->
+<div class="screen" id="screen-orders">
+  <div class="card">
+    <div class="ch">
+      <div class="ct">📋 الطلبات</div>
+      <div class="flex gap8">
+        <select class="fs" style="width:130px;padding:6px 9px;" id="ordFilter" onchange="renderOrders()">
+          <option value="">كل الحالات</option><option>جاري</option><option>مكتمل</option><option>مراجعة</option><option>معلق</option>
+        </select>
+        <button class="btn btn-primary" onclick="showNewOrderModal()">＋ طلب جديد</button>
+      </div>
+    </div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الرقم</th><th>الاختبار</th><th>العميل</th><th>الموقع</th><th>الفني</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="ordBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- TESTS -->
+<div class="screen" id="screen-tests">
+  <div class="flex gap16">
+    <div style="width:215px;flex-shrink:0;">
+      <div class="card" style="overflow:hidden;">
+        <div class="ch" style="padding:10px 13px;"><div class="ct" style="font-size:12px;">🧪 الاختبارات العشرة</div></div>
+        <div id="testList" style="overflow-y:auto;max-height:600px;"></div>
+      </div>
+    </div>
+    <div style="flex:1;" id="testDetail">
+      <div class="card"><div class="cb" style="text-align:center;padding:50px;color:var(--text3);"><div style="font-size:40px;margin-bottom:10px;">🧪</div><p>اختر اختباراً</p></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="screen" id="screen-reports">
+  <div class="flex gap16">
+    <div style="width:180px;flex-shrink:0;" id="rptPanel">
+      <div class="card" style="overflow:hidden;">
+        <div class="ch" style="padding:9px 12px;"><div class="ct" style="font-size:11px;">📄 التقارير</div></div>
+        <div id="rptList" style="overflow-y:auto;max-height:640px;"></div>
+      </div>
+    </div>
+    <div style="flex:1;">
+      <div class="flex gap8 mb12">
+        <button class="btn btn-sm" onclick="window.print()">🖨️ طباعة</button>
+        <button class="btn btn-sm btn-primary" onclick="exportPDF()">⬇️ PDF</button>
+        <button class="btn btn-sm btn-success" onclick="saveCurrentReport()">💾 حفظ التقرير</button>
+        <select class="fs" style="width:180px;padding:5px 9px;font-size:11px;" id="rptOrderSel" onchange="linkOrderToReport()">
+          <option value="">— ربط بطلب موجود —</option>
+        </select>
+      </div>
+      <div id="rptOut"></div>
+    </div>
+  </div>
+</div>
+
+<!-- EXCEL -->
+<div class="screen" id="screen-excel">
+  <div class="card">
+    <div class="ch">
+      <div class="ct">📊 جداول Excel</div>
+      <div class="flex gap8">
+        <select class="fs" style="width:210px;padding:6px 9px;" id="xlSel" onchange="loadXL()">
+          <option value="proctor">Proctor Test</option><option value="cbr">CBR Test</option>
+          <option value="sieve">Sieve Analysis</option><option value="atterberg">Atterberg Limits</option>
+          <option value="moisture">Moisture Content</option><option value="density">Field Density</option>
+          <option value="plateload">Plate Load Test</option><option value="chemical">Chemical Analysis</option>
+          <option value="compaction">Compaction Test</option>
+        </select>
+        <button class="btn btn-sm" onclick="recalcXL()">🔄 احسب</button>
+        <button class="btn btn-sm btn-success" onclick="saveXL()">💾 حفظ</button>
+        <button class="btn btn-sm btn-primary" onclick="exportXLSX()">⬇️ Excel</button>
+      </div>
+    </div>
+    <div class="xl-tb">
+      <input class="xl-ref" id="xlRef" value="A1" readonly>
+      <span style="font-family:var(--mono);color:var(--text2);">fx</span>
+      <input class="xl-bar" id="xlBar" placeholder="قيمة أو معادلة...">
+    </div>
+    <div class="xl-wrap"><table class="xl-t" id="xlTbl"></table></div>
+    <div style="padding:13px 15px;border-top:1px solid var(--border);">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:9px;">📈 الرسم البياني المرتبط بالجدول</div>
+      <div style="height:185px;"><canvas id="xlChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="screen" id="screen-charts">
+  <div class="card">
+    <div class="ch">
+      <div class="ct">📈 الرسوم البيانية</div>
+      <div class="flex gap8">
+        <button class="btn btn-sm" onclick="toggleCT()">🔄 <span id="ctBtnTxt">خطي</span></button>
+        <button class="btn btn-sm btn-success" onclick="saveChartData()">💾 حفظ البيانات</button>
+        <button class="btn btn-sm btn-primary" onclick="dlChart()">⬇️ PNG</button>
+      </div>
+    </div>
+    <div class="cb">
+      <div class="flex gap8 mb12" id="cTabs" style="flex-wrap:wrap;"></div>
+      <div class="g4 mb16" id="cKPIs"></div>
+      <div style="height:270px;"><canvas id="mainC"></canvas></div>
+      <div style="margin-top:13px;">
+        <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:8px;">✏️ تعديل البيانات:</div>
+        <div class="flex gap8" style="flex-wrap:wrap;" id="cInputs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EMPLOYEES -->
+<div class="screen" id="screen-employees">
+  <div class="g4 mb16" id="empKPIs"></div>
+  <div class="card">
+    <div class="ch">
+      <div class="ct">👷 الموظفون</div>
+      <button class="btn btn-primary" onclick="showAddEmpModal()">＋ موظف جديد</button>
+    </div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الموظف</th><th>المسمى الوظيفي</th><th>التخصص</th><th>الجوال</th><th>تاريخ التوظيف</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="empBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- CLIENTS -->
+<div class="screen" id="screen-clients">
+  <div class="card">
+    <div class="ch"><div class="ct">👥 العملاء</div><button class="btn btn-primary" onclick="showAddClientModal()">＋ عميل جديد</button></div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>اسم العميل</th><th>النوع</th><th>رقم التواصل</th><th>المشاريع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="cliBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- INVOICES -->
+<div class="screen" id="screen-invoices">
+  <div class="g4 mb16" id="invKPIs"></div>
+  <div class="card">
+    <div class="ch"><div class="ct">🧾 الفواتير</div><button class="btn btn-primary" onclick="showAddInvModal()">＋ فاتورة جديدة</button></div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الرقم</th><th>العميل</th><th>الخدمة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- PERMISSIONS -->
+<div class="screen" id="screen-permissions">
+  <div style="display:flex;gap:3px;margin-bottom:16px;border-bottom:2px solid var(--border);" id="permTabs">
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--navy);border-bottom:2px solid var(--gold);margin-bottom:-2px;" onclick="permTab('users',this)">👤 الموظفون</div>
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);" onclick="permTab('roles',this)">🏷️ الأدوار</div>
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);" onclick="permTab('log',this)">📜 السجل</div>
+  </div>
+  <div id="permContent"></div>
+</div>
+
+</main>
+<div id="modals"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  STORAGE HELPERS
+// ══════════════════════════════════════════════════════
+const STORE_KEY = 'jpro_v3_data';
+function loadState(){try{const d=localStorage.getItem(STORE_KEY);return d?JSON.parse(d):null;}catch(e){return null;}}
+function saveState(){
+  try{
+    localStorage.setItem(STORE_KEY,JSON.stringify({orders:ORDERS,clients:CLIENTS,invoices:INVOICES,employees:EMPLOYEES,permUsers:PERM_USERS,xlData:XL_SAVED,chartData:CHART_SAVED,reports:SAVED_REPORTS,activity:ACTIVITY,seqN}));
+    showSaveInd();
+  }catch(e){toast('⚠️ فشل الحفظ — المتصفح ممتلئ');}
+}
+function showSaveInd(){const el=document.getElementById('saveInd');el.textContent='✓ محفوظ';el.style.color='var(--green2)';setTimeout(()=>{el.textContent='محفوظ تلقائياً';el.style.color='var(--text3)';},2000);}
+
+// ══════════════════════════════════════════════════════
+//  INITIAL DATA
+// ══════════════════════════════════════════════════════
+const saved = loadState();
+let seqN = saved?.seqN || 33;
+const nextSeq=(p='JPR')=>{seqN++;saveState();return `${p}-2026-${String(seqN).padStart(5,'0')}`;};
+
+let ORDERS = saved?.orders || [
+  {id:'JPR-2026-00033',test:'Proctor Test',ar:'بروكتور',client:'شركة الإعمار',loc:'الدمام – الفيصلية',tech:'أحمد العمري',date:'05/06/2026',status:'جاري'},
+  {id:'JPR-2026-00032',test:'CBR Test',ar:'CBR',client:'مكتب الهندسة',loc:'الخبر – طريق الملك',tech:'محمد السالم',date:'04/06/2026',status:'مكتمل'},
+  {id:'JPR-2026-00031',test:'Sieve Analysis',ar:'تحليل المناخل',client:'بلدية الدمام',loc:'الدمام – الملك فهد',tech:'خالد الزهراني',date:'03/06/2026',status:'مكتمل'},
+  {id:'JPR-2026-00030',test:'Atterberg Limits',ar:'حدود اتربرج',client:'مقاولات الخليج',loc:'القطيف – الصناعية',tech:'أحمد العمري',date:'02/06/2026',status:'مراجعة'},
+  {id:'JPR-2026-00029',test:'Plate Load Test',ar:'لوحة التحميل',client:'الجبيل الصناعية',loc:'الجبيل – المدينة',tech:'محمد السالم',date:'01/06/2026',status:'معلق'},
+];
+
+let EMPLOYEES = saved?.employees || [
+  {id:1,name:'أحمد العمري',title:'مهندس تربة',spec:'Geotechnical',phone:'+966 50 111 2233',hire:'01/01/2022',status:'نشط',init:'أع'},
+  {id:2,name:'محمد السالم',title:'فني مختبر',spec:'Lab Testing',phone:'+966 55 222 3344',hire:'15/03/2022',status:'نشط',init:'مس'},
+  {id:3,name:'خالد الزهراني',title:'فني ميداني',spec:'Field Testing',phone:'+966 50 333 4455',hire:'01/06/2022',status:'نشط',init:'خز'},
+  {id:4,name:'سارة القحطاني',title:'محاسبة',spec:'Finance',phone:'+966 55 444 5566',hire:'01/09/2022',status:'نشط',init:'سق'},
+  {id:5,name:'عمر البلوي',title:'مهندس مدني',spec:'Civil Eng.',phone:'+966 50 555 6677',hire:'01/01/2023',status:'نشط',init:'عب'},
+];
+
+let CLIENTS = saved?.clients || [
+  {name:'شركة الإعمار',type:'مقاولات',tel:'+966 50 111 2222',projects:5,status:'نشط'},
+  {name:'مكتب الهندسة المتحدة',type:'استشاري',tel:'+966 55 333 4444',projects:3,status:'نشط'},
+  {name:'بلدية الدمام',type:'حكومي',tel:'+966 13 555 6666',projects:8,status:'نشط'},
+  {name:'مقاولات الخليج',type:'مقاولات',tel:'+966 50 777 8888',projects:2,status:'معلق'},
+  {name:'الجبيل الصناعية',type:'صناعي',tel:'+966 13 999 0000',projects:6,status:'نشط'},
+];
+
+let INVOICES = saved?.invoices || [
+  {id:'INV-2026-0018',client:'شركة الإعمار',service:'Proctor Test',amount:'4,500',date:'05/06/2026',status:'معلقة'},
+  {id:'INV-2026-0017',client:'بلدية الدمام',service:'Sieve Analysis',amount:'12,000',date:'03/06/2026',status:'مدفوعة'},
+  {id:'INV-2026-0016',client:'مكتب الهندسة',service:'CBR Test',amount:'3,200',date:'01/06/2026',status:'مدفوعة'},
+  {id:'INV-2026-0015',client:'مقاولات الخليج',service:'Plate Load Test',amount:'7,800',date:'28/05/2026',status:'متأخرة'},
+  {id:'INV-2026-0014',client:'الجبيل الصناعية',service:'Chemical Analysis',amount:'5,400',date:'25/05/2026',status:'مدفوعة'},
+];
+
+let PERM_USERS = saved?.permUsers || [
+  {id:1,name:'أحمد العمري',init:'أع',role:'مهندس',p:{reports:[1,1,1,0,0],tests:[1,1,1,0,0],clients:[1,0,0,0,0],invoices:[1,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:2,name:'محمد السالم',init:'مس',role:'فني',p:{reports:[1,1,0,0,0],tests:[1,1,1,0,0],clients:[1,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:3,name:'خالد الزهراني',init:'خز',role:'فني',p:{reports:[1,1,0,0,0],tests:[1,1,0,0,0],clients:[1,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:4,name:'سارة القحطاني',init:'سق',role:'محاسب',p:{reports:[1,0,0,0,0],tests:[1,0,0,0,0],clients:[1,1,0,0,0],invoices:[1,1,1,1,0],users:[0,0,0,0,0]}},
+];
+
+let ACTIVITY = saved?.activity || [
+  {dot:'#ef5350',text:'محمد السالم حاول حذف تقرير JPR-00029',sub:'مرفوض — لا صلاحية',time:'اليوم 10:24'},
+  {dot:'#42a5f5',text:'أحمد العمري أنشأ تقرير JPR-00031',sub:'تم بنجاح',time:'اليوم 09:10'},
+  {dot:'#66bb6a',text:'فاتورة INV-0017 دُفعت',sub:'12,000 ريال',time:'أمس 14:33'},
+  {dot:'#ffa726',text:'إضافة عميل: الجبيل الصناعية',sub:'تم التسجيل',time:'أمس 11:05'},
+];
+
+let SAVED_REPORTS = saved?.reports || {};
+let XL_SAVED = saved?.xlData || {};
+let CHART_SAVED = saved?.chartData || {};
+
+// ══════════════════════════════════════════════════════
+//  TESTS MASTER DATA
+// ══════════════════════════════════════════════════════
+const TESTS=[
+  {id:'proctor',ar:'اختبار بروكتور',en:'Proctor Test',icon:'🏔️',std:'ASTM D698',time:'4-6 ساعات',
+   steps:['تجهيز عينة التربة وتجفيفها 24 ساعة','تقسيم 5 أجزاء بنسب رطوبة متصاعدة','دك في القالب 25 ضربة × 3 طبقات','قياس الكثافة وحساب الجافة','رسم المنحنى وتحديد MDD وOMC'],
+   refs:['ASTM D698-12','AASHTO T99','BS 1377-4','ASTM D1557','ASTM D2216','ASTM D854'],
+   fmls:[{eq:'ρd=ρt/(1+w)',d:'الكثافة الجافة'},{eq:'ZAV=Gs·ρw/(1+Gs·w)',d:'خط التشبع'},{eq:'OMC=W%@ρd_max',d:'الرطوبة المثلى'}],
+   lbl:['8%','10%','12%','14%','16%'],dat:[17.2,18.1,19.2,18.9,18.2],yLab:'كثافة جافة kN/m³',
+   thead:['العينة','رطوبة %','كثافة رطبة','كثافة جافة','ملاحظة'],
+   tdata:[['T-01','8.0','19.2','17.77','—'],['T-02','10.0','19.8','18.00','—'],['T-03','12.0','20.4','18.21','الذروة ✓'],['T-04','14.0','19.9','17.46','—'],['T-05','16.0','19.1','16.47','—']],
+   result:'MDD=18.21 kN/m³ | OMC=12.0%',
+   conc:'الكثافة الجافة القصوى 18.21 kN/m³ عند رطوبة مثلى 12.0% وفق ASTM D698. يُوصى بدك ≥95% MDD بطبقات ≤200mm بالمعدات الميكانيكية.'},
+  {id:'cbr',ar:'اختبار CBR',en:'California Bearing Ratio',icon:'🛣️',std:'ASTM D1883',time:'3-5 أيام',
+   steps:['تحضير العينة بالكثافة المثلى','نقع 4 أيام وقياس الانتفاش','اختبار الاختراق 1.27mm/min','قراءة الحمل @ 2.54 و5.08mm','احتساب CBR%'],
+   refs:['ASTM D1883','AASHTO T193','BS 1377-4','ASTM D698','ASTM D2216','IRC:37'],
+   fmls:[{eq:'CBR=(P_test/P_std)×100',d:'P_std=13.2kN@2.54mm'},{eq:'Mr=2555×CBR^0.64',d:'معامل المرونة'},{eq:'CBR_d=CBR×RF',d:'قيمة التصميم'}],
+   lbl:['2.54','5.08','7.62','10.16','12.70'],dat:[8.2,15.1,20.4,24.8,28.1],yLab:'الحمل kN',
+   thead:['اختراق mm','حمل kN','CBR%','التصنيف'],
+   tdata:[['2.54','8.2','62.1','جيد'],['5.08','15.1','75.5','جيد جداً'],['7.62','20.4','—','—'],['10.16','24.8','—','—'],['12.70','28.1','—','—']],
+   result:'CBR=62.1%@2.54mm',
+   conc:'التربة فئة "جيد جداً" وفق AASHTO. CBR=62.1% يفوق الحد الأدنى للطرق المتوسطة. Mr≈89MPa.'},
+  {id:'sieve',ar:'تحليل المناخل',en:'Sieve Analysis',icon:'🔬',std:'ASTM D422',time:'2-3 ساعات',
+   steps:['تجفيف العينة 24 ساعة','ترتيب المناخل تنازلياً','نخل ميكانيكي 10 دقائق','وزن المحتجز على كل منخل','احتساب نسبة المار والرسم'],
+   refs:['ASTM D422-63','AASHTO T88','BS 1377-2','ASTM D2487','ASTM D1140','ASTM C136'],
+   fmls:[{eq:'%Pass=(W_tot-W_ret)/W_tot×100',d:'نسبة المار'},{eq:'Cu=D60/D10',d:'معامل الانتظام'},{eq:'Cc=D30²/(D60×D10)',d:'معامل التدرج'}],
+   lbl:['10mm','4.75','2.00','0.85','0.425','0.075'],dat:[100,94,80,62,45,12],yLab:'نسبة المار %',
+   thead:['المنخل mm','محتجز g','تراكمي g','مار%','USCS'],
+   tdata:[['10.00','0','0','100','—'],['4.75','18','18','94.0','GW'],['2.00','52','70','80.7','—'],['0.850','68','138','62.1','—'],['0.425','62','200','45.3','SM'],['0.075','99','299','12.0','SM']],
+   result:'D60=2.4mm | Cu=13.3 | SM',
+   conc:'تدرج جيد Cu=13.3 وCc=1.8. تُصنَّف SM. نسبة الناعم 12%.'},
+  {id:'atterberg',ar:'حدود اتربرج',en:'Atterberg Limits',icon:'💧',std:'ASTM D4318',time:'2 يوم',
+   steps:['تحضير عجينة التربة','اختبار حد السيولة بكاساغراند','تحديد الرطوبة @ 25 ضربة','اختبار حد اللدونة 3mm','PI=LL-PL'],
+   refs:['ASTM D4318','BS 1377-2','AASHTO T89','AASHTO T90','ASTM D2487','Casagrande Chart'],
+   fmls:[{eq:'PI=LL-PL',d:'مؤشر اللدونة'},{eq:'LI=(w-PL)/PI',d:'مؤشر السيولة'},{eq:'A-line:PI=0.73(LL-20)',d:'خط Casagrande'}],
+   lbl:['15','20','25','30','35'],dat:[38.4,35.1,32.8,30.5,28.2],yLab:'رطوبة %',
+   thead:['اختبار','النتيجة','المعيار','التقييم'],
+   tdata:[['Liquid Limit','38.5%','ASTM D4318','—'],['Plastic Limit','21.2%','ASTM D4318','—'],['PI','17.3%','—','متوسط'],['USCS','CL','ASTM D2487','طين خفيف'],['AASHTO','A-6','M145','طينية']],
+   result:'LL=38.5% | PL=21.2% | PI=17.3%',
+   conc:'تُصنَّف CL وفق USCS. يُوصى بمعالجة بالجير لتخفيض PI<12%.'},
+  {id:'moisture',ar:'نسبة الرطوبة',en:'Moisture Content',icon:'☁️',std:'ASTM D2216',time:'24 ساعة',
+   steps:['أخذ عينة وحفظها محكمة','وزن الرطبة + الوعاء','تجفيف 105°C/24h','وزن الجافة + الوعاء','W%=(Mw/Ms)×100'],
+   refs:['ASTM D2216','BS 1377-2','AASHTO T265','ASTM D4643','ISO 17892-1','ASTM D4959'],
+   fmls:[{eq:'w%=(Mw/Ms)×100',d:'Mw=كتلة الماء'},{eq:'Mw=M_wet-M_dry',d:'كتلة الماء'},{eq:'Sr=w·Gs/e',d:'درجة التشبع'}],
+   lbl:['M-01','M-02','M-03','M-04','M-05'],dat:[11.2,12.4,10.8,13.1,11.9],yLab:'رطوبة %',
+   thead:['وعاء','رطب+وعاء','جاف+وعاء','وزن وعاء','رطوبة%'],
+   tdata:[['M-01','125.4','115.1','12.4','11.2%'],['M-02','118.6','107.2','12.1','12.4%'],['M-03','131.2','119.8','12.8','10.8%'],['M-04','109.8','97.6','11.2','13.1%'],['M-05','122.5','111.9','12.3','11.9%']],
+   result:'متوسط W%=11.9%',
+   conc:'متوسط الرطوبة 11.9% بانحراف 0.84%. قيم موحدة ومقبولة.'},
+  {id:'density',ar:'الكثافة الميدانية',en:'Field Density (Sand Cone)',icon:'⬡',std:'ASTM D1556',time:'2-3 ساعات',
+   steps:['حفر حفرة قياسية','جمع وتجفيف التربة','ملء برمل مدروج','احتساب حجم الحفرة','RC%=(ρd_f/MDD)×100'],
+   refs:['ASTM D1556','AASHTO T191','ASTM D6938','ASTM D698','ASTM D2216','BS 1377-9'],
+   fmls:[{eq:'V=M_sand/ρ_sand',d:'حجم الحفرة'},{eq:'ρd=M_soil/V/(1+w)',d:'الكثافة الجافة'},{eq:'RC%=(ρd_f/MDD)×100',d:'≥95%'}],
+   lbl:['P-01','P-02','P-03','P-04','P-05'],dat:[96.2,97.8,95.4,98.1,96.9],yLab:'نسبة الدك %',
+   thead:['موقع','وزن g','حجم cm³','كثافة جافة','RC%'],
+   tdata:[['P-01','1842','982','1.72','96.2%'],['P-02','1908','985','1.76','97.8%'],['P-03','1876','980','1.71','95.4%'],['P-04','1944','987','1.79','98.1%'],['P-05','1866','982','1.74','96.9%']],
+   result:'RC متوسط=96.9%>95% ✓',
+   conc:'جميع نقاط الفحص تتجاوز 95%. الدك ممتاز ومطابق للمواصفات.'},
+  {id:'plateload',ar:'لوحة التحميل',en:'Plate Load Test',icon:'⬇️',std:'ASTM D1194',time:'يوم كامل',
+   steps:['تنظيف السطح ووضع لوحة 300mm','تركيب جهاز التحميل','تطبيق أحمال تدريجية','تسجيل الهبوط','احتساب Ks=q/s'],
+   refs:['ASTM D1194','BS 1377-9','IS 1888','ASTM E2583','ACI 318','AASHTO T221'],
+   fmls:[{eq:'Ks=q/s',d:'معامل رد فعل التربة kN/m³'},{eq:'q_ult=(2/3)×q_fail',d:'قدرة التحمل القصوى'},{eq:'q_allow=q_ult/FS',d:'FS=2.5 إلى 3'}],
+   lbl:['50','100','150','200','250','300'],dat:[1.2,2.8,5.1,8.4,14.2,24.8],yLab:'الهبوط mm',
+   thead:['حمل kN/m²','هبوط mm','Ks kN/m³','ملاحظة'],
+   tdata:[['50','1.2','41,667','—'],['100','2.8','35,714','—'],['150','5.1','29,412','—'],['200','8.4','23,810','—'],['250','14.2','17,606','تشوه'],['300','24.8','12,097','فشل']],
+   result:'Ks=35,714 kN/m³ | q_allow=100 kN/m²',
+   conc:'Ks=35,714 kN/m³. قدرة التحمل المسموحة 100 kN/m² بـFS=2.5. يُوصى بتصميم ≤80 kN/m².'},
+  {id:'chemical',ar:'التحليل الكيميائي',en:'Chemical Analysis',icon:'⚗️',std:'BS 1377-3',time:'3-5 أيام',
+   steps:['تجهيز العينة وطحنها','محلول بالماء المقطر','اختبار SO4 بالترسيب','اختبار Cl بالمعايرة','قياس pH والمواد العضوية'],
+   refs:['BS 1377-3','AASHTO T289','ASTM D4972','ASTM D516','ASTM D512','ACI 201.2R'],
+   fmls:[{eq:'SO4 risk=f(SO4%,pH)',d:'خطر الكبريتات'},{eq:'Cl⁻<0.06% for RC',d:'حد ACI 318'},{eq:'TDS=EC×0.64',d:'الملوحة'}],
+   lbl:['SO4%','Cl%','pH','OM%','TDS'],dat:[0.42,0.18,7.8,1.2,2.1],yLab:'القيمة',
+   thead:['المعامل','الرمز','النتيجة','الحد','التقييم'],
+   tdata:[['كبريتات','SO4','0.42%','<0.5%','مطابق'],['كلوريدات','Cl⁻','0.18%','<0.2%','مطابق'],['حموضة','pH','7.8','6.5-8.5','مطابق'],['عضوية','OM','1.2%','<2%','مطابق'],['ملوحة','TDS','2.1g/l','<3g/l','مطابق']],
+   result:'جميع المعاملات مطابقة ✓',
+   conc:'التربة آمنة كيميائياً. SO4<0.5% لا يلزم إسمنت مقاوم. Cl ضمن ACI 318.'},
+  {id:'compaction',ar:'اختبار الدك',en:'Compaction Test',icon:'🔩',std:'ASTM D1557',time:'6-8 ساعات',
+   steps:['تحضير التربة وإزالة >19mm','5 عينات بنسب رطوبة مختلفة','دك 3 طبقات × 25 ضربة Modified','قياس الكثافة الرطبة','رسم المنحنى وإيجاد MDD وOMC'],
+   refs:['ASTM D1557','AASHTO T180','ASTM D698','BS 1377-4','ASTM D4253','ASTM D2937'],
+   fmls:[{eq:'ρd=ρt/(1+w)',d:'الكثافة الجافة'},{eq:'ZAV=Gs·ρw/(1+Gs·w)',d:'التشبع'},{eq:'e=(Gs·ρw/ρd)-1',d:'نسبة الفراغات'}],
+   lbl:['6%','8%','10%','12%','14%'],dat:[17.8,18.9,19.6,19.2,18.5],yLab:'كثافة جافة kN/m³',
+   thead:['عينة','رطوبة%','كثافة رطبة','كثافة جافة','ZAV'],
+   tdata:[['C-01','6','18.9','17.80','19.42'],['C-02','8','19.9','18.43','18.77'],['C-03','10','20.7','18.82','18.18'],['C-04','12','20.2','18.04','17.63'],['C-05','14','19.5','17.11','17.12']],
+   result:'MDD=18.82 kN/m³ | OMC=10%',
+   conc:'Proctor المعدّل: MDD=18.82@OMC=10%. مناسب للطرق والمطارات ذات الأحمال الثقيلة.'},
+];
+
+// XL DATA
+const XL_TEMPLATES={
+  proctor:{n:'Proctor Test',c:['رطوبة %','كثافة رطبة','كثافة جافة','ZAV'],r:[['8','19.2','=B/（1+A/100）','=2.7*9.81/(1+2.7*A/100)'],['10','19.8','=B/（1+A/100）','=2.7*9.81/(1+2.7*A/100)'],['12','20.4','=B/（1+A/100）','=2.7*9.81/(1+2.7*A/100)'],['14','19.9','=B/（1+A/100）','=2.7*9.81/(1+2.7*A/100)'],['16','19.1','=B/（1+A/100）','=2.7*9.81/(1+2.7*A/100)'],['MDD','','=MAX(C3:C7)',''],['OMC','=OMC%','%','']]},
+  cbr:{n:'CBR Test',c:['اختراق mm','حمل kN','CBR%','ملاحظة'],r:[['2.54','8.2','=B3/13.2*100','قياسي'],['5.08','15.1','=B4/20.0*100','قياسي'],['7.62','20.4','—','—'],['10.16','24.8','—','—'],['12.70','28.1','—','—'],['CBR_max','','=MAX(C3:C4)','']]},
+  sieve:{n:'Sieve Analysis',c:['منخل mm','محتجز g','تراكمي g','مار%'],r:[['10.00','0','=B3','=100-C3/300*100'],['4.75','18','=C3+B4','=100-C4/300*100'],['2.00','52','=C4+B5','=100-C5/300*100'],['0.850','68','=C5+B6','=100-C6/300*100'],['0.425','62','=C6+B7','=100-C7/300*100'],['0.075','99','=C7+B8','=100-C8/300*100'],['مجموع','=SUM(B3:B8)','','']]},
+  atterberg:{n:'Atterberg Limits',c:['اختبار','رطوبة%','ضربات','ملاحظة'],r:[['LL-1','38.4','15','—'],['LL-2','35.1','20','—'],['LL-3','32.8','25','LL'],['LL-4','30.5','30','—'],['PL-1','21.2','—','PL'],['PI','=B3-B7','—','=IF(B3-B7>17,"عالي","معتدل")']]},
+  moisture:{n:'Moisture Content',c:['وعاء','رطب+وعاء','جاف+وعاء','وزن وعاء','رطوبة%'],r:[['M-01','125.4','115.1','12.4','=(B3-C3)/(C3-D3)*100'],['M-02','118.6','107.2','12.1','=(B4-C4)/(C4-D4)*100'],['M-03','131.2','119.8','12.8','=(B5-C5)/(C5-D5)*100'],['M-04','109.8','97.6','11.2','=(B6-C6)/(C6-D6)*100'],['M-05','122.5','111.9','12.3','=(B7-C7)/(C7-D7)*100'],['متوسط','','','','=AVERAGE(E3:E7)']]},
+  density:{n:'Field Density',c:['موقع','وزن تربة','وزن رمل','حجم cm³','RC%'],r:[['P-01','1842','1256','=C3/1.62','=B3/D3/1.72*100'],['P-02','1908','1301','=C4/1.62','=B4/D4/1.72*100'],['P-03','1876','1278','=C5/1.62','=B5/D5/1.72*100'],['P-04','1944','1312','=C6/1.62','=B6/D6/1.72*100'],['P-05','1866','1290','=C7/1.62','=B7/D7/1.72*100'],['متوسط','','','','=AVERAGE(E3:E7)']]},
+  plateload:{n:'Plate Load',c:['حمل kN/m²','هبوط mm','Ks kN/m³','ملاحظة'],r:[['50','1.2','=A3/B3*1000','—'],['100','2.8','=A4/B4*1000','—'],['150','5.1','=A5/B5*1000','—'],['200','8.4','=A6/B6*1000','—'],['250','14.2','=A7/B7*1000','تشوه'],['300','24.8','=A8/B8*1000','فشل'],['Ks_avg','','=AVERAGE(C3:C5)','']]},
+  chemical:{n:'Chemical Analysis',c:['معامل','نتيجة%','حد مسموح','تقييم'],r:[['SO4','0.42','0.5','=IF(B3<C3,"مطابق","❌")'],['Cl','0.18','0.2','=IF(B4<C4,"مطابق","❌")'],['pH','7.8','—','=IF(AND(B5>6.5,B5<8.5),"مطابق","❌")'],['OM','1.2','2.0','=IF(B6<C6,"مطابق","❌")'],['TDS','2.1','3.0','=IF(B7<C7,"مطابق","❌")'],['نتيجة','','','=IF(COUNTIF(D3:D7,"❌")=0,"مطابقة ✓","يوجد إشكالية")']]},
+  compaction:{n:'Compaction Test',c:['رطوبة%','كثافة رطبة','كثافة جافة','ZAV'],r:[['6','18.9','=B3/(1+A3/100)','=2.7*9.81/(1+2.7*A3/100)'],['8','19.9','=B4/(1+A4/100)','=2.7*9.81/(1+2.7*A4/100)'],['10','20.7','=B5/(1+A5/100)','=2.7*9.81/(1+2.7*A5/100)'],['12','20.2','=B6/(1+A6/100)','=2.7*9.81/(1+2.7*A6/100)'],['14','19.5','=B7/(1+A7/100)','=2.7*9.81/(1+2.7*A7/100)'],['MDD','','=MAX(C3:C7)',''],['OMC','=OMC%','%','']]},
+};
+
+// ══════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════
+const BST={مكتمل:'bdg-g',نشط:'bdg-g',مدفوعة:'bdg-g',جاري:'bdg-a',معلقة:'bdg-a',معلق:'bdg-a',مراجعة:'bdg-b',متأخرة:'bdg-r'};
+const bdg=s=>`<span class="bdg ${BST[s]||'bdg-n'}">${s}</span>`;
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2700);}
+function openModal(h){document.getElementById('modals').innerHTML=`<div class="mo" onclick="if(event.target===this)closeModal()"><div class="md">${h}</div></div>`;}
+function closeModal(){document.getElementById('modals').innerHTML='';}
+function addActivity(dot,text,sub){ACTIVITY.unshift({dot,text,sub,time:'الآن'});if(ACTIVITY.length>20)ACTIVITY.pop();saveState();}
+function dateNow(){return new Date().toLocaleDateString('ar-SA');}
+
+// ══════════════════════════════════════════════════════
+//  NAV
+// ══════════════════════════════════════════════════════
+const PTITLES={dashboard:'لوحة التحكم',orders:'الطلبات',tests:'الاختبارات',reports:'التقارير',excel:'جداول Excel',charts:'الرسوم البيانية',employees:'الموظفون',clients:'العملاء',invoices:'الفواتير',permissions:'الصلاحيات'};
+function nav(id,el){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  if(el)el.classList.add('active');
+  else document.querySelectorAll('.ni').forEach(n=>{if((n.getAttribute('onclick')||'').includes(`'${id}'`))n.classList.add('active');});
+  document.getElementById('pgTitle').textContent=PTITLES[id]||id;
+  document.getElementById('pgCrumb').textContent=`جهود برو ← ${PTITLES[id]||id}`;
+  const fns={orders:renderOrders,tests:renderTests,reports:renderReports,excel:loadXL,charts:renderCharts,employees:renderEmployees,clients:renderClients,invoices:renderInvoices,permissions:()=>permTab('users',document.querySelector('#permTabs div'))};
+  if(fns[id])fns[id]();
+}
+
+// ══════════════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════════════
+function initDash(){
+  document.getElementById('tDate').textContent=new Date().toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const kpis=[
+    {l:'الطلبات النشطة',v:ORDERS.filter(o=>o.status==='جاري').length,c:'#c9a84c',s:'↑ هذا الأسبوع'},
+    {l:'التقارير المحفوظة',v:Object.keys(SAVED_REPORTS).length,c:'#1565c0',s:'محفوظة محلياً'},
+    {l:'الموظفون',v:EMPLOYEES.length,c:'#2e7d32',s:`${EMPLOYEES.filter(e=>e.status==='نشط').length} نشط`},
+    {l:'العملاء',v:CLIENTS.length,c:'#0b1730',s:`${CLIENTS.filter(c=>c.status==='نشط').length} نشط`},
+  ];
+  document.getElementById('kpiRow').innerHTML=kpis.map(k=>`<div class="kpi"><div class="kpi-acc" style="background:${k.c};"></div><div class="kpi-lbl">${k.l}</div><div class="kpi-val" style="color:${k.c};">${k.v}</div><div class="kpi-sub">${k.s}</div></div>`).join('');
+  document.getElementById('oBdg').textContent=ORDERS.filter(o=>o.status==='جاري').length;
+  document.getElementById('dashOrd').innerHTML=ORDERS.slice(0,5).map(o=>`<tr><td class="tdm">${o.id.slice(-5)}</td><td>${o.ar}</td><td>${o.client}</td><td>${bdg(o.status)}</td></tr>`).join('');
+  document.getElementById('dashAct').innerHTML=ACTIVITY.slice(0,5).map(a=>`<div style="display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--border);"><div style="width:8px;height:8px;border-radius:50%;background:${a.dot};flex-shrink:0;margin-top:4px;"></div><div><div style="font-size:11.5px;">${a.text}</div><div style="font-size:10px;color:var(--text3);">${a.sub} • ${a.time}</div></div></div>`).join('');
+  const pc=document.getElementById('dashPie').getContext('2d');
+  new Chart(pc,{type:'doughnut',data:{labels:TESTS.slice(0,6).map(t=>t.ar),datasets:[{data:[124,98,67,45,53,12],backgroundColor:['#0b1730','#c9a84c','#1565c0','#2e7d32','#e65100','#4a148c'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right',labels:{font:{size:10,family:'Cairo'},boxWidth:10,padding:7}}}}});
+  const bc=document.getElementById('dashBar').getContext('2d');
+  new Chart(bc,{type:'bar',data:{labels:['يناير','فبراير','مارس','أبريل','مايو','يونيو'],datasets:[{label:'طلبات',data:[28,34,30,42,38,45],backgroundColor:'#0b1730',borderRadius:4,borderSkipped:false},{label:'تقارير',data:[22,28,25,35,30,38],backgroundColor:'#c9a84c',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:10}}},scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:9}}}}}});
+}
+
+// ══════════════════════════════════════════════════════
+//  ORDERS
+// ══════════════════════════════════════════════════════
+function renderOrders(){
+  const f=document.getElementById('ordFilter')?.value||'';
+  document.getElementById('ordBody').innerHTML=(f?ORDERS.filter(o=>o.status===f):ORDERS).map(o=>`
+    <tr>
+      <td class="tdm">${o.id}</td>
+      <td><strong>${o.ar}</strong><br><span style="font-size:10px;color:var(--text3);">${o.test}</span></td>
+      <td>${o.client}</td><td style="font-size:11px;">${o.loc}</td>
+      <td>${o.tech}</td>
+      <td style="font-size:11px;font-family:var(--mono);">${o.date}</td>
+      <td>${bdg(o.status)}</td>
+      <td><div class="tda">
+        <button class="btn btn-xs btn-primary" onclick="nav('reports',null);setTimeout(()=>loadRpt('${TESTS.find(t=>t.en===o.test||t.ar===o.ar)?.id||'proctor'}',null,{project:'${o.id}',client:'${o.client}',loc:'${o.loc}',tech:'${o.tech}',date:'${o.date}'}),300)">📄</button>
+        <select class="fs" style="width:90px;padding:2px 5px;font-size:10px;" onchange="changeOrderStatus('${o.id}',this.value)">
+          <option value="">الحالة</option><option>جاري</option><option>مراجعة</option><option>مكتمل</option><option>معلق</option>
+        </select>
+        <button class="btn btn-xs btn-danger" onclick="delOrder('${o.id}')">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function changeOrderStatus(id,s){if(!s)return;const o=ORDERS.find(x=>x.id===id);if(o){o.status=s;saveState();renderOrders();addActivity('#42a5f5',`تغيير حالة ${id} إلى "${s}"`,o.client);toast('✅ تم تحديث الحالة');}}
+function delOrder(id){if(!confirm('حذف الطلب؟'))return;ORDERS.splice(ORDERS.findIndex(o=>o.id===id),1);saveState();renderOrders();toast('🗑️ تم الحذف');}
+function showNewOrderModal(){
+  const seq=nextSeq();
+  const empOpts=EMPLOYEES.filter(e=>e.status==='نشط').map(e=>`<option>${e.name}</option>`).join('');
+  const cliOpts=CLIENTS.map(c=>`<option>${c.name}</option>`).join('');
+  openModal(`<div class="mh"><div class="mt">＋ طلب اختبار جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div style="background:var(--gold-dim);border:1px solid rgba(201,168,76,.4);border-radius:8px;padding:9px 14px;margin-bottom:14px;text-align:center;">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">الرقم التسلسلي التلقائي</div>
+      <div style="font-family:var(--mono);font-size:16px;font-weight:800;color:#7a5800;">${seq}</div>
+    </div>
+    <div class="fg"><div class="fl">نوع الاختبار</div><select class="fs" id="nOT">${TESTS.map(t=>`<option value="${t.id}">${t.ar} — ${t.en}</option>`).join('')}</select></div>
+    <div class="fr"><div class="fg"><div class="fl">العميل</div><select class="fs" id="nOC">${cliOpts}</select></div>
+    <div class="fg"><div class="fl">الفني المسؤول</div><select class="fs" id="nOE">${empOpts}</select></div></div>
+    <div class="fg"><div class="fl">موقع العمل</div><input class="fi" id="nOL" placeholder="المدينة — الحي — التفاصيل"></div>
+    <div class="fg"><div class="fl">ملاحظات</div><textarea class="fta" id="nON" placeholder="أي متطلبات خاصة..."></textarea></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveNewOrder('${seq}')">💾 حفظ الطلب</button></div>`);
+}
+function saveNewOrder(seq){
+  const tid=document.getElementById('nOT').value;
+  const t=TESTS.find(x=>x.id===tid);
+  const o={id:seq,test:t.en,ar:t.ar,client:document.getElementById('nOC').value,loc:document.getElementById('nOL').value||'—',tech:document.getElementById('nOE').value,date:dateNow(),status:'جاري'};
+  ORDERS.unshift(o);
+  saveState();closeModal();renderOrders();
+  addActivity('#66bb6a',`طلب جديد ${seq}`,o.client);
+  document.getElementById('oBdg').textContent=ORDERS.filter(x=>x.status==='جاري').length;
+  toast('✅ تم حفظ الطلب '+seq);
+}
+
+// ══════════════════════════════════════════════════════
+//  TESTS
+// ══════════════════════════════════════════════════════
+function renderTests(){
+  document.getElementById('testList').innerHTML=TESTS.map(t=>`
+    <div onclick="showTestDetail('${t.id}',this)" style="padding:9px 13px;cursor:pointer;border-bottom:1px solid var(--border);border-right:3px solid transparent;transition:.14s;font-size:12px;" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''">
+      <div style="font-weight:700;color:var(--text);">${t.icon} ${t.ar}</div>
+      <div style="font-size:9.5px;color:var(--text3);margin-top:1px;">${t.en}</div>
+      <div style="font-size:9px;color:var(--blue2);margin-top:2px;font-family:var(--mono);">${t.std}</div>
+    </div>`).join('');
+}
+function showTestDetail(id,el){
+  document.querySelectorAll('#testList div').forEach(d=>{d.style.borderRightColor='transparent';d.style.background='';});
+  if(el){el.style.borderRightColor='var(--gold)';el.style.background='var(--gold-dim)';}
+  const t=TESTS.find(x=>x.id===id);
+  document.getElementById('testDetail').innerHTML=`
+    <div class="card">
+      <div class="ch"><div class="ct">${t.icon} ${t.ar}</div>
+        <div class="flex gap8">
+          <button class="btn btn-sm btn-primary" onclick="nav('reports',null);setTimeout(()=>loadRpt('${t.id}',null),300)">📄 فتح التقرير</button>
+          <button class="btn btn-sm btn-success" onclick="nav('excel',null);setTimeout(()=>{document.getElementById('xlSel').value='${t.id}';loadXL();},300)">📊 Excel</button>
+        </div>
+      </div>
+      <div class="cb" style="overflow-y:auto;max-height:560px;">
+        <div class="flex gap8 mb12" style="flex-wrap:wrap;">
+          <span style="background:var(--blue-bg);color:var(--blue2);font-size:11px;font-weight:700;padding:4px 10px;border-radius:5px;font-family:var(--mono);">${t.std}</span>
+          <span style="background:var(--amber-bg);color:var(--amber2);font-size:11px;font-weight:700;padding:4px 10px;border-radius:5px;">⏱ ${t.time}</span>
+        </div>
+        <div class="sh">📜 الأكواد والمراجع الدولية</div>
+        <div class="flex gap8 mb12" style="flex-wrap:wrap;">${t.refs.map(r=>`<span style="background:var(--gold-dim);color:#7a5800;font-size:10px;font-weight:700;padding:3px 9px;border-radius:4px;font-family:var(--mono);">${r}</span>`).join('')}</div>
+        <div class="sh">🧮 المعادلات</div>
+        <div style="background:var(--blue-bg);border:1px solid var(--blue-bd);border-radius:7px;padding:10px 13px;margin-bottom:12px;">
+          ${t.fmls.map(f=>`<div style="display:flex;gap:13px;margin-bottom:5px;font-size:10px;align-items:baseline;"><span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--blue);min-width:155px;">${f.eq}</span><span style="color:var(--text2);">${f.d}</span></div>`).join('')}
+        </div>
+        <div class="sh">📋 خطوات التنفيذ</div>
+        <div>${t.steps.map((s,i)=>`<div style="display:flex;gap:9px;margin-bottom:7px;font-size:12px;"><div style="width:21px;height:21px;border-radius:50%;background:var(--navy);color:var(--gold);font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${i+1}</div><div style="padding-top:2px;">${s}</div></div>`).join('')}</div>
+      </div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════
+//  REPORTS — with saved data, per-report charts & excel
+// ══════════════════════════════════════════════════════
+let rptChartInst=null;
+let currentRptKey='proctor';
+let currentRptOverride={};
+
+function renderReports(){
+  // populate order selector
+  document.getElementById('rptOrderSel').innerHTML='<option value="">— ربط بطلب موجود —</option>'+
+    ORDERS.map(o=>`<option value="${o.id}">${o.id} | ${o.ar} | ${o.client}</option>`).join('');
+  // list
+  document.getElementById('rptList').innerHTML=TESTS.map(t=>`
+    <div onclick="loadRpt('${t.id}',this)" style="padding:9px 11px;cursor:pointer;border-bottom:1px solid var(--border);border-right:3px solid transparent;font-size:11px;color:var(--text2);transition:.14s;">
+      ${t.icon} ${t.ar}
+      <div style="font-size:9px;color:var(--text3);margin-top:1px;">${t.en}</div>
+      ${SAVED_REPORTS[t.id]?'<div style="font-size:9px;color:var(--green2);margin-top:2px;">✓ محفوظ</div>':''}
+    </div>`).join('');
+  loadRpt('proctor',document.querySelector('#rptList div'));
+}
+
+function loadRpt(id,el,override){
+  document.querySelectorAll('#rptList div').forEach(d=>{d.style.borderRightColor='transparent';d.style.color='var(--text2)';});
+  if(el){el.style.borderRightColor='var(--gold)';el.style.color='var(--navy)';}
+  currentRptKey=id;
+  currentRptOverride=override||SAVED_REPORTS[id]||{};
+  const t=TESTS.find(x=>x.id===id);
+  const sv=currentRptOverride;
+  const seq=sv.seq||('JPR-2026-'+String(Math.floor(Math.random()*90000)+10000).padStart(5,'0'));
+  // chart data: use saved if exists
+  const cdat=(CHART_SAVED[id]||t).dat||t.dat;
+  const clbl=(CHART_SAVED[id]||t).lbl||t.lbl;
+  // xl data
+  const xlDat=XL_SAVED[id]||XL_TEMPLATES[id];
+
+  document.getElementById('rptOut').innerHTML=`
+  <div class="a4w">
+   <div class="a4" id="a4Doc">
+    <div class="rh">
+      <div>
+        <div class="rcn">شركة جهود برو المحدودة</div>
+        <div class="rcs">Juhood Pro Company Limited | www.jpro.sa | الدمام – حي الفيصلية – شارع أبو بكر الصديق</div>
+        <div class="rcs">📞 +966 55 929 9897 &nbsp;|&nbsp; 📧 info@jpro.sa</div>
+        <div class="rcg">مختبر اختبارات التربة والمواد — Accredited Soil & Materials Testing Laboratory</div>
+      </div>
+      <div style="text-align:center;"><div class="qr" id="qrG"></div><div class="rseq">${seq}</div></div>
+    </div>
+    <div class="rtc"><div class="rtn">${t.ar}</div><div class="rte">${t.en}</div></div>
+    <div class="rsb">
+      <div class="rsi"><div class="l">المواصفة</div><div class="v">${t.std}</div></div>
+      <div class="rsi"><div class="l">رقم التقرير</div><div class="v">${seq}</div></div>
+      <div class="rsi"><div class="l">التاريخ</div><div class="v">${sv.date||dateNow()}</div></div>
+      <div class="rsi"><div class="l">النتيجة</div><div class="v ok">${t.result}</div></div>
+    </div>
+    <div class="rsh">1. بيانات المشروع</div>
+    <div class="rig">
+      <div class="rif"><div class="l">المشروع</div><div class="v" id="rf_proj" contenteditable="true" style="outline:none;border-bottom:1px dashed #ccc;">${sv.project||'مشروع الفيصلية السكني'}</div></div>
+      <div class="rif"><div class="l">العميل</div><div class="v" id="rf_cli" contenteditable="true" style="outline:none;border-bottom:1px dashed #ccc;">${sv.client||'شركة الإعمار'}</div></div>
+      <div class="rif"><div class="l">الموقع</div><div class="v" id="rf_loc" contenteditable="true" style="outline:none;border-bottom:1px dashed #ccc;">${sv.loc||'الدمام – الفيصلية'}</div></div>
+      <div class="rif"><div class="l">المهندس</div><div class="v" id="rf_eng" contenteditable="true" style="outline:none;border-bottom:1px dashed #ccc;">${sv.tech||'أحمد العمري'}</div></div>
+      <div class="rif"><div class="l">تاريخ الزيارة</div><div class="v" id="rf_date" contenteditable="true" style="outline:none;border-bottom:1px dashed #ccc;">${sv.date||dateNow()}</div></div>
+      <div class="rif"><div class="l">نوع الاختبار</div><div class="v">${t.en}</div></div>
+    </div>
+    <div class="rsh">2. الأكواد والمراجع الدولية</div>
+    <div class="rfb"><div class="rfbt">📜 المراجع المعتمدة في هذا الاختبار</div>
+      <div class="rfg">${t.refs.map(r=>`<div class="rfr"><div class="rfc">${r}</div><div class="rfd">مواصفة دولية معتمدة</div></div>`).join('')}</div>
+    </div>
+    <div class="rsh">3. المعادلات الحسابية</div>
+    <div class="rfmb"><div class="rfmt">🧮 المعادلات العلمية</div>
+      ${t.fmls.map(f=>`<div class="rfmr"><div class="rfme">${f.eq}</div><div class="rfmd">${f.d}</div></div>`).join('')}
+    </div>
+    <div class="rsh">4. نتائج الاختبار</div>
+    <table class="rtbl">
+      <thead><tr>${t.thead.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${t.tdata.map(r=>`<tr>${r.map(c=>`<td class="${c==='مطابق'||c==='جيد'||c==='جيد جداً'?'ok':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>
+    <div class="rsh">5. الرسم البياني الخاص بهذا الاختبار</div>
+    <div class="rcbx">
+      <div class="rcbh"><span class="rcbt">${t.ar} — Graphical Representation</span><span class="rcbs">${t.std}</span></div>
+      <div style="height:150px;"><canvas id="rptC"></canvas></div>
+    </div>
+    <div class="rsh">6. جدول Excel المرتبط</div>
+    <div class="rexb">
+      <div class="rext">📊 ${xlDat?xlDat.n||t.en:t.en} — البيانات المحسوبة</div>
+      <div class="rexg"><table class="rextbl">
+        <thead><tr>${(xlDat?xlDat.c:XL_TEMPLATES[id].c).map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${(xlDat?xlDat.r:XL_TEMPLATES[id].r).map(r=>`<tr>${r.map(c=>`<td class="${typeof c==='string'&&c.startsWith('=')?' fc':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>
+    </div>
+    <div class="rsh">7. صور الموقع والعينات</div>
+    <div class="phr" id="phRow">
+      ${(sv.photos||[null,null,null]).map((p,i)=>`
+        <label class="phi" id="ph${i}">
+          ${p?`<img src="${p}" alt="صورة ${i+1}">`:''}
+          <input type="file" accept="image/*" style="display:none;" onchange="addPhoto(this,${i},'${id}')">
+          ${!p?`<div class="phi-ic">📷</div><div class="phi-lb">صورة ${i+1}</div>`:''}
+        </label>`).join('')}
+    </div>
+    <div class="rsh">8. الخلاصة والتوصيات</div>
+    <div class="concb"><div class="conct">✅ خلاصة النتائج والتوصيات الهندسية</div>
+      <div class="concc" id="rf_conc" contenteditable="true" style="outline:none;">${sv.conc||t.conc}</div>
+    </div>
+    <div class="srow">
+      <div class="sbox"><div class="sline"></div>الفني المنفذ<br><strong>${sv.tech||'أحمد العمري'}</strong></div>
+      <div class="sbox"><div class="sline"></div>المهندس المشرف<br><strong>م. خالد الزهراني</strong></div>
+      <div class="sbox"><div class="sline"></div>مدير الجودة<br><strong>م. حمزة أبو تركي</strong></div>
+    </div>
+    <div class="rftr">
+      <span>${seq} | جهود برو المحدودة</span>
+      <span>⚠️ أي نسخة بدون QR غير معتمدة</span>
+      <span>صفحة 1 من 1 | ${dateNow()}</span>
+    </div>
+   </div>
+  </div>`;
+  buildQR();
+  setTimeout(()=>{
+    const c=document.getElementById('rptC');if(!c)return;
+    if(rptChartInst)rptChartInst.destroy();
+    rptChartInst=new Chart(c.getContext('2d'),{type:'line',data:{labels:clbl,datasets:[{label:t.yLab,data:cdat,borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.07)',pointBackgroundColor:'#c9a84c',pointRadius:5,borderWidth:2.5,tension:0.4,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:9,family:'Cairo'}}}},scales:{x:{ticks:{font:{size:8},color:'#666'},grid:{color:'rgba(0,0,0,.05)'}},y:{ticks:{font:{size:8},color:'#666'},grid:{color:'rgba(0,0,0,.05)'}}}}});
+  },100);
+}
+
+function addPhoto(inp,i,testId){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    if(!SAVED_REPORTS[testId])SAVED_REPORTS[testId]={};
+    if(!SAVED_REPORTS[testId].photos)SAVED_REPORTS[testId].photos=[null,null,null];
+    SAVED_REPORTS[testId].photos[i]=e.target.result;
+    saveState();
+    const ph=inp.closest('.phi');
+    ph.innerHTML=`<img src="${e.target.result}" alt="صورة ${i+1}" style="width:100%;height:100%;object-fit:cover;"><input type="file" accept="image/*" style="display:none;position:absolute;" onchange="addPhoto(this,${i},'${testId}')">`;
+    toast('✅ تم حفظ الصورة');
+  };
+  r.readAsDataURL(f);
+}
+
+function saveCurrentReport(){
+  const t=TESTS.find(x=>x.id===currentRptKey);
+  const proj=document.getElementById('rf_proj')?.innerText||'';
+  const cli=document.getElementById('rf_cli')?.innerText||'';
+  const loc=document.getElementById('rf_loc')?.innerText||'';
+  const eng=document.getElementById('rf_eng')?.innerText||'';
+  const dat=document.getElementById('rf_date')?.innerText||'';
+  const conc=document.getElementById('rf_conc')?.innerText||'';
+  const prev=SAVED_REPORTS[currentRptKey]||{};
+  SAVED_REPORTS[currentRptKey]={...prev,seq:prev.seq||nextSeq(),project:proj,client:cli,loc,tech:eng,date:dat,conc,savedAt:dateNow()};
+  saveState();
+  addActivity('#66bb6a',`حفظ تقرير ${t.ar}`,cli);
+  renderReports();
+  toast('💾 تم حفظ التقرير بنجاح!');
+}
+
+function linkOrderToReport(){
+  const sel=document.getElementById('rptOrderSel').value;if(!sel)return;
+  const o=ORDERS.find(x=>x.id===sel);if(!o)return;
+  loadRpt(currentRptKey,null,{project:o.id,client:o.client,loc:o.loc,tech:o.tech,date:o.date});
+  toast('🔗 تم ربط التقرير بالطلب '+o.id);
+}
+
+function exportPDF(){window.print();toast('🖨️ يرجى اختيار "Save as PDF" عند الطباعة');}
+
+function buildQR(){
+  const g=document.getElementById('qrG');if(!g)return;
+  const p=[1,1,1,0,1,0,1,1,0,1,0,0,1,0,1,1,1,0,0,1,1,0,0,1,1,1,0,0,1,0,0,1,0,1,1,1];
+  g.innerHTML=p.map(b=>`<div class="${b?'qc':'qw'}"></div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+//  EXCEL — with save & export
+// ══════════════════════════════════════════════════════
+let xlCI=null;
+function loadXL(){
+  const key=document.getElementById('xlSel')?.value||'proctor';
+  const d=XL_SAVED[key]||XL_TEMPLATES[key];
+  if(!d)return;
+  const cols=['A','B','C','D','E'];
+  let h=`<thead><tr><th class="roh" style="position:sticky;top:0;z-index:3;"></th>${(d.c||d.cols).map((c,i)=>`<th class="coh">${cols[i]}<br><span style="font-weight:500;font-family:var(--font);font-size:8.5px;">${c}</span></th>`).join('')}</tr></thead>`;
+  let b='<tbody>';
+  (d.r||d.rows).forEach((row,ri)=>{
+    b+=`<tr><td class="roh">${ri+3}</td>`;
+    row.forEach((cell,ci)=>{
+      const isF=typeof cell==='string'&&cell.startsWith('=');
+      const isR=ri>=(d.r||d.rows).length-2;
+      b+=`<td class="${isF?'fc':''} ${isR&&cell?'rc':''}"><input value="${cell}" onfocus="xlFoc(this,${ri},${ci})" onchange="xlCh(this,'${key}',${ri},${ci})"></td>`;
+    });
+    b+='</tr>';
+  });
+  b+='</tbody>';
+  document.getElementById('xlTbl').innerHTML=h+b;
+  xlRChart(key);
+}
+function xlFoc(inp,r,c){document.getElementById('xlRef').value=['A','B','C','D','E'][c]+(r+3);document.getElementById('xlBar').value=inp.value;}
+function xlCh(inp,key,r,c){
+  document.getElementById('xlBar').value=inp.value;
+  if(!XL_SAVED[key]){XL_SAVED[key]=JSON.parse(JSON.stringify(XL_TEMPLATES[key]));}
+  (XL_SAVED[key].r||XL_SAVED[key].rows)[r][c]=inp.value;
+  xlRChart(key);
+}
+function recalcXL(){loadXL();toast('🔄 تم إعادة الحساب');}
+function saveXL(){saveState();toast('💾 تم حفظ الجدول');}
+function xlRChart(key){
+  const t=TESTS.find(x=>x.id===key);if(!t)return;
+  const dat=(CHART_SAVED[key]||t).dat||t.dat;
+  const lbl=(CHART_SAVED[key]||t).lbl||t.lbl;
+  const ctx=document.getElementById('xlChart').getContext('2d');
+  if(xlCI)xlCI.destroy();
+  xlCI=new Chart(ctx,{type:'line',data:{labels:lbl,datasets:[{label:t.yLab,data:dat,borderColor:'#0b1730',backgroundColor:'rgba(11,23,48,.08)',pointBackgroundColor:'#c9a84c',pointRadius:4,borderWidth:2,tension:0.4,fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:12}}},scales:{x:{ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.05)'}},y:{ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.05)'}}}}});
+}
+function exportXLSX(){
+  try{
+    const key=document.getElementById('xlSel')?.value||'proctor';
+    const d=XL_SAVED[key]||XL_TEMPLATES[key];
+    const t=TESTS.find(x=>x.id===key);
+    const wb=XLSX.utils.book_new();
+    const wsData=[(d.c||d.cols),...(d.r||d.rows)];
+    const ws=XLSX.utils.aoa_to_sheet(wsData);
+    XLSX.utils.book_append_sheet(wb,ws,t?.ar||key);
+    XLSX.writeFile(wb,`جهود_برو_${key}_${dateNow().replace(/\//g,'-')}.xlsx`);
+    toast('⬇️ تم تصدير ملف Excel!');
+  }catch(e){toast('⚠️ خطأ في التصدير');}
+}
+
+// ══════════════════════════════════════════════════════
+//  CHARTS — per-test saved data
+// ══════════════════════════════════════════════════════
+let mCI=null,cType='line',cKey='proctor';
+function renderCharts(){
+  document.getElementById('cTabs').innerHTML=TESTS.map(t=>`
+    <div onclick="swCTab('${t.id}',this)" style="padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:${t.id===cKey?'var(--navy)':'var(--white)'};color:${t.id===cKey?'var(--gold)':'var(--text2)'};">
+      ${t.icon} ${t.ar}
+    </div>`).join('');
+  showC(cKey);
+}
+function swCTab(k,el){document.querySelectorAll('#cTabs div').forEach(d=>{d.style.background='var(--white)';d.style.color='var(--text2)';});if(el){el.style.background='var(--navy)';el.style.color='var(--gold)';}cKey=k;showC(k);}
+function showC(k){
+  const t=TESTS.find(x=>x.id===k);
+  const dat=(CHART_SAVED[k]||t).dat||t.dat;
+  const lbl=(CHART_SAVED[k]||t).lbl||t.lbl;
+  const mx=Math.max(...dat).toFixed(2),mn=Math.min(...dat).toFixed(2),av=(dat.reduce((a,b)=>a+b,0)/dat.length).toFixed(2);
+  document.getElementById('cKPIs').innerHTML=[
+    {l:'أعلى قيمة',v:mx,c:'#c9a84c'},{l:'أدنى قيمة',v:mn,c:'#1565c0'},
+    {l:'المتوسط',v:av,c:'#2e7d32'},{l:'العينات',v:dat.length,c:'#0b1730'}
+  ].map(x=>`<div class="kpi"><div class="kpi-acc" style="background:${x.c};"></div><div class="kpi-lbl">${x.l}</div><div class="kpi-val" style="color:${x.c};font-size:24px;">${x.v}</div></div>`).join('');
+  document.getElementById('cInputs').innerHTML=dat.map((v,i)=>`
+    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;">
+      <div style="font-size:9px;color:var(--text3);">${lbl[i]}</div>
+      <input type="number" value="${v}" step="0.1" style="width:62px;padding:4px;border:1px solid var(--border);border-radius:5px;font-size:11px;text-align:center;font-family:var(--mono);" onchange="updC(${i},this.value,'${k}')">
+    </div>`).join('');
+  const ctx=document.getElementById('mainC').getContext('2d');
+  if(mCI)mCI.destroy();
+  mCI=new Chart(ctx,{type:cType==='bar'?'bar':'line',data:{labels:lbl,datasets:[{label:t.yLab,data:dat,borderColor:'#0b1730',backgroundColor:cType==='bar'?'rgba(11,23,48,.72)':'rgba(11,23,48,.08)',pointBackgroundColor:'#c9a84c',pointRadius:5,borderWidth:2.5,tension:0.4,fill:cType!=='bar',borderRadius:cType==='bar'?5:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:11,family:'Cairo'},boxWidth:12}}},scales:{x:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}},y:{ticks:{font:{size:10}},grid:{color:'rgba(0,0,0,.04)'}}}}});
+}
+function updC(i,v,k){
+  if(!CHART_SAVED[k]){const t=TESTS.find(x=>x.id===k);CHART_SAVED[k]={dat:[...t.dat],lbl:[...t.lbl]};}
+  CHART_SAVED[k].dat[i]=parseFloat(v)||0;showC(k);
+}
+function saveChartData(){saveState();toast('💾 تم حفظ بيانات الرسم البياني');}
+function toggleCT(){cType=cType==='line'?'bar':'line';document.getElementById('ctBtnTxt').textContent=cType==='line'?'خطي':'أعمدة';showC(cKey);}
+function dlChart(){const u=document.getElementById('mainC').toDataURL('image/png');const a=document.createElement('a');a.href=u;a.download='juhood-chart.png';a.click();toast('⬇️ تم التصدير');}
+
+// ══════════════════════════════════════════════════════
+//  EMPLOYEES
+// ══════════════════════════════════════════════════════
+function renderEmployees(){
+  const act=EMPLOYEES.filter(e=>e.status==='نشط').length;
+  document.getElementById('empKPIs').innerHTML=[
+    {l:'إجمالي الموظفين',v:EMPLOYEES.length,c:'#0b1730'},{l:'نشطون',v:act,c:'#2e7d32'},
+    {l:'مهندسون',v:EMPLOYEES.filter(e=>e.title.includes('مهندس')).length,c:'#1565c0'},
+    {l:'فنيون',v:EMPLOYEES.filter(e=>e.title.includes('فني')).length,c:'#e65100'},
+  ].map(x=>`<div class="kpi"><div class="kpi-acc" style="background:${x.c};"></div><div class="kpi-lbl">${x.l}</div><div class="kpi-val" style="color:${x.c};font-size:26px;">${x.v}</div></div>`).join('');
+  document.getElementById('empBody').innerHTML=EMPLOYEES.map(e=>`
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:9px;">
+        <div style="width:32px;height:32px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">${e.init}</div>
+        <div><strong>${e.name}</strong></div>
+      </div></td>
+      <td>${e.title}</td>
+      <td style="font-family:var(--mono);font-size:11px;">${e.spec}</td>
+      <td style="font-family:var(--mono);font-size:11px;">${e.phone}</td>
+      <td style="font-size:11px;">${e.hire}</td>
+      <td>${bdg(e.status)}</td>
+      <td><div class="tda">
+        <button class="btn btn-xs btn-primary" onclick="editEmp(${e.id})">✏️</button>
+        <button class="btn btn-xs btn-danger" onclick="delEmp(${e.id})">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function showAddEmpModal(){
+  openModal(`<div class="mh"><div class="mt">＋ موظف جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div class="fr">
+      <div class="fg"><div class="fl">الاسم الكامل</div><input class="fi" id="eN" placeholder="اسم الموظف..."></div>
+      <div class="fg"><div class="fl">الأحرف الأولى</div><input class="fi" id="eI" placeholder="أع" maxlength="2"></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><div class="fl">المسمى الوظيفي</div><input class="fi" id="eT" placeholder="مهندس تربة..."></div>
+      <div class="fg"><div class="fl">التخصص</div><input class="fi" id="eS" placeholder="Geotechnical..."></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><div class="fl">رقم الجوال</div><input class="fi" id="eP" placeholder="+966 5X XXX XXXX"></div>
+      <div class="fg"><div class="fl">تاريخ التوظيف</div><input class="fi" id="eH" type="date"></div>
+    </div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveEmp()">💾 إضافة</button></div>`);
+}
+function saveEmp(){
+  const n=document.getElementById('eN').value.trim();if(!n){alert('أدخل الاسم');return;}
+  const e={id:Date.now(),name:n,init:document.getElementById('eI').value||n.slice(0,2),title:document.getElementById('eT').value||'موظف',spec:document.getElementById('eS').value||'—',phone:document.getElementById('eP').value||'—',hire:document.getElementById('eH').value||dateNow(),status:'نشط'};
+  EMPLOYEES.push(e);
+  PERM_USERS.push({id:e.id,name:e.name,init:e.init,role:'فني',p:{reports:[1,0,0,0,0],tests:[1,1,0,0,0],clients:[0,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}});
+  saveState();closeModal();renderEmployees();
+  addActivity('#66bb6a',`إضافة موظف جديد: ${e.name}`,e.title);
+  toast('✅ تمت إضافة الموظف');
+}
+function editEmp(id){
+  const e=EMPLOYEES.find(x=>x.id===id);if(!e)return;
+  openModal(`<div class="mh"><div class="mt">✏️ تعديل: ${e.name}</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div class="fr">
+      <div class="fg"><div class="fl">الاسم</div><input class="fi" id="eeN" value="${e.name}"></div>
+      <div class="fg"><div class="fl">المسمى</div><input class="fi" id="eeT" value="${e.title}"></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><div class="fl">الجوال</div><input class="fi" id="eeP" value="${e.phone}"></div>
+      <div class="fg"><div class="fl">الحالة</div><select class="fs" id="eeS"><option ${e.status==='نشط'?'selected':''}>نشط</option><option ${e.status==='موقوف'?'selected':''}>موقوف</option></select></div>
+    </div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="updateEmp(${id})">💾 حفظ</button></div>`);
+}
+function updateEmp(id){
+  const e=EMPLOYEES.find(x=>x.id===id);
+  e.name=document.getElementById('eeN').value;e.title=document.getElementById('eeT').value;
+  e.phone=document.getElementById('eeP').value;e.status=document.getElementById('eeS').value;
+  saveState();closeModal();renderEmployees();toast('✅ تم التحديث');
+}
+function delEmp(id){if(!confirm('حذف الموظف؟'))return;EMPLOYEES.splice(EMPLOYEES.findIndex(e=>e.id===id),1);saveState();renderEmployees();toast('🗑️ تم الحذف');}
+
+// ══════════════════════════════════════════════════════
+//  CLIENTS
+// ══════════════════════════════════════════════════════
+function renderClients(){
+  document.getElementById('cliBody').innerHTML=CLIENTS.map(c=>`
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td><span class="bdg bdg-n">${c.type}</span></td>
+      <td style="font-family:var(--mono);font-size:11px;">${c.tel}</td>
+      <td>${c.projects}</td><td>${bdg(c.status)}</td>
+      <td><div class="tda">
+        <button class="btn btn-xs" onclick="toast('✏️ تعديل: ${c.name}')">✏️</button>
+        <button class="btn btn-xs btn-danger" onclick="delCli('${c.name}')">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function delCli(n){if(!confirm('حذف '+n+'؟'))return;CLIENTS.splice(CLIENTS.findIndex(c=>c.name===n),1);saveState();renderClients();toast('🗑️ تم الحذف');}
+function showAddClientModal(){
+  openModal(`<div class="mh"><div class="mt">＋ عميل جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div class="fg"><div class="fl">اسم العميل / الجهة</div><input class="fi" id="cN" placeholder="الاسم..."></div>
+    <div class="fr">
+      <div class="fg"><div class="fl">النوع</div><select class="fs" id="cT"><option>مقاولات</option><option>استشاري</option><option>حكومي</option><option>صناعي</option><option>خاص</option></select></div>
+      <div class="fg"><div class="fl">رقم التواصل</div><input class="fi" id="cP" placeholder="+966 5X XXX XXXX"></div>
+    </div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveCli()">💾 حفظ</button></div>`);
+}
+function saveCli(){const n=document.getElementById('cN').value.trim();if(!n){alert('أدخل الاسم');return;}CLIENTS.push({name:n,type:document.getElementById('cT').value,tel:document.getElementById('cP').value,projects:0,status:'نشط'});saveState();closeModal();renderClients();toast('✅ تمت الإضافة');}
+
+// ══════════════════════════════════════════════════════
+//  INVOICES
+// ══════════════════════════════════════════════════════
+function renderInvoices(){
+  document.getElementById('invKPIs').innerHTML=[
+    {l:'الإجمالي',v:INVOICES.length,c:'#0b1730'},{l:'مدفوعة',v:INVOICES.filter(i=>i.status==='مدفوعة').length,c:'#2e7d32'},
+    {l:'معلقة',v:INVOICES.filter(i=>i.status==='معلقة').length,c:'#e65100'},{l:'متأخرة',v:INVOICES.filter(i=>i.status==='متأخرة').length,c:'#c62828'},
+  ].map(x=>`<div class="kpi"><div class="kpi-acc" style="background:${x.c};"></div><div class="kpi-lbl">${x.l}</div><div class="kpi-val" style="color:${x.c};font-size:26px;">${x.v}</div></div>`).join('');
+  document.getElementById('invBody').innerHTML=INVOICES.map(i=>`
+    <tr>
+      <td class="tdm">${i.id}</td><td>${i.client}</td><td>${i.service}</td>
+      <td style="font-weight:800;">${i.amount} ر.س</td>
+      <td style="font-family:var(--mono);font-size:11px;">${i.date}</td>
+      <td>${bdg(i.status)}</td>
+      <td><div class="tda">
+        <select class="fs" style="width:90px;padding:2px 5px;font-size:10px;" onchange="updInv('${i.id}',this.value)">
+          <option>الحالة</option><option>مدفوعة</option><option>معلقة</option><option>متأخرة</option>
+        </select>
+        <button class="btn btn-xs btn-danger" onclick="delInv('${i.id}')">🗑️</button>
+      </div></td>
+    </tr>`).join('');
+}
+function updInv(id,s){if(!s||s==='الحالة')return;const i=INVOICES.find(x=>x.id===id);if(i){i.status=s;saveState();renderInvoices();toast('✅ تم التحديث');}}
+function delInv(id){if(!confirm('حذف؟'))return;INVOICES.splice(INVOICES.findIndex(i=>i.id===id),1);saveState();renderInvoices();toast('🗑️ تم الحذف');}
+function showAddInvModal(){
+  const seq=nextSeq('INV');
+  const cliOpts=CLIENTS.map(c=>`<option>${c.name}</option>`).join('');
+  openModal(`<div class="mh"><div class="mt">＋ فاتورة جديدة</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div style="text-align:center;font-family:var(--mono);font-size:14px;font-weight:800;color:#7a5800;background:var(--gold-dim);padding:8px;border-radius:8px;margin-bottom:13px;">${seq}</div>
+    <div class="fr">
+      <div class="fg"><div class="fl">العميل</div><select class="fs" id="iC">${cliOpts}</select></div>
+      <div class="fg"><div class="fl">الخدمة</div><select class="fs" id="iS">${TESTS.map(t=>`<option>${t.ar}</option>`).join('')}</select></div>
+    </div>
+    <div class="fr">
+      <div class="fg"><div class="fl">المبلغ (ريال)</div><input class="fi" id="iA" type="number" placeholder="0"></div>
+      <div class="fg"><div class="fl">تاريخ الفاتورة</div><input class="fi" id="iD" type="date"></div>
+    </div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveInv('${seq}')">💾 إنشاء</button></div>`);
+}
+function saveInv(seq){
+  const amt=document.getElementById('iA').value;
+  INVOICES.unshift({id:seq,client:document.getElementById('iC').value,service:document.getElementById('iS').value,amount:parseInt(amt).toLocaleString('ar'),date:document.getElementById('iD').value||dateNow(),status:'معلقة'});
+  saveState();closeModal();renderInvoices();toast('✅ تم إنشاء الفاتورة '+seq);
+}
+
+// ══════════════════════════════════════════════════════
+//  PERMISSIONS
+// ══════════════════════════════════════════════════════
+const PMODS=['التقارير','الاختبارات','العملاء','الفواتير','الموظفون'];
+const PLBLS=['عرض','إنشاء','تعديل','حذف','اعتماد'];
+function permTab(id,el){
+  document.querySelectorAll('#permTabs div').forEach(d=>{d.style.borderBottom='none';d.style.color='var(--text2)';});
+  if(el){el.style.borderBottom='2px solid var(--gold)';el.style.color='var(--navy)';}
+  const c=document.getElementById('permContent');
+  if(id==='users'){
+    c.innerHTML=`<div class="g2 gap16">
+      <div class="card">
+        <div class="ch"><div class="ct">👤 الموظفون والصلاحيات</div><button class="btn btn-primary btn-sm" onclick="showAddEmpModal()">＋ موظف</button></div>
+        <div class="cbf tw"><table class="tbl">
+          <thead><tr><th>الموظف</th><th>الدور</th><th>تقارير</th><th>حذف</th><th>اعتماد</th><th>تعديل</th></tr></thead>
+          <tbody>${PERM_USERS.map(u=>`<tr>
+            <td><div style="display:flex;align-items:center;gap:8px;"><div style="width:29px;height:29px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">${u.init}</div><strong>${u.name}</strong></div></td>
+            <td><span class="bdg bdg-n">${u.role}</span></td>
+            <td style="text-align:center;">${u.p.reports[0]?'✅':'❌'}</td>
+            <td style="text-align:center;">${u.p.reports[3]?'✅':'❌'}</td>
+            <td style="text-align:center;">${u.p.reports[4]?'✅':'❌'}</td>
+            <td><button class="btn btn-xs btn-primary" onclick="editPerm(${u.id})">✏️ تعديل</button></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>
+      <div class="card" id="permDet"><div class="ch"><div class="ct">🔐 تفاصيل الصلاحيات</div></div>
+        <div class="cb" style="text-align:center;padding:40px;color:var(--text3);"><div style="font-size:32px;margin-bottom:9px;">🔐</div><p>اختر موظفاً</p></div>
+      </div>
+    </div>`;
+  } else if(id==='roles'){
+    c.innerHTML=`<div class="g2 gap16">${[
+      {n:'مدير النظام',ps:['صلاحية كاملة','تعديل وحذف التقارير','إدارة الموظفين','كل صلاحيات النظام'],col:'#c9a84c'},
+      {n:'مهندس',ps:['عرض وإنشاء التقارير','تعديل تقاريره فقط','لا يحذف تقارير الآخرين','عرض العملاء'],col:'#1565c0'},
+      {n:'فني',ps:['عرض التقارير','إدخال نتائج الاختبارات','لا يعدل ولا يحذف','عرض الطلبات'],col:'#2e7d32'},
+      {n:'محاسب',ps:['عرض التقارير فقط','إدارة الفواتير','إضافة وتعديل العملاء','لا يعدل الاختبارات'],col:'#e65100'},
+    ].map(r=>`<div class="card"><div class="ch" style="border-right:4px solid ${r.col};"><div class="ct">🏷️ ${r.n}</div></div><div class="cb">${r.ps.map(p=>`<div style="display:flex;gap:7px;margin-bottom:7px;font-size:12px;"><span style="color:${r.col};">✅</span>${p}</div>`).join('')}</div></div>`).join('')}</div>`;
+  } else {
+    c.innerHTML=`<div class="card"><div class="ch"><div class="ct">📜 سجل العمليات</div></div><div class="cbf">${ACTIVITY.map(a=>`<div style="display:flex;gap:9px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:12px;"><div style="width:8px;height:8px;border-radius:50%;background:${a.dot};flex-shrink:0;margin-top:4px;"></div><div><div>${a.text}</div><div style="font-size:10px;color:var(--text3);">${a.sub} • ${a.time}</div></div></div>`).join('')}</div></div>`;
+  }
+}
+function editPerm(id){
+  const u=PERM_USERS.find(x=>x.id===id);if(!u)return;
+  const mkeys=Object.keys(u.p);
+  document.getElementById('permDet').innerHTML=`
+    <div class="ch"><div class="ct">🔐 ${u.name}</div><button class="btn btn-primary btn-sm" onclick="savePerm(${id})">💾 حفظ</button></div>
+    <div class="cb tw"><table class="tbl">
+      <thead><tr><th>القسم</th>${PLBLS.map(p=>`<th style="text-align:center;">${p}</th>`).join('')}</tr></thead>
+      <tbody>${mkeys.map((mk,mi)=>`<tr><td><strong>${PMODS[mi]||mk}</strong></td>${PLBLS.map((_,pi)=>`<td style="text-align:center;"><button class="tgl ${u.p[mk][pi]?'on':'off'}" onclick="tglP(this,${id},'${mk}',${pi})"></button></td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+}
+function tglP(btn,uid,mod,pi){const u=PERM_USERS.find(x=>x.id===uid);u.p[mod][pi]=u.p[mod][pi]?0:1;btn.className='tgl '+(u.p[mod][pi]?'on':'off');}
+function savePerm(id){saveState();const u=PERM_USERS.find(x=>x.id===id);addActivity('#ffa726',`تعديل صلاحيات ${u.name}`,'تم الحفظ');toast('✅ تم حفظ الصلاحيات');}
+
+// ══════════════════════════════════════════════════════
+//  AUTO-SAVE every 30s
+// ══════════════════════════════════════════════════════
+setInterval(saveState,30000);
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+initDash();
+</script>
+</body>
+</html>
+ENDOFFILE
+echo "Lines: $(wc -l < /home/claude/juhood-pro-v3/app.html)"
+echo "Size: $(wc -c < /home/claude/juhood-pro-v3/app.html) bytes"

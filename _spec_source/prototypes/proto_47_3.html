@@ -1,0 +1,51 @@
+     1	<!DOCTYPE html>
+     2	<html lang="ar" dir="rtl">
+     3	<head>
+     4	<meta charset="UTF-8">
+     5	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+     6	<title>جهود برو المحدودة — نظام إدارة الاختبارات</title>
+     7	<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+     8	<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+     9	<style>
+    10	:root {
+    11	  --navy: #0d1b3e;
+    12	  --navy2: #142454;
+    13	  --gold: #c9a84c;
+    14	  --gold-light: #f0d080;
+    15	  --gold-dim: #faeeda;
+    16	  --white: #ffffff;
+    17	  --bg: #f4f5f7;
+    18	  --bg2: #eef0f4;
+    19	  --border: rgba(0,0,0,0.10);
+    20	  --text: #1a1a2e;
+    21	  --text2: #5a6070;
+    22	  --text3: #9aa0b0;
+    23	  --green: #2e7d32;
+    24	  --green-bg: #e8f5e9;
+    25	  --red: #c62828;
+    26	  --red-bg: #ffebee;
+    27	  --blue: #0d47a1;
+    28	  --blue-bg: #e3f2fd;
+    29	  --amber: #e65100;
+    30	  --amber-bg: #fff3e0;
+    31	  --shadow: 0 2px 12px rgba(13,27,62,0.10);
+    32	  --shadow-lg: 0 8px 32px rgba(13,27,62,0.15);
+    33	  --radius: 10px;
+    34	  --radius-sm: 6px;
+    35	  --sidebar: 220px;
+    36	  --topbar: 56px;
+    37	  --font: 'Cairo', sans-serif;
+    38	  --mono: 'IBM Plex Mono', monospace;
+    39	}
+    40	* { box-sizing: border-box; margin: 0; padding: 0; }
+    41	body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+    42	
+    43	/* ===== SIDEBAR ===== */
+    44	.sidebar {
+    45	  position: fixed; top: 0; right: 0; width: var(--sidebar); height: 100vh;
+    46	  background: var(--navy); display: flex; flex-direction: column; z-index: 100;
+    47	  box-shadow: -4px 0 20px rgba(0,0,0,0.2);
+    48	}
+    49	.sidebar-logo {
+    50	  padding: 20px 16px 16px; border-bottom: 1px solid rgba(201,168,76,0.2);
+[1152 lines total]

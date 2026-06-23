@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>جهود برو المحدودة — نظام إدارة المختبر</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy:#0b1730;--navy2:#152860;--navy3:#1e3a8a;
+  --gold:#c9a84c;--gold2:#e8c56a;--gold-dim:#fdf6e8;--gold-bd:rgba(201,168,76,.3);
+  --white:#fff;--bg:#eef0f5;--bg2:#e4e7ef;
+  --border:#dde1ea;--border2:#c5cad6;
+  --text:#0d1421;--text2:#3d4a5c;--text3:#7d8a9a;
+  --green:#155724;--green2:#1e7e34;--green-bg:#d4edda;--green-bd:#c3e6cb;
+  --red:#721c24;--red2:#c0392b;--red-bg:#f8d7da;--red-bd:#f5c6cb;
+  --blue:#0c2d6b;--blue2:#1565c0;--blue-bg:#dbeafe;--blue-bd:#93c5fd;
+  --amber:#7d3c00;--amber2:#d97706;--amber-bg:#fef3c7;--amber-bd:#fcd34d;
+  --shadow:0 1px 3px rgba(11,23,48,.07),0 4px 12px rgba(11,23,48,.05);
+  --shadow-lg:0 8px 40px rgba(11,23,48,.15);
+  --r:10px;--rsm:7px;
+  --font:'Cairo',sans-serif;--mono:'IBM Plex Mono',monospace;
+  --sidebar:230px;--topbar:56px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:13px;}
+
+/* ── SIDEBAR ── */
+.sidebar{position:fixed;top:0;right:0;width:var(--sidebar);height:100vh;background:linear-gradient(175deg,var(--navy) 0%,var(--navy2) 100%);display:flex;flex-direction:column;z-index:100;border-left:1px solid var(--gold-bd);}
+.sl{padding:16px 14px;border-bottom:1px solid var(--gold-bd);display:flex;align-items:center;gap:10px;}
+.sl-ico{width:38px;height:38px;border-radius:10px;background:rgba(201,168,76,.12);border:1px solid var(--gold-bd);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sl-t1{color:var(--gold);font-size:12.5px;font-weight:800;line-height:1.3;}
+.sl-t2{color:rgba(255,255,255,.3);font-size:8.5px;}
+.sb-nav{flex:1;overflow-y:auto;padding:6px 0;}
+.sb-nav::-webkit-scrollbar{width:3px;}.sb-nav::-webkit-scrollbar-thumb{background:rgba(201,168,76,.2);border-radius:2px;}
+.sb-sec{padding:11px 14px 4px;font-size:9px;font-weight:700;color:rgba(255,255,255,.25);letter-spacing:1.5px;text-transform:uppercase;}
+.ni{display:flex;align-items:center;gap:9px;padding:8px 14px;color:rgba(255,255,255,.55);font-size:12.5px;font-weight:500;cursor:pointer;border-right:3px solid transparent;transition:all .15s;}
+.ni:hover{background:rgba(201,168,76,.08);color:rgba(255,255,255,.9);}
+.ni.active{background:rgba(201,168,76,.13);color:var(--gold);border-right-color:var(--gold);font-weight:700;}
+.ni-ic{font-size:15px;width:18px;text-align:center;flex-shrink:0;}
+.ni-badge{margin-right:auto;background:var(--gold);color:var(--navy);font-size:9px;font-weight:800;padding:1px 7px;border-radius:20px;}
+.sb-user{margin-top:auto;padding:11px 14px;border-top:1px solid rgba(201,168,76,.12);display:flex;align-items:center;gap:9px;}
+.ua{width:34px;height:34px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--navy);flex-shrink:0;}
+
+/* ── TOPBAR ── */
+.topbar{position:fixed;top:0;right:var(--sidebar);left:0;height:var(--topbar);background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:12px;z-index:90;box-shadow:0 1px 0 var(--border);}
+.tb-title{font-size:15px;font-weight:800;}.tb-crumb{font-size:10px;color:var(--text3);}
+.tb-right{margin-right:auto;display:flex;align-items:center;gap:8px;}
+.tb-date{font-size:10.5px;color:var(--text3);font-family:var(--mono);padding:4px 10px;background:var(--bg);border-radius:5px;border:1px solid var(--border);}
+.save-dot{width:8px;height:8px;border-radius:50%;background:var(--green2);flex-shrink:0;}
+
+/* ── MAIN ── */
+.main{margin-right:var(--sidebar);margin-top:var(--topbar);min-height:calc(100vh - var(--topbar));overflow-y:auto;}
+.page{display:none;animation:fi .2s ease;padding:22px;}
+.page.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* ── LAB FRAME (full height iframe-like) ── */
+.lab-page{display:none;margin-right:var(--sidebar);margin-top:var(--topbar);height:calc(100vh - var(--topbar));overflow:hidden;}
+.lab-page.active{display:block;}
+.lab-frame{width:100%;height:100%;border:none;background:var(--bg);}
+
+/* ── CARDS ── */
+.card{background:var(--white);border-radius:var(--r);border:1px solid var(--border);box-shadow:var(--shadow);}
+.ch{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.ct{font-size:13px;font-weight:800;color:var(--text);display:flex;align-items:center;gap:7px;}
+.cb{padding:16px 18px;}
+.cbf{padding:0;}
+
+/* ── KPI ── */
+.kpi{background:var(--white);border-radius:var(--r);border:1px solid var(--border);padding:16px;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+.kpi-acc{position:absolute;top:0;right:0;width:4px;height:100%;}
+.kpi-l{font-size:11px;color:var(--text2);font-weight:600;margin-bottom:6px;}
+.kpi-v{font-size:28px;font-weight:900;line-height:1;}
+.kpi-s{font-size:10px;color:var(--text3);margin-top:4px;}
+
+/* ── GRID ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.mb16{margin-bottom:16px;}.mb20{margin-bottom:20px;}
+
+/* ── TABLE ── */
+.tw{overflow-x:auto;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl thead th{background:var(--bg);padding:9px 13px;text-align:right;font-weight:700;color:var(--text2);border-bottom:2px solid var(--border2);font-size:11px;}
+.tbl tbody td{padding:9px 13px;border-bottom:1px solid var(--border);}
+.tbl tbody tr:hover td{background:#f7f9ff;}
+.tbl tbody tr:last-child td{border-bottom:none;}
+.tdm{font-family:var(--mono);font-size:11px;color:var(--gold);font-weight:600;}
+
+/* ── BADGE ── */
+.bdg{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:20px;font-size:10px;font-weight:700;}
+.bdg::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.7;}
+.bdg-g{background:var(--green-bg);color:var(--green2);}
+.bdg-a{background:var(--amber-bg);color:var(--amber2);}
+.bdg-b{background:var(--blue-bg);color:var(--blue2);}
+.bdg-r{background:var(--red-bg);color:var(--red2);}
+.bdg-n{background:rgba(11,23,48,.08);color:var(--navy2);}
+.bdg-gold{background:var(--gold-dim);color:#7a5800;}
+
+/* ── FORM ── */
+.fg{margin-bottom:12px;}
+.fl{display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:3px;}
+.fi,.fs,.fta{width:100%;padding:8px 11px;border-radius:var(--rsm);border:1.5px solid var(--border);font-family:var(--font);font-size:12.5px;color:var(--text);background:var(--white);transition:.14s;}
+.fi:focus,.fs:focus,.fta:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,168,76,.12);}
+.fta{resize:vertical;min-height:80px;}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:var(--rsm);font-size:12px;font-family:var(--font);font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--text);transition:all .14s;white-space:nowrap;}
+.btn:hover{background:var(--bg);}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--navy);color:var(--gold);border-color:var(--navy);}
+.btn-primary:hover{background:var(--navy2);}
+.btn-green{background:var(--green-bg);color:var(--green);border-color:var(--green-bd);}
+.btn-gold{background:var(--gold);color:var(--navy);border-color:var(--gold);}
+.btn-red{background:var(--red-bg);color:var(--red2);border-color:var(--red-bd);}
+.btn-sm{padding:5px 10px;font-size:11px;}
+
+/* ── MODAL ── */
+.mo{position:fixed;inset:0;background:rgba(11,23,48,.55);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px);}
+.md{background:var(--white);border-radius:var(--r);box-shadow:var(--shadow-lg);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;}
+.mh{padding:15px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.mt{font-size:14px;font-weight:800;}
+.mc{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text3);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:5px;}
+.mc:hover{background:var(--bg);}
+.mb2{padding:18px 20px;}.mf{padding:13px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
+
+/* ── TEST CARDS (lab launcher) ── */
+.test-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;}
+.test-card{background:var(--white);border-radius:var(--r);border:1px solid var(--border);padding:18px;cursor:pointer;transition:all .15s;text-align:center;box-shadow:var(--shadow);}
+.test-card:hover{border-color:var(--gold);box-shadow:var(--shadow-lg);transform:translateY(-2px);}
+.test-card.done{border-color:var(--green-bd);background:var(--green-bg);}
+.test-card.active-test{border-color:var(--gold);background:var(--gold-dim);}
+.tc-icon{font-size:32px;margin-bottom:10px;}
+.tc-name{font-size:13px;font-weight:800;color:var(--text);margin-bottom:4px;}
+.tc-en{font-size:10px;color:var(--text3);margin-bottom:8px;}
+.tc-std{font-size:9px;color:var(--blue2);font-family:var(--mono);font-weight:600;}
+.tc-status{margin-top:8px;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:var(--gold);padding:9px 20px;border-radius:22px;font-size:12px;font-weight:700;z-index:300;box-shadow:var(--shadow-lg);pointer-events:none;animation:tin .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes tin{from{opacity:0;transform:translateX(-50%) translateY(10px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+/* ── PERM TOGGLE ── */
+.tgl{width:38px;height:22px;border-radius:11px;border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.tgl.on{background:var(--navy);}.tgl.off{background:#c0c8d8;}
+.tgl::after{content:'';position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:all .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+.tgl.on::after{right:3px;}.tgl.off::after{right:19px;}
+
+/* ── REPORT A4 ── */
+.a4w{background:#d8dce6;padding:18px;}
+.a4{background:#fff;max-width:750px;margin:0 auto;padding:26px 30px;font-size:10.5px;color:#111;box-shadow:var(--shadow-lg);border-radius:3px;}
+.a4 .rh{display:flex;justify-content:space-between;border-bottom:3px solid #0b1730;padding-bottom:10px;margin-bottom:13px;}
+.a4 .rcn{font-size:15px;font-weight:900;color:#0b1730;}
+.a4 .rcs{font-size:8.5px;color:#666;margin-bottom:1px;}
+.a4 .rcg{font-size:9px;color:#c9a84c;font-weight:800;margin-top:3px;}
+.a4 .rseq{font-family:monospace;font-size:8.5px;color:#888;text-align:center;margin-top:2px;}
+.a4 .rtc{text-align:center;margin-bottom:12px;padding:7px;background:#f6f7fa;border-radius:5px;}
+.a4 .rtn{font-size:14px;font-weight:900;color:#0b1730;}
+.a4 .rte{font-size:10px;color:#777;}
+.a4 .rsb{background:#f6f7fa;border:1px solid #e2e5ed;border-radius:5px;padding:8px 12px;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;}
+.a4 .rsi .l{font-size:8px;color:#999;}.a4 .rsi .v{font-size:10px;font-weight:800;color:#0b1730;}.a4 .rsi .v.ok{color:#1e7e34;}
+.a4 .rsh{background:#0b1730;color:#c9a84c;padding:4px 10px;font-size:9px;font-weight:800;border-radius:3px;margin:10px 0 6px;}
+.a4 .rig{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px;}
+.a4 .rif .l{font-size:8px;color:#999;margin-bottom:1px;}.a4 .rif .v{font-size:10px;font-weight:700;}
+.a4 .rfb{background:#fffcf0;border:1px solid #e0c840;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .rfbt{font-size:9.5px;font-weight:800;color:#0b1730;margin-bottom:5px;}
+.a4 .rfg{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.a4 .rfr{display:flex;gap:5px;font-size:8.5px;}.a4 .rfc{font-weight:800;color:#0b1730;min-width:95px;font-family:monospace;font-size:8px;}.a4 .rfd{color:#555;}
+.a4 .fmb{background:#eef3ff;border:1px solid #b8cef8;border-radius:5px;padding:8px 11px;margin-bottom:10px;}
+.a4 .fmbt{font-size:9.5px;font-weight:800;color:#0d3d91;margin-bottom:5px;}
+.a4 .fmr{display:flex;gap:10px;margin-bottom:4px;font-size:9px;}
+.a4 .fme{font-family:monospace;font-size:10px;color:#0d3d91;font-weight:700;}.a4 .fmd{color:#444;}
+.a4 .rtbl{width:100%;border-collapse:collapse;font-size:9.5px;margin-bottom:10px;}
+.a4 .rtbl th{background:#0b1730;color:#c9a84c;padding:4px 7px;border:1px solid #999;font-size:9px;text-align:center;}
+.a4 .rtbl td{padding:4px 7px;border:1px solid #e0e2e8;text-align:center;}
+.a4 .rtbl tr:nth-child(even) td{background:#f9fafb;}
+.a4 .rtbl td.ok{color:#1e7e34;font-weight:800;}
+.a4 .cb{border:1px solid #e0e2e8;border-radius:5px;padding:9px;margin-bottom:10px;background:#fafbfd;}
+.a4 .conc{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px 12px;margin-bottom:10px;}
+.a4 .conct{font-size:9.5px;font-weight:800;color:#1e7e34;margin-bottom:4px;}
+.a4 .concc{font-size:9.5px;color:#155724;line-height:1.65;}
+.a4 .srow{display:flex;justify-content:space-between;padding-top:12px;border-top:2px solid #0b1730;margin-top:14px;}
+.a4 .sbox{text-align:center;font-size:8.5px;color:#666;}
+.a4 .sline{width:110px;border-bottom:1px solid #333;margin:18px auto 3px;}
+.a4 .rftr{display:flex;justify-content:space-between;font-size:7.5px;color:#bbb;margin-top:11px;padding-top:7px;border-top:1px solid #eee;}
+.a4 .phr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:10px;}
+.a4 .phi{height:68px;background:#f2f2f2;border:1px dashed #ddd;border-radius:3px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;}
+.a4 .phi img{width:100%;height:100%;object-fit:cover;position:absolute;}
+.a4 .resg{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;background:#e8f5e9;border:1px solid #a5d6a7;border-radius:5px;padding:9px;margin-bottom:10px;}
+.a4 .resi{text-align:center;background:#fff;border-radius:4px;padding:6px;}
+.a4 .reil{font-size:8px;color:#888;}.a4 .reiv{font-size:13px;font-weight:900;color:#0b1730;font-family:monospace;}
+
+@media print{
+  .sidebar,.topbar,.tb-right,.btn,button{display:none!important;}
+  .main,.lab-page{margin:0!important;padding:0!important;}
+  .a4w{background:white!important;padding:0!important;}
+  .a4{box-shadow:none!important;}
+  @page{size:A4;margin:12mm;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="sl">
+    <div class="sl-ico">
+      <svg width="22" height="22" viewBox="0 0 36 36" fill="none">
+        <rect x="7" y="3" width="22" height="30" rx="3" stroke="#c9a84c" stroke-width="1.6"/>
+        <rect x="11" y="8" width="10" height="10" rx="1.5" stroke="#c9a84c" stroke-width="1.3"/>
+        <line x1="11" y1="23" x2="25" y2="23" stroke="#c9a84c" stroke-width="1.2"/>
+        <line x1="11" y1="27" x2="25" y2="27" stroke="#c9a84c" stroke-width="1.2"/>
+        <line x1="11" y1="31" x2="19" y2="31" stroke="#c9a84c" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div><div class="sl-t1">جهود برو المحدودة</div><div class="sl-t2">Juhood Pro Co. Ltd</div></div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">الرئيسية</div>
+    <div class="ni active" onclick="nav('dashboard',this)"><span class="ni-ic">◧</span>لوحة التحكم</div>
+    <div class="ni" onclick="nav('orders',this)"><span class="ni-ic">📋</span>الطلبات<span class="ni-badge" id="ordBdg">0</span></div>
+    <div class="sb-sec">الاختبارات المختبرية</div>
+    <div class="ni" onclick="nav('lab',this)"><span class="ni-ic">🧪</span>مختبر الاختبارات</div>
+    <div class="ni" onclick="nav('reports',this)"><span class="ni-ic">📄</span>التقارير</div>
+    <div class="sb-sec">الإدارة</div>
+    <div class="ni" onclick="nav('employees',this)"><span class="ni-ic">👷</span>الموظفون</div>
+    <div class="ni" onclick="nav('clients',this)"><span class="ni-ic">👥</span>العملاء</div>
+    <div class="ni" onclick="nav('invoices',this)"><span class="ni-ic">🧾</span>الفواتير</div>
+    <div class="ni" onclick="nav('permissions',this)"><span class="ni-ic">🔐</span>الصلاحيات</div>
+  </nav>
+  <div class="sb-user">
+    <div class="ua" id="userAv">حم</div>
+    <div>
+      <div style="font-size:11.5px;color:#fff;font-weight:700;" id="userName">أبو تركي</div>
+      <div style="font-size:9px;color:rgba(255,255,255,.35);">مدير النظام</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══ TOPBAR ══ -->
+<header class="topbar">
+  <div>
+    <div class="tb-title" id="pgTitle">لوحة التحكم</div>
+    <div class="tb-crumb" id="pgCrumb">جهود برو ← لوحة التحكم</div>
+  </div>
+  <div class="tb-right">
+    <div class="save-dot" title="البيانات محفوظة"></div>
+    <div class="tb-date" id="tDate"></div>
+    <button class="btn btn-primary" onclick="showNewOrderModal()">＋ طلب جديد</button>
+  </div>
+</header>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="g4 mb20" id="kpiRow"></div>
+  <div class="g2 mb16" style="gap:16px;">
+    <div class="card">
+      <div class="ch"><div class="ct">📋 آخر الطلبات</div><button class="btn btn-sm" onclick="nav('orders',null)">عرض الكل</button></div>
+      <div class="cbf tw"><table class="tbl"><thead><tr><th>الرقم</th><th>الاختبار</th><th>العميل</th><th>الحالة</th></tr></thead><tbody id="dashOrd"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">📊 توزيع الاختبارات</div></div>
+      <div class="cb"><canvas id="dashPie" style="max-height:200px;"></canvas></div>
+    </div>
+  </div>
+  <div class="g2" style="gap:16px;">
+    <div class="card">
+      <div class="ch"><div class="ct">📈 الإنجاز الشهري</div></div>
+      <div class="cb"><canvas id="dashBar" style="max-height:160px;"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ct">⚡ آخر الأنشطة</div></div>
+      <div class="cb cbf" style="padding:0 16px;" id="dashAct"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDERS -->
+<div class="page" id="page-orders">
+  <div class="card">
+    <div class="ch">
+      <div class="ct">📋 الطلبات</div>
+      <div style="display:flex;gap:8px;">
+        <select class="fi" style="width:130px;padding:6px 9px;" id="ordFilter" onchange="renderOrders()">
+          <option value="">كل الحالات</option><option>جاري</option><option>مكتمل</option><option>مراجعة</option><option>معلق</option>
+        </select>
+        <button class="btn btn-primary" onclick="showNewOrderModal()">＋ طلب جديد</button>
+      </div>
+    </div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الرقم</th><th>الاختبار</th><th>العميل</th><th>الموقع</th><th>الفني</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="ordBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- LAB -->
+<div class="page" id="page-lab">
+  <div style="margin-bottom:16px;">
+    <div style="font-size:13px;font-weight:800;margin-bottom:4px;">🧪 مختبر الاختبارات الجيوتقنية</div>
+    <div style="font-size:11px;color:var(--text3);">اختر الاختبار المطلوب لفتح بيئة الإدخال الكاملة</div>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="card mb16" style="padding:14px 18px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="font-size:12px;font-weight:700;">اكتمال الاختبارات المتاحة</div>
+      <div style="font-size:11px;color:var(--text3);" id="labProgress">2 / 8</div>
+    </div>
+    <div style="background:var(--bg2);border-radius:10px;height:8px;overflow:hidden;">
+      <div id="labBar" style="background:linear-gradient(90deg,var(--navy),var(--gold));height:100%;border-radius:10px;transition:width .5s;width:25%;"></div>
+    </div>
+  </div>
+
+  <div class="test-grid" id="testGrid"></div>
+
+  <!-- Active test container -->
+  <div id="labContent" style="display:none;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+      <button class="btn btn-sm" onclick="closeLab()">← رجوع للقائمة</button>
+      <div style="font-size:13px;font-weight:800;" id="labTitle"></div>
+      <button class="btn btn-sm" onclick="window.open(currentTestUrl,'_blank')">⤴️ فتح في نافذة كاملة</button>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--white);">
+      <iframe id="labFrame" style="width:100%;height:calc(100vh - 240px);border:none;display:block;" src="about:blank"></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="g2" style="gap:16px;">
+    <div style="width:185px;flex-shrink:0;">
+      <div class="card" style="overflow:hidden;">
+        <div class="ch" style="padding:9px 12px;"><div class="ct" style="font-size:11px;">📄 التقارير المحفوظة</div></div>
+        <div id="rptSavedList" style="overflow-y:auto;max-height:600px;"></div>
+      </div>
+    </div>
+    <div style="flex:1;">
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button class="btn btn-sm" onclick="window.print()">🖨️ طباعة</button>
+        <button class="btn btn-sm btn-primary" onclick="window.print()">⬇️ PDF</button>
+      </div>
+      <div id="rptOut">
+        <div style="text-align:center;padding:60px;color:var(--text3);">
+          <div style="font-size:36px;margin-bottom:12px;">📄</div>
+          <div style="font-size:14px;font-weight:700;margin-bottom:6px;">اختر تقريراً من القائمة</div>
+          <div style="font-size:11px;">أو انتقل للمختبر لإنشاء تقرير جديد</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EMPLOYEES -->
+<div class="page" id="page-employees">
+  <div class="g4 mb16" id="empKPIs"></div>
+  <div class="card">
+    <div class="ch"><div class="ct">👷 الموظفون</div><button class="btn btn-primary" onclick="showAddEmpModal()">＋ موظف جديد</button></div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الموظف</th><th>المسمى</th><th>التخصص</th><th>الجوال</th><th>تاريخ التوظيف</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="empBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- CLIENTS -->
+<div class="page" id="page-clients">
+  <div class="card">
+    <div class="ch"><div class="ct">👥 العملاء</div><button class="btn btn-primary" onclick="showAddClientModal()">＋ عميل جديد</button></div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>اسم العميل</th><th>النوع</th><th>التواصل</th><th>المشاريع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="cliBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- INVOICES -->
+<div class="page" id="page-invoices">
+  <div class="g4 mb16" id="invKPIs"></div>
+  <div class="card">
+    <div class="ch"><div class="ct">🧾 الفواتير</div><button class="btn btn-primary" onclick="showAddInvModal()">＋ فاتورة جديدة</button></div>
+    <div class="cbf tw"><table class="tbl">
+      <thead><tr><th>الرقم</th><th>العميل</th><th>الخدمة</th><th>المبلغ</th><th>التاريخ</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- PERMISSIONS -->
+<div class="page" id="page-permissions">
+  <div style="display:flex;gap:3px;margin-bottom:16px;border-bottom:2px solid var(--border);" id="permTabs">
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--navy);border-bottom:2px solid var(--gold);margin-bottom:-2px;" onclick="permTab('users',this)">👤 الموظفون</div>
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);" onclick="permTab('roles',this)">🏷️ الأدوار</div>
+    <div style="padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);" onclick="permTab('log',this)">📜 السجل</div>
+  </div>
+  <div id="permContent"></div>
+</div>
+
+</main>
+<div id="modals"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  STORAGE & DATA
+// ══════════════════════════════════════════
+const SK='jpro_main_v1';
+function loadDB(){try{const d=localStorage.getItem(SK);return d?JSON.parse(d):{}}catch(e){return {};}}
+function saveDB(){try{localStorage.setItem(SK,JSON.stringify(DB));}catch(e){toast('⚠️ فشل الحفظ');}}
+let DB=loadDB();
+
+const dateNow=()=>new Date().toLocaleDateString('ar-SA');
+let seqN=DB.seqN||33;
+const nextSeq=(p='JPR')=>{seqN++;DB.seqN=seqN;saveDB();return `${p}-2026-${String(seqN).padStart(5,'0')}`;};
+
+// Default data
+if(!DB.orders) DB.orders=[
+  {id:'JPR-2026-00033',test:'Proctor Test',ar:'بروكتور',client:'شركة الإعمار',loc:'الدمام – الفيصلية',tech:'أحمد العمري',date:'05/06/2026',status:'جاري'},
+  {id:'JPR-2026-00032',test:'Plate Load Test',ar:'لوحة التحميل',client:'مكتب الهندسة',loc:'الخبر – طريق الملك',tech:'محمد السالم',date:'04/06/2026',status:'مكتمل'},
+  {id:'JPR-2026-00031',test:'CBR Test',ar:'CBR',client:'بلدية الدمام',loc:'الدمام – الملك فهد',tech:'خالد الزهراني',date:'03/06/2026',status:'مكتمل'},
+  {id:'JPR-2026-00030',test:'Atterberg Limits',ar:'حدود اتربرج',client:'مقاولات الخليج',loc:'القطيف – الصناعية',tech:'أحمد العمري',date:'02/06/2026',status:'مراجعة'},
+  {id:'JPR-2026-00029',test:'Sieve Analysis',ar:'تحليل المناخل',client:'الجبيل الصناعية',loc:'الجبيل – المدينة',tech:'محمد السالم',date:'01/06/2026',status:'معلق'},
+];
+if(!DB.employees) DB.employees=[
+  {id:1,name:'أحمد العمري',init:'أع',title:'مهندس تربة',spec:'Geotechnical',phone:'+966 50 111 2233',hire:'01/01/2022',status:'نشط'},
+  {id:2,name:'محمد السالم',init:'مس',title:'فني مختبر',spec:'Lab Testing',phone:'+966 55 222 3344',hire:'15/03/2022',status:'نشط'},
+  {id:3,name:'خالد الزهراني',init:'خز',title:'فني ميداني',spec:'Field Testing',phone:'+966 50 333 4455',hire:'01/06/2022',status:'نشط'},
+  {id:4,name:'سارة القحطاني',init:'سق',title:'محاسبة',spec:'Finance',phone:'+966 55 444 5566',hire:'01/09/2022',status:'نشط'},
+  {id:5,name:'عمر البلوي',init:'عب',title:'مهندس مدني',spec:'Civil Eng.',phone:'+966 50 555 6677',hire:'01/01/2023',status:'نشط'},
+];
+if(!DB.clients) DB.clients=[
+  {name:'شركة الإعمار',type:'مقاولات',tel:'+966 50 111 2222',projects:5,status:'نشط'},
+  {name:'مكتب الهندسة المتحدة',type:'استشاري',tel:'+966 55 333 4444',projects:3,status:'نشط'},
+  {name:'بلدية الدمام',type:'حكومي',tel:'+966 13 555 6666',projects:8,status:'نشط'},
+  {name:'مقاولات الخليج',type:'مقاولات',tel:'+966 50 777 8888',projects:2,status:'معلق'},
+  {name:'الجبيل الصناعية',type:'صناعي',tel:'+966 13 999 0000',projects:6,status:'نشط'},
+];
+if(!DB.invoices) DB.invoices=[
+  {id:'INV-2026-0018',client:'شركة الإعمار',service:'Proctor Test',amount:'4,500',date:'05/06/2026',status:'معلقة'},
+  {id:'INV-2026-0017',client:'بلدية الدمام',service:'Sieve Analysis',amount:'12,000',date:'03/06/2026',status:'مدفوعة'},
+  {id:'INV-2026-0016',client:'مكتب الهندسة',service:'CBR Test',amount:'3,200',date:'01/06/2026',status:'مدفوعة'},
+  {id:'INV-2026-0015',client:'مقاولات الخليج',service:'Plate Load Test',amount:'7,800',date:'28/05/2026',status:'متأخرة'},
+];
+if(!DB.permUsers) DB.permUsers=[
+  {id:1,name:'أحمد العمري',init:'أع',role:'مهندس',p:{reports:[1,1,1,0,0],tests:[1,1,1,0,0],clients:[1,0,0,0,0],invoices:[1,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:2,name:'محمد السالم',init:'مس',role:'فني',p:{reports:[1,1,0,0,0],tests:[1,1,1,0,0],clients:[1,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:3,name:'خالد الزهراني',init:'خز',role:'فني',p:{reports:[1,1,0,0,0],tests:[1,1,0,0,0],clients:[0,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}},
+  {id:4,name:'سارة القحطاني',init:'سق',role:'محاسب',p:{reports:[1,0,0,0,0],tests:[0,0,0,0,0],clients:[1,1,0,0,0],invoices:[1,1,1,1,0],users:[0,0,0,0,0]}},
+];
+if(!DB.activity) DB.activity=[
+  {dot:'#66bb6a',text:'إنشاء طلب JPR-2026-00033',sub:'Proctor Test | شركة الإعمار',time:'اليوم 10:24'},
+  {dot:'#42a5f5',text:'تقرير Plate Load Test مكتمل',sub:'JPR-2026-00032',time:'اليوم 09:10'},
+  {dot:'#ffa726',text:'فاتورة INV-2026-0017 مدفوعة',sub:'12,000 ريال',time:'أمس 14:33'},
+  {dot:'#ef5350',text:'طلب معلق: Sieve Analysis',sub:'الجبيل الصناعية',time:'أمس 11:05'},
+];
+
+// ══════════════════════════════════════════
+//  TESTS CATALOG
+// ══════════════════════════════════════════
+const TESTS_CATALOG=[
+  {id:'proctor',ar:'اختبار الدك',en:'Proctor Compaction Test',icon:'🏔️',std:'ASTM D698 / D1557',file:'proctor-test.html',status:'ready'},
+  {id:'cbr',ar:'اختبار CBR',en:'California Bearing Ratio',icon:'🛣️',std:'ASTM D1883',file:'cbr-test.html',status:'coming'},
+  {id:'sieve',ar:'تحليل المناخل',en:'Grain Size Distribution',icon:'🔬',std:'ASTM D6913',file:'sieve-test.html',status:'coming'},
+  {id:'atterberg',ar:'حدود اتربرج',en:'Atterberg Limits',icon:'💧',std:'ASTM D4318',file:'atterberg-test.html',status:'coming'},
+  {id:'moisture',ar:'نسبة الرطوبة',en:'Moisture Content',icon:'☁️',std:'ASTM D2216',file:'moisture-test.html',status:'coming'},
+  {id:'density',ar:'الكثافة الميدانية',en:'Field Density (Sand Cone)',icon:'⬡',std:'ASTM D1556',file:'density-test.html',status:'coming'},
+  {id:'plateload',ar:'لوحة التحميل',en:'Plate Load Test',icon:'⬇️',std:'ASTM D1194',file:'plate-load-test.html',status:'ready'},
+  {id:'chemical',ar:'التحليل الكيميائي',en:'Chemical Analysis',icon:'⚗️',std:'BS 1377-3',file:'chemical-test.html',status:'coming'},
+];
+
+let currentTestUrl='';
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+const BST={مكتمل:'bdg-g',نشط:'bdg-g',مدفوعة:'bdg-g',جاري:'bdg-a',معلقة:'bdg-a',معلق:'bdg-a',مراجعة:'bdg-b',متأخرة:'bdg-r'};
+const bdg=s=>`<span class="bdg ${BST[s]||'bdg-n'}">${s}</span>`;
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2700);}
+function openModal(h){document.getElementById('modals').innerHTML=`<div class="mo" onclick="if(event.target===this)closeModal()"><div class="md">${h}</div></div>`;}
+function closeModal(){document.getElementById('modals').innerHTML='';}
+function addActivity(dot,text,sub){DB.activity.unshift({dot,text,sub,time:'الآن'});if(DB.activity.length>20)DB.activity.pop();saveDB();}
+
+// ══════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════
+const TITLES={dashboard:'لوحة التحكم',orders:'الطلبات',lab:'مختبر الاختبارات',reports:'التقارير',employees:'الموظفون',clients:'العملاء',invoices:'الفواتير',permissions:'الصلاحيات'};
+function nav(id,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  const pg=document.getElementById('page-'+id);
+  if(pg)pg.classList.add('active');
+  if(el)el.classList.add('active');
+  else document.querySelectorAll('.ni').forEach(n=>{if((n.getAttribute('onclick')||'').includes(`'${id}'`))n.classList.add('active');});
+  document.getElementById('pgTitle').textContent=TITLES[id]||id;
+  document.getElementById('pgCrumb').textContent=`جهود برو ← ${TITLES[id]||id}`;
+  const fns={orders:renderOrders,lab:renderLab,reports:renderReports,employees:renderEmployees,clients:renderClients,invoices:renderInvoices,permissions:()=>permTab('users',document.querySelector('#permTabs div'))};
+  if(fns[id])fns[id]();
+}
+
+// ══════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════
+function initDash(){
+  document.getElementById('tDate').textContent=new Date().toLocaleDateString('ar-SA',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  const kpis=[
+    {l:'الطلبات النشطة',v:DB.orders.filter(o=>o.status==='جاري').length,c:'#c9a84c',s:'هذا الأسبوع'},
+    {l:'الموظفون',v:DB.employees.length,c:'#1565c0',s:`${DB.employees.filter(e=>e.status==='نشط').length} نشط`},
+    {l:'العملاء',v:DB.clients.length,c:'#1e7e34',s:`${DB.clients.filter(c=>c.status==='نشط').length} نشط`},
+    {l:'الفواتير المعلقة',v:DB.invoices.filter(i=>i.status==='معلقة').length,c:'#c0392b',s:'تحتاج متابعة'},
+  ];
+  document.getElementById('kpiRow').innerHTML=kpis.map(k=>`<div class="kpi"><div class="kpi-acc" style="background:${k.c};"></div><div class="kpi-l">${k.l}</div><div class="kpi-v" style="color:${k.c};">${k.v}</div><div class="kpi-s">${k.s}</div></div>`).join('');
+  document.getElementById('ordBdg').textContent=DB.orders.filter(o=>o.status==='جاري').length;
+  document.getElementById('dashOrd').innerHTML=DB.orders.slice(0,5).map(o=>`<tr><td class="tdm">${o.id.slice(-5)}</td><td>${o.ar}</td><td>${o.client}</td><td>${bdg(o.status)}</td></tr>`).join('');
+  document.getElementById('dashAct').innerHTML=DB.activity.slice(0,5).map(a=>`<div style="display:flex;gap:9px;padding:9px 0;border-bottom:1px solid var(--border);"><div style="width:8px;height:8px;border-radius:50%;background:${a.dot};flex-shrink:0;margin-top:4px;"></div><div><div style="font-size:11.5px;">${a.text}</div><div style="font-size:10px;color:var(--text3);">${a.sub} • ${a.time}</div></div></div>`).join('');
+  // Charts
+  try{
+    const pc=document.getElementById('dashPie').getContext('2d');
+    new Chart(pc,{type:'doughnut',data:{labels:['Proctor','Plate Load','CBR','Atterberg','Sieve','أخرى'],datasets:[{data:[124,45,98,32,67,33],backgroundColor:['#0b1730','#c9a84c','#1565c0','#1e7e34','#e65100','#7d3c00'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'right',labels:{font:{size:10,family:'Cairo'},boxWidth:10,padding:7}}}}});
+    const bc=document.getElementById('dashBar').getContext('2d');
+    new Chart(bc,{type:'bar',data:{labels:['يناير','فبراير','مارس','أبريل','مايو','يونيو'],datasets:[{label:'طلبات',data:[28,34,30,42,38,45],backgroundColor:'#0b1730',borderRadius:4,borderSkipped:false},{label:'تقارير',data:[22,28,25,35,30,38],backgroundColor:'#c9a84c',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:10,family:'Cairo'},boxWidth:10}}},scales:{x:{grid:{display:false},ticks:{font:{size:9}}},y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:9}}}}}});
+  }catch(e){}
+}
+
+// ══════════════════════════════════════════
+//  ORDERS
+// ══════════════════════════════════════════
+function renderOrders(){
+  const f=document.getElementById('ordFilter')?.value||'';
+  document.getElementById('ordBody').innerHTML=(f?DB.orders.filter(o=>o.status===f):DB.orders).map(o=>`<tr>
+    <td class="tdm">${o.id}</td>
+    <td><strong>${o.ar}</strong><br><span style="font-size:10px;color:var(--text3);">${o.test}</span></td>
+    <td>${o.client}</td><td style="font-size:11px;">${o.loc}</td><td>${o.tech}</td>
+    <td style="font-size:11px;font-family:var(--mono);">${o.date}</td>
+    <td>${bdg(o.status)}</td>
+    <td><div style="display:flex;gap:4px;">
+      <button class="btn btn-sm btn-primary" onclick="openTestFromOrder('${o.id}')">🧪 اختبار</button>
+      <select class="fi" style="width:80px;padding:2px 5px;font-size:10px;" onchange="changeStatus('${o.id}',this.value)"><option>الحالة</option><option>جاري</option><option>مراجعة</option><option>مكتمل</option><option>معلق</option></select>
+    </div></td>
+  </tr>`).join('');
+}
+function changeStatus(id,s){if(!s||s==='الحالة')return;const o=DB.orders.find(x=>x.id===id);if(o){o.status=s;saveDB();renderOrders();document.getElementById('ordBdg').textContent=DB.orders.filter(o=>o.status==='جاري').length;toast('✅ تم التحديث');}}
+function openTestFromOrder(id){const o=DB.orders.find(x=>x.id===id);if(!o)return;nav('lab',null);setTimeout(()=>{const t=TESTS_CATALOG.find(t=>t.ar===o.ar||t.en===o.test);if(t&&t.status==='ready')openTest(t);},200);}
+
+function showNewOrderModal(){
+  const seq=nextSeq();
+  const empOpts=DB.employees.filter(e=>e.status==='نشط').map(e=>`<option>${e.name}</option>`).join('');
+  const cliOpts=DB.clients.map(c=>`<option>${c.name}</option>`).join('');
+  openModal(`<div class="mh"><div class="mt">＋ طلب اختبار جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div style="background:var(--gold-dim);border:1px solid var(--gold-bd);border-radius:8px;padding:9px 14px;margin-bottom:14px;text-align:center;">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:2px;">الرقم التسلسلي</div>
+      <div style="font-family:var(--mono);font-size:16px;font-weight:800;color:#7a5800;">${seq}</div>
+    </div>
+    <div class="fg"><div class="fl">نوع الاختبار</div><select class="fs" id="nOT">${TESTS_CATALOG.map(t=>`<option value="${t.id}">${t.ar} — ${t.en}</option>`).join('')}</select></div>
+    <div class="fr2"><div class="fg"><div class="fl">العميل</div><select class="fs" id="nOC">${cliOpts}</select></div>
+    <div class="fg"><div class="fl">الفني</div><select class="fs" id="nOE">${empOpts}</select></div></div>
+    <div class="fg"><div class="fl">الموقع</div><input class="fi" id="nOL" placeholder="المدينة — الحي"></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveNewOrder('${seq}')">💾 حفظ</button></div>`);
+}
+function saveNewOrder(seq){
+  const tid=document.getElementById('nOT')?.value;
+  const t=TESTS_CATALOG.find(x=>x.id===tid)||TESTS_CATALOG[0];
+  const o={id:seq,test:t.en,ar:t.ar,client:document.getElementById('nOC')?.value||'—',loc:document.getElementById('nOL')?.value||'—',tech:document.getElementById('nOE')?.value||'—',date:dateNow(),status:'جاري'};
+  DB.orders.unshift(o);saveDB();closeModal();renderOrders();
+  document.getElementById('ordBdg').textContent=DB.orders.filter(o=>o.status==='جاري').length;
+  addActivity('#66bb6a',`طلب جديد ${seq}`,o.client);toast('✅ تم حفظ الطلب '+seq);
+}
+
+// ══════════════════════════════════════════
+//  LAB
+// ══════════════════════════════════════════
+function renderLab(){
+  const ready=TESTS_CATALOG.filter(t=>t.status==='ready').length;
+  const total=TESTS_CATALOG.length;
+  document.getElementById('labProgress').textContent=`${ready} / ${total}`;
+  document.getElementById('labBar').style.width=(ready/total*100)+'%';
+
+  document.getElementById('testGrid').innerHTML=TESTS_CATALOG.map(t=>`
+    <div class="test-card ${t.status==='ready'?'':'opacity: .6;'}" onclick="${t.status==='ready'?`openTest(TESTS_CATALOG.find(x=>x.id==='${t.id}'))`:'showComingSoon()'}" style="${t.status!=='ready'?'opacity:.65;cursor:not-allowed;':''}" >
+      <div class="tc-icon">${t.icon}</div>
+      <div class="tc-name">${t.ar}</div>
+      <div class="tc-en">${t.en}</div>
+      <div class="tc-std">${t.std}</div>
+      <div class="tc-status">
+        ${t.status==='ready'?`<span class="bdg bdg-g">✅ جاهز</span>`:`<span class="bdg bdg-a">🔄 قريباً</span>`}
+      </div>
+    </div>`).join('');
+  document.getElementById('labContent').style.display='none';
+}
+
+function openTest(t){
+  if(!t||t.status!=='ready'){showComingSoon();return;}
+  document.getElementById('testGrid').parentElement.style.display='none';
+  // hide the cards container
+  document.querySelectorAll('#page-lab > *:not(#labContent)').forEach(el=>el.style.display='none');
+  document.getElementById('labContent').style.display='block';
+  document.getElementById('labTitle').textContent=`${t.icon} ${t.ar} — ${t.en}`;
+  currentTestUrl=t.file;
+  // Load the test file into iframe
+  const frame=document.getElementById('labFrame');
+  frame.src=t.file;
+  toast(`🧪 فتح ${t.ar}...`);
+}
+
+function closeLab(){
+  document.getElementById('labContent').style.display='none';
+  document.getElementById('labFrame').src='about:blank';
+  document.querySelectorAll('#page-lab > *').forEach(el=>el.style.display='');
+  renderLab();
+}
+
+function showComingSoon(){
+  toast('🔄 هذا الاختبار سيكون جاهزاً قريباً!');
+}
+
+// ══════════════════════════════════════════
+//  REPORTS
+// ══════════════════════════════════════════
+function renderReports(){
+  // Show saved report sessions from localStorage
+  const savedKeys=Object.keys(localStorage).filter(k=>k.startsWith('jpro_'));
+  const list=document.getElementById('rptSavedList');
+  if(savedKeys.length===0){
+    list.innerHTML='<div style="padding:16px;text-align:center;color:var(--text3);font-size:11px;">لا توجد تقارير محفوظة بعد.<br>افتح اختباراً من المختبر لإنشاء تقرير.</div>';
+    return;
+  }
+  const labels={'jpro_proctor_v1':'🏔️ Proctor Test','jpro_plt_v1':'⬇️ Plate Load Test'};
+  list.innerHTML=savedKeys.map(k=>`<div onclick="loadSavedReport('${k}')" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border);border-right:3px solid transparent;font-size:11px;color:var(--text2);transition:.14s;" onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''">
+    <div style="font-weight:700;color:var(--text);">${labels[k]||k}</div>
+    <div style="font-size:9px;color:var(--green2);margin-top:2px;">✓ محفوظ</div>
+  </div>`).join('');
+}
+function loadSavedReport(key){
+  try{
+    const d=JSON.parse(localStorage.getItem(key)||'{}');
+    document.getElementById('rptOut').innerHTML=`<div class="a4w"><div class="a4">
+      <div class="rh"><div><div class="rcn">شركة جهود برو المحدودة</div><div class="rcs">Juhood Pro Company Limited | www.jpro.sa</div><div class="rcg">مختبر اختبارات التربة والمواد</div></div>
+      <div style="text-align:center;"><div style="width:52px;height:52px;background:#f0f0f0;border:1px solid #ccc;display:flex;align-items:center;justify-content:center;font-size:8px;color:#aaa;">QR</div><div class="rseq">${d.seq||'—'}</div></div></div>
+      <div class="rtc"><div class="rtn">${key.includes('proctor')?'تقرير اختبار الدك — Proctor Compaction Test':'تقرير اختبار لوحة التحميل — Plate Load Test'}</div></div>
+      <div class="rsb"><div class="rsi"><div class="l">المشروع</div><div class="v">${d.proj||'—'}</div></div><div class="rsi"><div class="l">العميل</div><div class="v">${d.client||'—'}</div></div><div class="rsi"><div class="l">التاريخ</div><div class="v">${d.date||dateNow()}</div></div></div>
+      <div style="text-align:center;padding:20px;color:var(--text3);font-size:11px;">افتح الاختبار من المختبر لعرض التقرير الكامل بكل بياناته ورسومه البيانية.</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
+        <button class="btn btn-primary" onclick="nav('lab',null)">🧪 فتح المختبر</button>
+      </div>
+    </div></div>`;
+  }catch(e){toast('⚠️ خطأ في تحميل التقرير');}
+}
+
+// ══════════════════════════════════════════
+//  EMPLOYEES
+// ══════════════════════════════════════════
+function renderEmployees(){
+  const act=DB.employees.filter(e=>e.status==='نشط').length;
+  document.getElementById('empKPIs').innerHTML=[
+    {l:'إجمالي الموظفين',v:DB.employees.length,c:'#0b1730'},{l:'نشطون',v:act,c:'#1e7e34'},
+    {l:'مهندسون',v:DB.employees.filter(e=>e.title.includes('مهندس')).length,c:'#1565c0'},
+    {l:'فنيون',v:DB.employees.filter(e=>e.title.includes('فني')).length,c:'#e65100'},
+  ].map(x=>`<div class="kpi"><div class="kpi-acc" style="background:${x.c};"></div><div class="kpi-l">${x.l}</div><div class="kpi-v" style="color:${x.c};font-size:26px;">${x.v}</div></div>`).join('');
+  document.getElementById('empBody').innerHTML=DB.employees.map(e=>`<tr>
+    <td><div style="display:flex;align-items:center;gap:9px;"><div style="width:32px;height:32px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">${e.init}</div><strong>${e.name}</strong></div></td>
+    <td>${e.title}</td><td style="font-family:var(--mono);font-size:11px;">${e.spec}</td>
+    <td style="font-family:var(--mono);font-size:11px;">${e.phone}</td>
+    <td style="font-size:11px;">${e.hire}</td>
+    <td>${bdg(e.status)}</td>
+    <td><div style="display:flex;gap:4px;"><button class="btn btn-sm" onclick="editEmp(${e.id})">✏️</button><button class="btn btn-sm btn-red" onclick="delEmp(${e.id})">🗑️</button></div></td>
+  </tr>`).join('');
+}
+function showAddEmpModal(){
+  openModal(`<div class="mh"><div class="mt">＋ موظف جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div class="fr2"><div class="fg"><div class="fl">الاسم الكامل</div><input class="fi" id="eN" placeholder="اسم الموظف..."></div>
+    <div class="fg"><div class="fl">الأحرف الأولى</div><input class="fi" id="eI" placeholder="أع" maxlength="2"></div></div>
+    <div class="fr2"><div class="fg"><div class="fl">المسمى الوظيفي</div><input class="fi" id="eT" placeholder="مهندس تربة..."></div>
+    <div class="fg"><div class="fl">التخصص</div><input class="fi" id="eS" placeholder="Geotechnical..."></div></div>
+    <div class="fr2"><div class="fg"><div class="fl">رقم الجوال</div><input class="fi" id="eP" placeholder="+966 5X XXX XXXX"></div>
+    <div class="fg"><div class="fl">تاريخ التوظيف</div><input class="fi" id="eH" type="date"></div></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveEmp()">💾 إضافة</button></div>`);
+}
+function saveEmp(){
+  const n=document.getElementById('eN')?.value.trim();if(!n){alert('أدخل الاسم');return;}
+  const e={id:Date.now(),name:n,init:document.getElementById('eI')?.value||n.slice(0,2),title:document.getElementById('eT')?.value||'موظف',spec:document.getElementById('eS')?.value||'—',phone:document.getElementById('eP')?.value||'—',hire:document.getElementById('eH')?.value||dateNow(),status:'نشط'};
+  DB.employees.push(e);DB.permUsers.push({id:e.id,name:e.name,init:e.init,role:'فني',p:{reports:[1,0,0,0,0],tests:[1,1,0,0,0],clients:[0,0,0,0,0],invoices:[0,0,0,0,0],users:[0,0,0,0,0]}});
+  saveDB();closeModal();renderEmployees();addActivity('#66bb6a',`إضافة موظف: ${e.name}`,e.title);toast('✅ تمت الإضافة');
+}
+function editEmp(id){const e=DB.employees.find(x=>x.id===id);if(!e)return;
+  openModal(`<div class="mh"><div class="mt">✏️ تعديل: ${e.name}</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2"><div class="fr2"><div class="fg"><div class="fl">الاسم</div><input class="fi" id="eeN" value="${e.name}"></div>
+  <div class="fg"><div class="fl">المسمى</div><input class="fi" id="eeT" value="${e.title}"></div></div>
+  <div class="fr2"><div class="fg"><div class="fl">الجوال</div><input class="fi" id="eeP" value="${e.phone}"></div>
+  <div class="fg"><div class="fl">الحالة</div><select class="fs" id="eeS"><option ${e.status==='نشط'?'selected':''}>نشط</option><option ${e.status==='موقوف'?'selected':''}>موقوف</option></select></div></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="updateEmp(${id})">💾 حفظ</button></div>`);
+}
+function updateEmp(id){const e=DB.employees.find(x=>x.id===id);e.name=document.getElementById('eeN').value;e.title=document.getElementById('eeT').value;e.phone=document.getElementById('eeP').value;e.status=document.getElementById('eeS').value;saveDB();closeModal();renderEmployees();toast('✅ تم التحديث');}
+function delEmp(id){if(!confirm('حذف الموظف؟'))return;DB.employees.splice(DB.employees.findIndex(e=>e.id===id),1);saveDB();renderEmployees();toast('🗑️ تم الحذف');}
+
+// ══════════════════════════════════════════
+//  CLIENTS
+// ══════════════════════════════════════════
+function renderClients(){
+  document.getElementById('cliBody').innerHTML=DB.clients.map(c=>`<tr>
+    <td><strong>${c.name}</strong></td><td><span class="bdg bdg-n">${c.type}</span></td>
+    <td style="font-family:var(--mono);font-size:11px;">${c.tel}</td><td>${c.projects}</td><td>${bdg(c.status)}</td>
+    <td><div style="display:flex;gap:4px;"><button class="btn btn-sm" onclick="toast('✏️ ${c.name}')">✏️</button><button class="btn btn-sm btn-red" onclick="delCli('${c.name}')">🗑️</button></div></td>
+  </tr>`).join('');
+}
+function delCli(n){if(!confirm('حذف '+n+'؟'))return;DB.clients.splice(DB.clients.findIndex(c=>c.name===n),1);saveDB();renderClients();toast('🗑️ تم الحذف');}
+function showAddClientModal(){
+  openModal(`<div class="mh"><div class="mt">＋ عميل جديد</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div class="fg"><div class="fl">اسم العميل</div><input class="fi" id="cN" placeholder="الاسم..."></div>
+    <div class="fr2"><div class="fg"><div class="fl">النوع</div><select class="fs" id="cT"><option>مقاولات</option><option>استشاري</option><option>حكومي</option><option>صناعي</option></select></div>
+    <div class="fg"><div class="fl">رقم التواصل</div><input class="fi" id="cP" placeholder="+966 5X XXX XXXX"></div></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveCli()">💾 حفظ</button></div>`);
+}
+function saveCli(){const n=document.getElementById('cN')?.value.trim();if(!n)return;DB.clients.push({name:n,type:document.getElementById('cT').value,tel:document.getElementById('cP').value,projects:0,status:'نشط'});saveDB();closeModal();renderClients();toast('✅ تمت الإضافة');}
+
+// ══════════════════════════════════════════
+//  INVOICES
+// ══════════════════════════════════════════
+function renderInvoices(){
+  document.getElementById('invKPIs').innerHTML=[
+    {l:'الإجمالي',v:DB.invoices.length,c:'#0b1730'},{l:'مدفوعة',v:DB.invoices.filter(i=>i.status==='مدفوعة').length,c:'#1e7e34'},
+    {l:'معلقة',v:DB.invoices.filter(i=>i.status==='معلقة').length,c:'#e65100'},{l:'متأخرة',v:DB.invoices.filter(i=>i.status==='متأخرة').length,c:'#c0392b'},
+  ].map(x=>`<div class="kpi"><div class="kpi-acc" style="background:${x.c};"></div><div class="kpi-l">${x.l}</div><div class="kpi-v" style="color:${x.c};font-size:26px;">${x.v}</div></div>`).join('');
+  document.getElementById('invBody').innerHTML=DB.invoices.map(i=>`<tr>
+    <td class="tdm">${i.id}</td><td>${i.client}</td><td>${i.service}</td>
+    <td style="font-weight:800;">${i.amount} ر.س</td>
+    <td style="font-family:var(--mono);font-size:11px;">${i.date}</td>
+    <td>${bdg(i.status)}</td>
+    <td><select class="fi" style="width:90px;padding:2px 5px;font-size:10px;" onchange="updInv('${i.id}',this.value)"><option>الحالة</option><option>مدفوعة</option><option>معلقة</option><option>متأخرة</option></select></td>
+  </tr>`).join('');
+}
+function updInv(id,s){if(!s||s==='الحالة')return;const i=DB.invoices.find(x=>x.id===id);if(i){i.status=s;saveDB();renderInvoices();toast('✅ تم التحديث');}}
+function showAddInvModal(){
+  const seq=nextSeq('INV');
+  openModal(`<div class="mh"><div class="mt">＋ فاتورة جديدة</div><button class="mc" onclick="closeModal()">×</button></div>
+  <div class="mb2">
+    <div style="text-align:center;font-family:var(--mono);font-size:14px;font-weight:800;color:#7a5800;background:var(--gold-dim);padding:8px;border-radius:8px;margin-bottom:12px;">${seq}</div>
+    <div class="fr2"><div class="fg"><div class="fl">العميل</div><select class="fs" id="iC">${DB.clients.map(c=>`<option>${c.name}</option>`).join('')}</select></div>
+    <div class="fg"><div class="fl">الخدمة</div><select class="fs" id="iS">${TESTS_CATALOG.map(t=>`<option>${t.ar}</option>`).join('')}</select></div></div>
+    <div class="fr2"><div class="fg"><div class="fl">المبلغ (ريال)</div><input class="fi" id="iA" type="number"></div>
+    <div class="fg"><div class="fl">التاريخ</div><input class="fi" id="iD" type="date" value="${new Date().toISOString().split('T')[0]}"></div></div>
+  </div>
+  <div class="mf"><button class="btn" onclick="closeModal()">إلغاء</button><button class="btn btn-primary" onclick="saveInv('${seq}')">💾 إنشاء</button></div>`);
+}
+function saveInv(seq){const a=parseInt(document.getElementById('iA')?.value)||0;DB.invoices.unshift({id:seq,client:document.getElementById('iC')?.value,service:document.getElementById('iS')?.value,amount:a.toLocaleString('ar'),date:document.getElementById('iD')?.value||dateNow(),status:'معلقة'});saveDB();closeModal();renderInvoices();toast('✅ تم إنشاء الفاتورة '+seq);}
+
+// ══════════════════════════════════════════
+//  PERMISSIONS
+// ══════════════════════════════════════════
+const PMODS=['التقارير','الاختبارات','العملاء','الفواتير','الموظفون'];
+const PLBLS=['عرض','إنشاء','تعديل','حذف','اعتماد'];
+function permTab(id,el){
+  document.querySelectorAll('#permTabs div').forEach(d=>{d.style.borderBottom='none';d.style.color='var(--text2)';});
+  if(el){el.style.borderBottom='2px solid var(--gold)';el.style.color='var(--navy)';}
+  const c=document.getElementById('permContent');
+  if(id==='users'){
+    c.innerHTML=`<div class="g2" style="gap:16px;">
+      <div class="card"><div class="ch"><div class="ct">👤 الموظفون والصلاحيات</div><button class="btn btn-primary btn-sm" onclick="showAddEmpModal()">＋ موظف</button></div>
+        <div class="cbf tw"><table class="tbl"><thead><tr><th>الموظف</th><th>الدور</th><th>تقارير</th><th>حذف</th><th>اعتماد</th><th>تعديل</th></tr></thead>
+        <tbody>${DB.permUsers.map(u=>`<tr>
+          <td><div style="display:flex;align-items:center;gap:8px;"><div style="width:29px;height:29px;border-radius:50%;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;">${u.init}</div><strong>${u.name}</strong></div></td>
+          <td><span class="bdg bdg-n">${u.role}</span></td>
+          <td style="text-align:center;">${u.p.reports[0]?'✅':'❌'}</td>
+          <td style="text-align:center;">${u.p.reports[3]?'✅':'❌'}</td>
+          <td style="text-align:center;">${u.p.reports[4]?'✅':'❌'}</td>
+          <td><button class="btn btn-sm btn-primary" onclick="editPerm(${u.id})">✏️</button></td>
+        </tr>`).join('')}</tbody></table></div>
+      </div>
+      <div class="card" id="permDet"><div class="ch"><div class="ct">🔐 تفاصيل الصلاحيات</div></div>
+        <div class="cb" style="text-align:center;padding:40px;color:var(--text3);"><div style="font-size:32px;margin-bottom:10px;">🔐</div><p>اختر موظفاً</p></div>
+      </div>
+    </div>`;
+  } else if(id==='roles'){
+    c.innerHTML=`<div class="g2" style="gap:12px;">${[
+      {n:'مدير النظام',ps:['صلاحية كاملة','تعديل وحذف التقارير','إدارة الموظفين'],col:'#c9a84c'},
+      {n:'مهندس',ps:['عرض وإنشاء التقارير','تعديل تقاريره فقط','لا يحذف'],col:'#1565c0'},
+      {n:'فني',ps:['عرض التقارير','إدخال نتائج الاختبارات','لا يعدل ولا يحذف'],col:'#1e7e34'},
+      {n:'محاسب',ps:['عرض التقارير فقط','إدارة الفواتير كاملة','لا يعدل الاختبارات'],col:'#e65100'},
+    ].map(r=>`<div class="card"><div class="ch" style="border-right:4px solid ${r.col};"><div class="ct">🏷️ ${r.n}</div></div><div class="cb">${r.ps.map(p=>`<div style="display:flex;gap:7px;margin-bottom:7px;font-size:12px;"><span style="color:${r.col};">✅</span>${p}</div>`).join('')}</div></div>`).join('')}</div>`;
+  } else {
+    c.innerHTML=`<div class="card"><div class="ch"><div class="ct">📜 سجل العمليات</div></div><div class="cbf">${DB.activity.map(a=>`<div style="display:flex;gap:9px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:12px;"><div style="width:8px;height:8px;border-radius:50%;background:${a.dot};flex-shrink:0;margin-top:4px;"></div><div><div>${a.text}</div><div style="font-size:10px;color:var(--text3);">${a.sub} • ${a.time}</div></div></div>`).join('')}</div></div>`;
+  }
+}
+function editPerm(id){
+  const u=DB.permUsers.find(x=>x.id===id);if(!u)return;
+  const mkeys=Object.keys(u.p);
+  document.getElementById('permDet').innerHTML=`<div class="ch"><div class="ct">🔐 ${u.name}</div><button class="btn btn-primary btn-sm" onclick="savePerm(${id})">💾 حفظ</button></div>
+  <div class="cb tw"><table class="tbl"><thead><tr><th>القسم</th>${PLBLS.map(p=>`<th style="text-align:center;">${p}</th>`).join('')}</tr></thead>
+  <tbody>${mkeys.map((mk,mi)=>`<tr><td><strong>${PMODS[mi]||mk}</strong></td>${PLBLS.map((_,pi)=>`<td style="text-align:center;"><button class="tgl ${u.p[mk][pi]?'on':'off'}" onclick="this.className='tgl '+(this.className.includes('on')?'off':'on')"></button></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function savePerm(id){saveDB();const u=DB.permUsers.find(x=>x.id===id);addActivity('#ffa726',`تعديل صلاحيات ${u.name}`,'تم الحفظ');toast('✅ تم حفظ الصلاحيات');}
+
+// ══════════════════════════════════════════
+//  AUTO SAVE EVERY 30s
+// ══════════════════════════════════════════
+setInterval(saveDB,30000);
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+initDash();
+</script>
+</body>
+</html>

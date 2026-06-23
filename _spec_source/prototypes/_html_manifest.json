@@ -1,0 +1,93 @@
+[
+  {
+    "file": "proto_25_1.html",
+    "msg": 25,
+    "name": "(tool_result)",
+    "field": "0.text",
+    "length": 20380
+  },
+  {
+    "file": "proto_43_2.html",
+    "msg": 43,
+    "name": "create_file",
+    "field": "file_text",
+    "length": 77125
+  },
+  {
+    "file": "proto_47_3.html",
+    "msg": 47,
+    "name": "(tool_result)",
+    "field": "0.text",
+    "length": 1962
+  },
+  {
+    "file": "proto_47_4.html",
+    "msg": 47,
+    "name": "bash_tool",
+    "field": "command",
+    "length": 79255
+  },
+  {
+    "file": "proto_51_5.html",
+    "msg": 51,
+    "name": "bash_tool",
+    "field": "command",
+    "length": 87189
+  },
+  {
+    "file": "proto_53_6.html",
+    "msg": 53,
+    "name": "(tool_result)",
+    "field": "0.text",
+    "length": 1735
+  },
+  {
+    "file": "proto_53_7.html",
+    "msg": 53,
+    "name": "str_replace",
+    "field": "new_str",
+    "length": 12598
+  },
+  {
+    "file": "proto_61_8.html",
+    "msg": 61,
+    "name": "bash_tool",
+    "field": "command",
+    "length": 96398
+  },
+  {
+    "file": "proto_61_9.html",
+    "msg": 61,
+    "name": "(tool_result)",
+    "field": "0.text",
+    "length": 423
+  },
+  {
+    "file": "proto_61_10.html",
+    "msg": 61,
+    "name": "create_file",
+    "field": "file_text",
+    "length": 59175
+  },
+  {
+    "file": "proto_65_11.html",
+    "msg": 65,
+    "name": "create_file",
+    "field": "file_text",
+    "length": 73682
+  },
+  {
+    "file": "proto_69_12.html",
+    "msg": 69,
+    "name": "create_file",
+    "field": "file_text",
+    "length": 61215
+  },
+  {
+    "file": "proto_73_13.html",
+    "msg": 73,
+    "name": "create_file",
+    "field": "file_text",
+    "length": 56574
+  }
+]
