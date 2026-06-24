@@ -2,16 +2,15 @@
   "summary": "Benchmark GEOSYSTEM + market geotech lab software per test (fields, formulas, curves, reports) to inform Juhood Pro build",
   "agentCount": 11,
   "logs": [
-    "[research:density] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
-    "[research:chemical] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
-    "[lab-workflow] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
-    "[missing-features] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
-    "[research:plate_load] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
-    "Research done: 5/8 tests, labWorkflow=false, missingFeatures=false",
-    "[synthesis] failed: You've hit your session limit · resets 3am (Africa/Cairo)"
+    "[research:density] failed: You've hit your session limit · resets 8:20am (Africa/Cairo)",
+    "[lab-workflow] failed: You've hit your session limit · resets 8:20am (Africa/Cairo)",
+    "[research:chemical] failed: You've hit your session limit · resets 8:20am (Africa/Cairo)",
+    "[missing-features] failed: You've hit your session limit · resets 8:20am (Africa/Cairo)",
+    "Research done: 6/8 tests, labWorkflow=false, missingFeatures=false",
+    "[synthesis] failed: You've hit your session limit · resets 8:20am (Africa/Cairo)"
   ],
   "result": {
-    "testsCount": 5,
+    "testsCount": 6,
     "tests": [
       {
         "test": "Proctor / Compaction — Moisture-Density Relationship of Soil (Standard Proctor & Modified Proctor). Determines the Maximum Dry Density (MDD, ρd-max) and Optimum Moisture Content (OMC, w-opt) of a soil under a defined compaction effort, producing the moisture-density compaction curve. Standard effort (ASTM D698 / AASHTO T99) = 600 kN·m/m³ (12,400 ft·lbf/ft³); Modified effort (ASTM D1557 / AASHTO T180) = 2,700 kN·m/m³ (56,000 ft·lbf/ft³). Used as the laboratory reference density against which field compaction (Sand Cone D1556 / Nuclear D6938) is checked via Relative Compaction (RC%). Owner-approved prototype: _spec_source/prototypes/proto_69_12.html (RTL Arabic, navy #0b1730 + gold #c9a84c, Cairo font, Chart.js curve + A4 report + XLSX export).",
@@ -1521,6 +1520,483 @@
           "https://www.aldoa.com/blog/astm-d2216-moisture-content-test-procedure-formula-and-reporting-guide — formula and recorded-data summary (M/D/P notation)",
           "https://www.appliedtesting.com/standards/astm-d2216-laboratory-determination-of-water-moisture-content-of-soil-and-rock-by-mass — scope/overview",
           "Howard, A.K. (1989), 'Minimum Test Specimen Mass for Moisture Content Determination,' Geotechnical Testing Journal, ASTM, Vol.12 No.1 — basis for §8.2 Table 1 values"
+        ]
+      },
+      {
+        "test": "Plate Load Test (PLT) — اختبار لوحة التحميل. In-situ field test in which a rigid circular or square steel bearing plate (typically 300 mm, also 450/600/750 mm) is loaded incrementally via a hydraulic jack reacting against a kentledge / reaction beam / anchor piles, while plate settlement is measured by 2-4 dial gauges. Purpose: determine (a) ultimate & safe/allowable bearing capacity of soil at foundation level, (b) modulus of subgrade reaction Ks (Winkler spring constant) for raft/pavement/footing design, (c) load-settlement (q-s) behaviour and elastic vs permanent settlement. Reported per ASTM D1194 (spread-footing bearing capacity, withdrawn 2003 but still widely cited/used in KSA practice), ASTM D1196 (non-repetitive static plate test for pavements), BS 1377-9:1990 cl.4.1 (in-situ plate loading), and IS 1888:1982. Lab note: this is a FIELD test executed on site; the software module handles data reduction, curve fitting, scale correction to the prototype foundation, and certified report generation. NOTE on GEOSYSTEM reference page (geosystemsoftware.com): GEOSYSTEM (gINT-era lab/field suite) does NOT include a Plate Load Test module — its covered tests are boring/test-pit/monitoring-well logs, sieve+hydrometer grain size, Atterberg limits, Proctor compaction, triaxial / direct shear / unconfined compression, swell & consolidation, CBR, R-value, limerock bearing ratio, field density, plus cement compressive/flexural strength & statistical mix analysis. So the structuring below is derived from the standards + the owner-approved prototype proto_65_11.html, not from a GEOSYSTEM PLT screen (none exists).",
+        "standards": [
+          "ASTM D1194-94 (R2003) — Standard Test Method for Bearing Capacity of Soil for Static Load and Spread Footings (the primary reference selected in the prototype; method withdrawn by ASTM in 2003 but remains the de-facto spec for shallow-foundation PLT and is the default in proto_65_11)",
+          "ASTM D1196 / D1196M-21 — Nonrepetitive Static Plate Load Tests of Soils and Flexible Pavement Components (pavement/subgrade K-value variant; 762 mm / 30 in reference plate, deflection limited to 1.25 mm)",
+          "ASTM D1195 / D1195M — Repetitive Static Plate Load Tests (repeated load cycles for pavement evaluation; cyclic loading variant)",
+          "BS 1377-9:1990, clause 4.1 — In-situ plate loading test (UK; plates 350/450/600 mm; load to settlement > 1.25 mm; yields bearing pressure & modulus of subgrade reaction in kN/m2/mm)",
+          "IS 1888:1982 — Method of Load Test on Soils (Indian Standard; square/circular plates 300-750 mm, min 25 mm thick; load increments ~1/5 expected safe BC or 1/10 ultimate; settlement read at 1,4,10,20,40,60 min then hourly until <0.02 mm/hr; stop at 25 mm or failure)",
+          "IRC 58 / IS 1888 K-value convention — modulus of subgrade reaction reported at 1.25 mm reference settlement, corrected to the 750/762 mm standard plate",
+          "AASHTO T222 (≈ ASTM D1196) — Nonrepetitive static plate load test for highway/airport pavement evaluation",
+          "ACI 318 / Winkler foundation theory — consumer of Ks for rigid-pavement and mat/raft subgrade-modulus design",
+          "Terzaghi (1955) — scale correction of modulus of subgrade reaction from plate to prototype footing (granular & cohesive forms)",
+          "Terzaghi & Peck (1948) — extrapolation of settlement of footing on cohesionless soil from plate settlement: Sf = Sp·[2Bf/(Bf+Bp)]^2"
+        ],
+        "inputFields": [
+          {
+            "name": "report_no (رقم التقرير)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "Unique certificate/report serial, e.g. JPR-2026-00042. Embedded in QR code & report header for public verification."
+          },
+          {
+            "name": "test_date (تاريخ الاختبار)",
+            "unit": "date",
+            "group": "Project & Client",
+            "description": "Date the field test was performed."
+          },
+          {
+            "name": "project_name (اسم المشروع)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "Project title."
+          },
+          {
+            "name": "client (العميل/الجهة)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "Client / contracting party."
+          },
+          {
+            "name": "location (الموقع الجغرافي)",
+            "unit": "text / lat-long",
+            "group": "Project & Client",
+            "description": "City - district - optional GPS coordinates of test pit."
+          },
+          {
+            "name": "technician (الفني المنفذ)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "Field technician who ran the test."
+          },
+          {
+            "name": "supervising_engineer (المهندس المشرف)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "Supervising engineer."
+          },
+          {
+            "name": "quality_manager (مدير الجودة)",
+            "unit": "text",
+            "group": "Project & Client",
+            "description": "QA manager who signs/certifies (default: Eng. Hamza Abu Turki)."
+          },
+          {
+            "name": "standard (المواصفة المعتمدة)",
+            "unit": "enum {ASTM D1194, BS 1377-9, IS 1888, ASTM D1196/AASHTO T222}",
+            "group": "Test Setup",
+            "description": "Governing standard; drives reference-settlement convention, increment rule and acceptance text."
+          },
+          {
+            "name": "test_type (نوع الاختبار)",
+            "unit": "enum {Slow / Maintained-load, Quick}",
+            "group": "Test Setup",
+            "description": "Slow = hold each increment to settlement stabilization (<0.02 mm/hr or <0.25 mm/hr per ASTM); Quick = constant rate / fixed 2-min increments."
+          },
+          {
+            "name": "plate_diameter Bp (قطر اللوحة)",
+            "unit": "mm {300,450,600,750,custom}",
+            "group": "Test Setup",
+            "description": "Diameter of circular plate (or side length if square). 300 mm is standard. Used for plate area and scale correction."
+          },
+          {
+            "name": "plate_shape (شكل اللوحة)",
+            "unit": "enum {circular, square}",
+            "group": "Test Setup",
+            "description": "Circular or square (IS 1888 allows both). Affects area formula. (Add-on beyond prototype, which assumes circular.)"
+          },
+          {
+            "name": "plate_area A (مساحة اللوحة)",
+            "unit": "cm2 (computed)",
+            "group": "Test Setup",
+            "description": "Auto-computed from plate size. Circular: A=π·Bp^2/4. Square: A=Bp^2."
+          },
+          {
+            "name": "loading_system (نظام التحميل)",
+            "unit": "enum {Jack+Reaction Beam, Kentledge, Anchor Piles}",
+            "group": "Test Setup",
+            "description": "Reaction arrangement providing load reaction."
+          },
+          {
+            "name": "jack_capacity (سعة الـ Jack)",
+            "unit": "kN",
+            "group": "Test Setup",
+            "description": "Hydraulic jack capacity (safety/range check)."
+          },
+          {
+            "name": "proving_ring_capacity (سعة Proving Ring/Load Cell)",
+            "unit": "kN",
+            "group": "Test Setup",
+            "description": "Capacity of proving ring or load cell."
+          },
+          {
+            "name": "proving_ring_factor (معامل Proving Ring)",
+            "unit": "kN/div",
+            "group": "Test Setup",
+            "description": "Calibration constant from the device calibration certificate; converts ring dial divisions to load. Critical traceable input."
+          },
+          {
+            "name": "seating_load (الحمل الأولي/Seating)",
+            "unit": "kN/m2",
+            "group": "Test Setup",
+            "description": "Initial seating pressure (~7 kN/m2 / 5-7 kPa) applied then released to bed the plate before zeroing gauges."
+          },
+          {
+            "name": "test_depth (عمق الاختبار)",
+            "unit": "m",
+            "group": "Test Setup",
+            "description": "Depth of test pit / founding level below ground surface."
+          },
+          {
+            "name": "soil_type (نوع التربة)",
+            "unit": "enum {Cohesive(clay), Cohesionless(sand/gravel), Mixed}",
+            "group": "Test Setup",
+            "description": "Selects the correct scale-correction branch (granular vs cohesive) — load-bearing for Ks & settlement extrapolation."
+          },
+          {
+            "name": "factor_of_safety FS (عامل الأمان)",
+            "unit": "dimensionless {2.0,2.5,3.0,custom}",
+            "group": "Test Setup",
+            "description": "FS applied to ultimate bearing capacity to get allowable (default 2.5; IS 1888 typically 2-3)."
+          },
+          {
+            "name": "allowable_settlement (الهبوط المسموح)",
+            "unit": "mm",
+            "group": "Test Setup",
+            "description": "Permissible settlement limit for the test/structure (default 25 mm; the test stop criterion per IS 1888)."
+          },
+          {
+            "name": "reference_settlement_for_K (هبوط مرجعي لحساب K)",
+            "unit": "mm",
+            "group": "Test Setup",
+            "description": "Settlement at which Ks is read off the curve (default 1.25 mm per BS 1377-9 / IS 1888 / IRC). ADD-ON: not explicit in prototype — prototype instead averages early-point q/s, which is non-standard."
+          },
+          {
+            "name": "gauge_count (عدد مقاسات الهبوط)",
+            "unit": "int {2,3,4}",
+            "group": "Dial Gauges",
+            "description": "Number of settlement dial gauges (min 2; 3-4 recommended for averaging tilt)."
+          },
+          {
+            "name": "gauge_precision (دقة المقاس)",
+            "unit": "mm/div {0.01, 0.001, 0.025}",
+            "group": "Dial Gauges",
+            "description": "Least count of dial gauges; converts gauge divisions to mm."
+          },
+          {
+            "name": "gauge_position Gi (موضع المقاس)",
+            "unit": "enum {front-quarter, rear-quarter, right, left, centre}",
+            "group": "Dial Gauges",
+            "description": "Plan position of each gauge on the plate (for symmetric averaging)."
+          },
+          {
+            "name": "load_increment_step (خطوة التحميل)",
+            "unit": "kN/m2",
+            "group": "Load Data (per stage)",
+            "description": "Pressure increment per stage. Standard: ~1/5 of estimated safe BC (≈1/10 of ultimate)."
+          },
+          {
+            "name": "stabilization_time (وقت الاستقرار)",
+            "unit": "min",
+            "group": "Load Data (per stage)",
+            "description": "Hold time per increment (or until rate <0.02 mm/hr)."
+          },
+          {
+            "name": "ring_reading_per_stage (قراءة Ring/Cell)",
+            "unit": "div",
+            "group": "Load Data (per stage)",
+            "description": "Proving-ring/load-cell dial reading at each load stage → converted to load."
+          },
+          {
+            "name": "gauge_readings_per_stage (قراءات المقاسات Gi)",
+            "unit": "div",
+            "group": "Load Data (per stage)",
+            "description": "Each dial-gauge reading at each load stage (one column per gauge)."
+          },
+          {
+            "name": "timed_settlement_readings (قراءات الهبوط الزمنية)",
+            "unit": "mm @ {1,4,10,20,40,60 min, then hourly}",
+            "group": "Load Data (per stage)",
+            "description": "ADD-ON beyond prototype: per-stage time-vs-settlement series required by IS 1888 to judge stabilization & build the settlement-time curve. Prototype stores only one final settlement per stage."
+          },
+          {
+            "name": "stage_note (ملاحظة المرحلة)",
+            "unit": "text",
+            "group": "Load Data (per stage)",
+            "description": "Free note per stage (e.g. 'onset of marked deformation', 'failure — test stopped')."
+          },
+          {
+            "name": "unload_ring_reading (قراءة Ring عند الرفع)",
+            "unit": "div",
+            "group": "Unloading Cycle",
+            "description": "Ring readings during the unloading cycle (rebound) → loads/pressures, for elastic vs permanent settlement."
+          },
+          {
+            "name": "foundation_width Bf (عرض الأساس)",
+            "unit": "m",
+            "group": "Scale Correction",
+            "description": "Width/diameter of the actual prototype foundation to which results are extrapolated."
+          },
+          {
+            "name": "foundation_depth Df (عمق الأساس)",
+            "unit": "m",
+            "group": "Scale Correction",
+            "description": "Founding depth of the prototype foundation (overburden / surcharge term)."
+          },
+          {
+            "name": "unit_weight gamma (وزن حجمي التربة)",
+            "unit": "kN/m3",
+            "group": "Scale Correction",
+            "description": "Soil unit weight (overburden pressure γ·Df for depth correction of qult)."
+          },
+          {
+            "name": "cohesion c (تماسك التربة)",
+            "unit": "kPa",
+            "group": "Scale Correction",
+            "description": "Soil cohesion (for bearing-capacity scaling / Terzaghi check)."
+          },
+          {
+            "name": "friction_angle phi (زاوية الاحتكاك)",
+            "unit": "degrees",
+            "group": "Scale Correction",
+            "description": "Effective friction angle (for granular bearing-capacity scaling / Nq, Nγ)."
+          },
+          {
+            "name": "design_pressure (الضغط المسموح المصمم)",
+            "unit": "kN/m2",
+            "group": "Compliance",
+            "description": "Design bearing pressure required by the structure — compared against computed q_allow for pass/fail."
+          },
+          {
+            "name": "design_settlement_limit (الهبوط المسموح للمنشأ)",
+            "unit": "mm",
+            "group": "Compliance",
+            "description": "Settlement the structure can tolerate — compared against scale-corrected predicted settlement."
+          },
+          {
+            "name": "photos (صور الاختبار)",
+            "unit": "image x3",
+            "group": "Photos & Notes",
+            "description": "Site/setup/failure photos embedded in report."
+          },
+          {
+            "name": "general_notes (ملاحظات عامة)",
+            "unit": "text",
+            "group": "Photos & Notes",
+            "description": "Free-text test conditions/observations."
+          },
+          {
+            "name": "engineering_conclusion (الخلاصة الهندسية)",
+            "unit": "text",
+            "group": "Photos & Notes",
+            "description": "Conclusion & recommendations (auto-generated from results, editable)."
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "Load per stage P",
+            "formula": "P = ring_reading[div] × proving_ring_factor[kN/div]",
+            "unit": "kN",
+            "description": "Total applied load at each stage from ring dial × calibration factor. Matches prototype (load = ring·rf)."
+          },
+          {
+            "name": "Applied pressure q per stage",
+            "formula": "q = P / A,  with A in m^2 (A_circular = π·Bp^2/4, A_square = Bp^2)",
+            "unit": "kN/m2 (kPa)",
+            "description": "Bearing pressure on plate per stage. Prototype: q = load/A with A converted cm2→m2. CORRECT."
+          },
+          {
+            "name": "Settlement per gauge & mean settlement s",
+            "formula": "s_i = (gauge_reading_i − gauge_reading_i@zero) × gauge_precision[mm/div];  s = mean(s_i over all gauges)",
+            "unit": "mm",
+            "description": "Net plate settlement at each stage, averaged over gauges (zeroed after seating). Matches prototype."
+          },
+          {
+            "name": "Modulus of subgrade reaction Ks (plate)",
+            "formula": "STANDARD: Ks = q@(s=s_ref) / s_ref, with s_ref = 1.25 mm read from the q-s curve (interpolate q at 1.25 mm). Express in kN/m2/mm or ×1000 → kN/m3 (= MN/m3 = MPa/m). Take the SECANT to the reference settlement, not a point average.",
+            "unit": "kN/m3 (or kN/m2/mm; 1 kN/m2/mm = 1000 kN/m3 = 1 MN/m3 = 1 MPa/m)",
+            "description": "Headline output for Winkler/raft/pavement design. DIVERGENCE: prototype computes per-row Ks=q/s then averages the first ~4 service points — NON-STANDARD. Implement the curve-interpolated value at 1.25 mm (BS 1377-9 / IS 1888 / IRC convention). Provide unit conversions (kN/m3, MN/m3, MPa/m, pci=lb/in3)."
+          },
+          {
+            "name": "Ks corrected to 762 mm reference plate (pavement K)",
+            "formula": "K_762 = Ks_plate / d, where for a 300 mm plate the empirical quotient d ≈ 2.22 (vs the geometric 762/300 = 2.54); generally scale per Terzaghi width law below.",
+            "unit": "kN/m3 (pci)",
+            "description": "ADD-ON: when standard = ASTM D1196 / pavement K, correct the measured plate K to the 30-in (762 mm) reference plate. Not in prototype."
+          },
+          {
+            "name": "Ultimate bearing capacity q_ult (from curve)",
+            "formula": "q_ult = failure pressure read off the q-s curve by the double-tangent method (intersection of the initial-linear and final-linear tangents) OR the log-log (Abbett) double-line intersection OR the pressure at s = 0.10·Bp (settlement = 10% of plate diameter), whichever the standard/engineer selects.",
+            "unit": "kN/m2",
+            "description": "DIVERGENCE (important): prototype sets q_ult = (2/3)·q_failure and treats q_failure as 'first point past 25 mm, else last×1.5'. That (a) double-reduces (the 2/3 factor combined with FS gives an effective FS≈3.75) and (b) is arbitrary. STANDARD: q_ult IS the failure pressure from the curve; do NOT pre-multiply by 2/3. Implement the three graphical determinations and let the user pick."
+          },
+          {
+            "name": "Depth-corrected ultimate capacity",
+            "formula": "q_ult,net at footing = q_ult(plate) + γ·Df (surcharge) — apply when extrapolating to a founded prototype.",
+            "unit": "kN/m2",
+            "description": "ADD-ON: account for overburden at foundation depth Df (prototype ignores Df in qult)."
+          },
+          {
+            "name": "Allowable / safe bearing capacity q_allow (strength)",
+            "formula": "q_allow = q_ult / FS",
+            "unit": "kN/m2",
+            "description": "Strength-controlled allowable capacity. With STANDARD q_ult (no 2/3 factor). FS default 2.5."
+          },
+          {
+            "name": "Safe bearing pressure from settlement criterion",
+            "formula": "q_s = pressure on the prototype foundation that produces the permissible settlement, after scale-correcting plate settlement to the footing (see settlement scale formulas).",
+            "unit": "kN/m2",
+            "description": "ADD-ON (IS 1888 dual criterion): compute the pressure causing allowable settlement on the real footing."
+          },
+          {
+            "name": "Net safe bearing capacity (governing)",
+            "formula": "q_safe = MIN( q_allow [strength], q_s [settlement] )",
+            "unit": "kN/m2",
+            "description": "DIVERGENCE: prototype reports only the strength branch. IS 1888 requires the LESSER of strength- and settlement-controlled values. This is the value to certify."
+          },
+          {
+            "name": "Permanent (plastic) settlement S_perm",
+            "formula": "S_perm = residual mean settlement at zero load after the unloading cycle (last unload row at q→0).",
+            "unit": "mm",
+            "description": "DIVERGENCE: prototype fabricates S_perm = 0.3·S_max (its own comment says 'simplified estimate'). STANDARD: read it from the unloading table residual. Requires the unloading cycle to be recorded."
+          },
+          {
+            "name": "Elastic (recoverable) settlement S_elastic",
+            "formula": "S_elastic = S_max − S_perm",
+            "unit": "mm",
+            "description": "Recoverable rebound. Derived from measured unload data, not a fixed fraction."
+          },
+          {
+            "name": "Elastic settlement ratio",
+            "formula": "elastic_ratio = S_elastic / S_max × 100",
+            "unit": "%",
+            "description": "Proportion of settlement recovered on unloading."
+          },
+          {
+            "name": "Settlement scale correction — cohesionless (sand)",
+            "formula": "Sf = Sp · [ 2·Bf / (Bf + Bp) ]^2   (Terzaghi & Peck 1948; Bf, Bp same units)",
+            "unit": "mm",
+            "description": "Predicted prototype-footing settlement at equal pressure, granular soils. Prototype uses this form for the settlement factor — CORRECT for sand."
+          },
+          {
+            "name": "Settlement scale correction — cohesive (clay)",
+            "formula": "Sf = Sp · (Bf / Bp)   (linear with width for clay)",
+            "unit": "mm",
+            "description": "DIVERGENCE: prototype applies the sand [2Bf/(Bf+Bp)]^2 form to ALL soils. For clay, settlement scales LINEARLY with width. Branch on soil_type."
+          },
+          {
+            "name": "Subgrade-modulus scale correction — granular",
+            "formula": "Ks_foundation = Ks_plate · [ (Bp·(Bf + Bp)) / (2·Bf·... ) ]  — practically use Terzaghi (1955): for granular, ks(B) = ks_0.3 · [ (B + 0.3) / (2B) ]^2  (B in m, ks_0.3 from a 0.3 m plate).",
+            "unit": "kN/m3",
+            "description": "DIVERGENCE: prototype uses ks_F = ks·(Bp/Bf)^2 for cohesionless. Document & implement the Terzaghi (1955) granular width law [(B+0.3)/(2B)]^2 (reduces to a square-ratio only in the large-B limit)."
+          },
+          {
+            "name": "Subgrade-modulus scale correction — cohesive",
+            "formula": "Ks_foundation = Ks_plate · (Bp / Bf)   (inversely proportional to footing width; Terzaghi 1955)",
+            "unit": "kN/m3",
+            "description": "DIVERGENCE: prototype has no cohesive Ks branch. For clay, ks is inversely proportional to width (linear), not squared."
+          },
+          {
+            "name": "Bearing-capacity scale correction",
+            "formula": "Cohesionless: q_f(footing) = q_p(plate) · (Bf / Bp).  Cohesive: q_f = q_p (size-independent).",
+            "unit": "kN/m2",
+            "description": "Matches prototype intent (sand scales by Bf/Bp; clay unchanged). Keep, but expose the soil-type branch explicitly and cite Terzaghi & Peck."
+          },
+          {
+            "name": "Max settlement achieved",
+            "formula": "S_max = max(s over all loading stages)",
+            "unit": "mm",
+            "description": "Largest mean plate settlement reached. Matches prototype."
+          },
+          {
+            "name": "Compliance — capacity",
+            "formula": "PASS if q_safe (scale-corrected, governing) ≥ design_pressure",
+            "unit": "boolean",
+            "description": "Strength compliance vs design pressure."
+          },
+          {
+            "name": "Compliance — settlement",
+            "formula": "PASS if Sf (predicted footing settlement at design pressure) ≤ design_settlement_limit",
+            "unit": "boolean",
+            "description": "Serviceability compliance vs structure's settlement tolerance."
+          }
+        ],
+        "curves": [
+          {
+            "name": "Load–Settlement curve (q–s) — PRIMARY",
+            "xAxis": "Settlement s (mm)",
+            "yAxis": "Bearing pressure q (kN/m2)",
+            "scale": "Arithmetic (linear–linear). This is the curve used to read Ks (secant to s=1.25 mm) and to apply the double-tangent failure construction. Overlay a vertical dashed line at the allowable settlement (25 mm) and a marker at s_ref=1.25 mm.",
+            "notes": "Some references/the prototype plot q on Y vs s on X; the classic geotech convention plots pressure on X and settlement DOWNWARD on Y. Support both orientations; default to q(Y) vs s(X) to match the approved prototype. Mark the failure point (tangent intersection) and q_ult."
+          },
+          {
+            "name": "Load–Settlement log–log (Abbett method) — for failure point",
+            "xAxis": "log q (kN/m2)",
+            "yAxis": "log s (mm)",
+            "scale": "Logarithmic both axes. Two straight-line segments; their intersection = failure load when no clear break exists on the arithmetic plot.",
+            "notes": "ADD-ON beyond prototype. Required for reliable q_ult on soils with no sharp yield. Implements the Abbett / log-log double-line construction."
+          },
+          {
+            "name": "Ks distribution vs pressure",
+            "xAxis": "Bearing pressure q (kN/m2)",
+            "yAxis": "Modulus of subgrade reaction Ks (kN/m3)",
+            "scale": "Arithmetic. Shows how secant Ks degrades as load increases.",
+            "notes": "Present in prototype (tab 'Ks توزيع'). Useful QA view; the reported Ks is the value at s_ref=1.25 mm, not the average of this curve."
+          },
+          {
+            "name": "Loading–Unloading (hysteresis) curve",
+            "xAxis": "Settlement s (mm)",
+            "yAxis": "Bearing pressure q (kN/m2)",
+            "scale": "Arithmetic. Loading branch + unloading (rebound) branch on the same axes.",
+            "notes": "Present in prototype. The residual settlement where the unload branch meets q=0 gives S_perm; the horizontal gap gives S_elastic."
+          },
+          {
+            "name": "Settlement–Time curve (per load stage)",
+            "xAxis": "Time (min, often log scale)",
+            "yAxis": "Settlement s (mm)",
+            "scale": "Semi-log (log time) typical; arithmetic acceptable. One curve per load increment.",
+            "notes": "ADD-ON: prototype only has a 'settlement vs stage-index' proxy. IS 1888 requires settlement at 1,4,10,20,40,60 min then hourly to confirm stabilization (<0.02 mm/hr) before the next increment. Drives the stage-completion rule."
+          }
+        ],
+        "acceptanceCriteria": "PASS/FAIL is dual-criterion and the certified safe bearing capacity is the LESSER of the strength- and settlement-controlled values. (1) STRENGTH: q_safe = MIN(q_ult/FS, q_settlement) where q_ult is the failure pressure from the q-s curve (double-tangent OR log-log/Abbett OR pressure at s=0.10·Bp) — PASS if q_safe (after scale correction to the prototype footing) ≥ design bearing pressure. (2) SERVICEABILITY: PASS if predicted footing settlement Sf at the design pressure ≤ the structure's allowable settlement (default 25 mm; sand: Sf=Sp·[2Bf/(Bf+Bp)]^2, clay: Sf=Sp·(Bf/Bp)). (3) TEST VALIDITY / STOP RULE: test continues until failure or until 25 mm plate settlement (IS 1888); each increment held until settlement rate <0.02 mm/hr (slow test); for K determination the plate must be loaded past 1.25 mm (BS 1377-9). FS default 2.5 (range 2-3). Per-stage increment ≈ 1/5 of expected safe BC. IMPORTANT DIVERGENCE FROM PROTOTYPE: do NOT use q_ult=(2/3)·q_failure (that double-reduces against FS) and do NOT compute Ks as the average of early-point q/s — read Ks as the secant at s=1.25 mm and take q_ult directly as the curve failure pressure. Report Ks corrected from the test plate to the prototype footing (granular: Terzaghi 1955 [(B+0.3)/(2B)]^2; cohesive: inversely proportional to width) and, for pavement work (ASTM D1196), to the 762 mm reference plate.",
+        "reportSections": [
+          "1. Header — company identity (Juhood Pro Ltd, logo, Dammam address, jpro.sa, +966 55 929 9897), QR code (links to public verification page) + report serial; footer note 'any copy without QR is not officially certified'",
+          "2. Title block — 'Plate Load Test Report / تقرير اختبار لوحة التحميل' + governing standard",
+          "3. Standard summary bar — standard, report no., test date, plate diameter, governing q_safe, Ks (key results at a glance)",
+          "4. Project & Client information — project, client, location, technician, supervising engineer, date",
+          "5. Test setup — standard, test type (slow/quick), plate size & area, loading system, jack/ring capacity & calibration factor, seating load, test depth, soil type, FS",
+          "6. References & codes used — ASTM D1194 / D1196, BS 1377-9, IS 1888, AASHTO T222, ACI 318 (Ks), Terzaghi (1948/1955) scale correction",
+          "7. Calculation formulas used — q=P/A; Ks=q@1.25mm/1.25; q_ult from curve; q_allow=q_ult/FS; q_safe=MIN(strength,settlement); scale-correction formulas (sand vs clay)",
+          "8. Load–settlement data table — per stage: stage #, total load (kN), pressure q (kN/m2), per-gauge & mean settlement (mm), Ks (kN/m3), time-to-stabilize, stage assessment vs allowable",
+          "9. (optional) Timed settlement sub-tables / settlement-time data per increment",
+          "10. Unloading-cycle table + elastic/permanent settlement results",
+          "11. Results summary cards — q_failure, q_ult, q_allow (FS), Ks (plate), q_safe & Ks corrected to prototype footing (Bf), S_max, S_perm, S_elastic, no. of stages",
+          "12. Graphs — primary q-s curve (with 1.25 mm & 25 mm markers, failure tangents); optional log-log failure plot; loading/unloading hysteresis; settlement-time",
+          "13. Scale-correction section — Bf, Df, γ, c, φ inputs → corrected q_safe, corrected Ks, predicted footing settlement",
+          "14. Compliance check — capacity PASS/FAIL vs design pressure; settlement PASS/FAIL vs design limit",
+          "15. Site & test photos",
+          "16. Engineering conclusion & recommendations (auto-drafted, editable)",
+          "17. Signatures — technician, supervising engineer, quality manager (Eng. Hamza Abu Turki)",
+          "18. Footer — serial, page x/y, date, QR-certification disclaimer"
+        ],
+        "geosystemFeatures": "GEOSYSTEM Software (geosystemsoftware.com) does NOT offer a Plate Load Test module — confirmed by fetching the site. There are no PLT input tabs, K-value computation, q-s curve, or PLT report layout to mirror. What GEOSYSTEM actually covers (its module/test list, useful for cross-referencing the broader lab suite but NOT for this test): Subsurface exploration — boring logs, test-pit logs, monitoring-well installation logs. Soil testing — sieve + hydrometer grain-size analysis, Atterberg limits, Proctor compaction, triaxial shear, direct shear, unconfined compression, swell & consolidation, California Bearing Ratio (CBR), Resistance R-value, limerock bearing ratio, field density. Cement products — compressive strength, flexural beam, statistical mix-performance analysis. Because GEOSYSTEM lacks PLT, the structure in this spec is derived from (a) the governing standards (ASTM D1194/D1196, BS 1377-9, IS 1888) and (b) the owner-approved prototype proto_65_11.html, with all prototype calculation shortcuts reconciled to the standard methods (see computedOutputs divergence notes). The prototype's UI/field/section skeleton (9 collapsible input sections, 4-tab interactive charts, A4 certified report with QR) is sound and should be retained; only its formulas (Ks averaging, q_ult=2/3·q_failure, S_perm=0.3·S_max, single-soil scale correction) must be replaced with the standard formulas given above.",
+        "sources": [
+          "https://www.geosystemsoftware.com/index.html (confirmed: no Plate Load Test module; lists boring logs, grain size, Atterberg, Proctor, triaxial/direct shear/UC, consolidation, CBR, R-value, limerock, field density, cement strength)",
+          "C:\\hamza_claude\\soil_and_building_materials_analysis\\_spec_source\\prototypes\\proto_65_11.html (owner-approved UI/field/formula skeleton — Plate Load Test)",
+          "https://www.numberanalytics.com/blog/plate-load-test-ultimate-guide (procedure, modulus of subgrade reaction from initial slope of q-s curve)",
+          "https://store.astm.org/d1196_d1196m-21.html (ASTM D1196 nonrepetitive static plate test; 762mm plate, 1.25mm deflection)",
+          "https://besten.in/2022/11/why-structural-consultants-reccommend-plate-load-test-procedure-calculation/ (IS 1888 procedure & safe BC)",
+          "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/ (IS 1888 plates 300-750mm, increments, settlement timing 1/4/10/20/40/60 min, stop at 25mm)",
+          "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html (double-tangent & log-log failure determination, scale correction)",
+          "https://www.insitutek.com/wp-content/uploads/2025/01/Determination-of-Modulus-of-Subgrade-Reaction-ks-or-Westergaard-Modulus-and-Resilient-Modulus-Mr-using-the-Plate-Load-Test.pdf (K-value at 1.25mm, 762mm plate, plate-size correction d=2.22 vs 2.54)",
+          "https://theconstructor.org/geotechnical/plate-load-test-bearing-capacity-calculation-soil/13321/ (double-tangent method, ultimate BC from curve)",
+          "https://www.structuremag.org/article/subgrade-modulus-revisited/ + https://structville.com/2020/07/modulus-of-subgrade-reaction-of-soils.html (Terzaghi 1955 scale correction; ks inversely proportional to footing width; granular [(B+0.3)/2B]^2)",
+          "https://faculty.uml.edu//spaikowsky/14.533%20Adv%20Found%20Eng/Documents/Chapter2Version1.1_updated%205-29-2007.pdf (Terzaghi & Peck 1948 Sf=Sp[2Bf/(Bf+Bp)]^2 for sand; clay linear with width)",
+          "https://pavementinteractive.org/reference-desk/design/design-parameters/plate-load-test/ and /modulus-of-subgrade-reaction/ (K-value definition, units pci / MPa/m, pavement convention)",
+          "BS 1377-9:1990 cl.4.1 (load to >1.25mm settlement; modulus in kN/m2/mm) — via scribd/kupdf copies"
         ]
       }
     ],
