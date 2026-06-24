@@ -1,0 +1,151 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import {
+  LayoutDashboard,
+  ClipboardList,
+  Users,
+  FlaskConical,
+  FileText,
+  UserCog,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+} from "lucide-react";
+import { signOut } from "@/lib/actions/auth";
+import { ROLE_LABELS_AR, type Employee } from "@/lib/types";
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  enabled: boolean;
+  managerOnly?: boolean;
+};
+
+const NAV: NavItem[] = [
+  { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, enabled: true },
+  { href: "/requests", label: "الطلبات", icon: ClipboardList, enabled: false },
+  { href: "/clients", label: "العملاء", icon: Users, enabled: false },
+  { href: "/tests", label: "الاختبارات", icon: FlaskConical, enabled: false },
+  { href: "/reports", label: "التقارير", icon: FileText, enabled: false },
+  { href: "/employees", label: "الموظفون", icon: UserCog, enabled: false, managerOnly: true },
+  { href: "/settings", label: "الإعدادات", icon: Settings, enabled: false },
+];
+
+export default function AppShell({
+  employee,
+  children,
+}: {
+  employee: Employee;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  const items = NAV.filter((i) => !i.managerOnly || employee.role === "manager");
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 right-0 z-40 w-64 transform bg-navy text-white transition-transform lg:static lg:translate-x-0 ${
+          open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
+        }`}
+      >
+        <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold/70 font-display text-sm font-bold text-gold">
+            JP
+          </div>
+          <div className="leading-tight">
+            <p className="font-display text-sm font-bold">جهود برو</p>
+            <p className="text-[10px] text-gold-300">نظام المختبر</p>
+          </div>
+        </div>
+
+        <nav className="flex flex-col gap-1 p-3">
+          {items.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            const Icon = item.icon;
+            if (!item.enabled) {
+              return (
+                <span
+                  key={item.href}
+                  className="flex cursor-not-allowed items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm text-white/35"
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-5 w-5" />
+                    {item.label}
+                  </span>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-white/50">
+                    قريبًا
+                  </span>
+                </span>
+              );
+            }
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setOpen(false)}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                  active
+                    ? "bg-gold/15 font-semibold text-gold"
+                    : "text-white/80 hover:bg-white/5"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Backdrop (mobile) */}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
+
+      {/* Main */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 items-center justify-between gap-4 border-b border-navy/10 bg-white px-4 lg:px-6">
+          <button
+            className="rounded-lg p-2 text-navy hover:bg-navy/5 lg:hidden"
+            onClick={() => setOpen(true)}
+            aria-label="القائمة"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          <div className="ms-auto flex items-center gap-3">
+            <div className="text-end leading-tight">
+              <p className="text-sm font-semibold text-navy">{employee.full_name}</p>
+              <p className="text-xs text-gold-600">{ROLE_LABELS_AR[employee.role]}</p>
+            </div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-navy text-sm font-semibold text-gold">
+              {employee.full_name.trim().charAt(0)}
+            </div>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 rounded-lg border border-navy/15 px-3 py-2 text-sm text-navy transition hover:bg-navy/5"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">خروج</span>
+              </button>
+            </form>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 lg:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
