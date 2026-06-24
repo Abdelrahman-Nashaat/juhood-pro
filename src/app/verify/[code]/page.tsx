@@ -1,0 +1,170 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { BadgeCheck, ShieldX, ShieldAlert, RefreshCw, ArrowRight } from "lucide-react";
+import { createPublicClient } from "@/lib/supabase/public";
+import { formatDate } from "@/lib/utils";
+
+// Always run live: a revoked/superseded cert must reflect immediately, and each visit
+// is logged as a scan. Never cache this route.
+export const dynamic = "force-dynamic";
+
+type VerifyResult = {
+  found: boolean;
+  cert_number?: string;
+  status?: "valid" | "revoked" | "superseded";
+  title?: string;
+  subject_serial?: string | null;
+  issued_at?: string;
+  issued_by_name?: string | null;
+  client_name?: string | null;
+  project_name?: string | null;
+  summary?: string | null;
+  standards?: string[] | null;
+  company?: { name_ar?: string; name_en?: string; phone?: string; web?: string } | null;
+  content_hash?: string;
+  revoked_at?: string | null;
+  revoke_reason?: string | null;
+};
+
+export default async function VerifyResultPage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  const decoded = decodeURIComponent(code);
+
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || null;
+  const ua = h.get("user-agent");
+
+  const supabase = createPublicClient();
+  const { data, error } = await supabase.rpc("verify_certificate", {
+    p_code: decoded,
+    p_ip: ip ?? undefined,
+    p_ua: ua ?? undefined,
+  });
+  const result = (data ?? null) as VerifyResult | null;
+
+  if (error || !result) {
+    return (
+      <ResultShell tone="warn">
+        <Icon tone="warn" />
+        <h1 className="font-display text-xl font-bold text-navy">تعذّر التحقق حاليًا</h1>
+        <p className="mt-2 text-sm text-muted-foreground">حدث خطأ مؤقت. حاول مرة أخرى بعد قليل.</p>
+      </ResultShell>
+    );
+  }
+
+  if (!result.found) {
+    return (
+      <ResultShell tone="danger">
+        <Icon tone="danger" />
+        <h1 className="font-display text-2xl font-bold text-red-700">غير معتمدة</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          لا توجد شهادة بهذا الرقم في سجلات شركة جهود برو المحدودة. قد يكون الرقم غير صحيح أو المستند غير أصلي.
+        </p>
+        <p dir="ltr" className="mt-3 font-mono text-xs text-muted-foreground">{decoded}</p>
+      </ResultShell>
+    );
+  }
+
+  const company = result.company ?? {};
+  const valid = result.status === "valid";
+
+  return (
+    <ResultShell tone={valid ? "success" : result.status === "revoked" ? "danger" : "warn"}>
+      <Icon tone={valid ? "success" : result.status === "revoked" ? "danger" : "warn"} status={result.status} />
+      <h1
+        className={`font-display text-2xl font-bold ${
+          valid ? "text-green-700" : result.status === "revoked" ? "text-red-700" : "text-orange-700"
+        }`}
+      >
+        {valid ? "شهادة معتمدة وأصلية" : result.status === "revoked" ? "شهادة ملغاة" : "صدرت نسخة أحدث"}
+      </h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {valid
+          ? `صادرة عن ${company.name_ar ?? "شركة جهود برو المحدودة"} وبياناتها صحيحة.`
+          : result.status === "revoked"
+            ? "تم إلغاء اعتماد هذه الشهادة ولا يُعتد بها."
+            : "هذه الشهادة استُبدلت بإصدار أحدث؛ يُعتمد الإصدار الأحدث."}
+      </p>
+
+      {result.status === "revoked" && result.revoke_reason && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          سبب الإلغاء: {result.revoke_reason}
+          {result.revoked_at ? ` · بتاريخ ${formatDate(result.revoked_at)}` : ""}
+        </div>
+      )}
+
+      <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 text-start sm:grid-cols-2">
+        <Field label="رقم الشهادة" value={result.cert_number} mono />
+        <Field label="المرجع" value={result.subject_serial} mono />
+        <Field label="العميل" value={result.client_name} />
+        <Field label="المشروع" value={result.project_name} />
+        <Field label="الموضوع" value={result.title} />
+        <Field label="تاريخ الإصدار" value={result.issued_at ? formatDate(result.issued_at) : null} />
+        <Field label="أصدرها" value={result.issued_by_name} />
+        {result.standards && result.standards.length > 0 && (
+          <Field label="المعايير المرجعية" value={result.standards.join(" · ")} />
+        )}
+      </dl>
+
+      {result.summary && (
+        <p className="mt-5 rounded-lg bg-muted p-3 text-start text-sm leading-7 text-navy">{result.summary}</p>
+      )}
+
+      {result.content_hash && (
+        <p dir="ltr" className="mt-4 break-all font-mono text-[10px] text-muted-foreground/70">
+          SHA-256: {result.content_hash}
+        </p>
+      )}
+    </ResultShell>
+  );
+}
+
+function ResultShell({
+  children,
+  tone,
+}: {
+  children: React.ReactNode;
+  tone: "success" | "danger" | "warn";
+}) {
+  const ring =
+    tone === "success" ? "border-green-200" : tone === "danger" ? "border-red-200" : "border-orange-200";
+  return (
+    <div className="space-y-5">
+      <div className={`rounded-2xl border-2 ${ring} bg-white p-8 text-center shadow-sm`}>{children}</div>
+      <div className="flex items-center justify-center">
+        <Link
+          href="/verify"
+          className="inline-flex items-center gap-1.5 text-sm text-navy transition hover:text-gold-600"
+        >
+          تحقّق من رقم آخر <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Icon({ tone, status }: { tone: "success" | "danger" | "warn"; status?: string }) {
+  const cls =
+    tone === "success"
+      ? "bg-green-50 text-green-600"
+      : tone === "danger"
+        ? "bg-red-50 text-red-600"
+        : "bg-orange-50 text-orange-600";
+  return (
+    <div className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full ${cls}`}>
+      {tone === "success" && <BadgeCheck className="h-11 w-11" />}
+      {tone === "danger" && (status === "revoked" ? <ShieldX className="h-11 w-11" /> : <ShieldAlert className="h-11 w-11" />)}
+      {tone === "warn" && (status === "superseded" ? <RefreshCw className="h-10 w-10" /> : <ShieldAlert className="h-11 w-11" />)}
+    </div>
+  );
+}
+
+function Field({ label, value, mono }: { label: string; value?: string | null; mono?: boolean }) {
+  if (!value) return null;
+  return (
+    <div>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className={`text-sm font-semibold text-navy ${mono ? "font-mono" : ""}`}>{value}</dd>
+    </div>
+  );
+}

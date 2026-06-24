@@ -1,0 +1,113 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BadgeCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import { CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE, type CertificateStatus } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "الشهادات المعتمدة | جهود برو" };
+
+const STATUS_FILTERS: { key: string; label: string }[] = [
+  { key: "all", label: "الكل" },
+  { key: "valid", label: "سارية" },
+  { key: "superseded", label: "محدّثة" },
+  { key: "revoked", label: "ملغاة" },
+];
+
+export default async function CertificatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const active = status && ["valid", "superseded", "revoked"].includes(status) ? status : "all";
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("certificates")
+    .select("id, cert_number, subject_type, subject_serial, title, status, issued_at, issued_by, clients(name_ar)")
+    .order("issued_at", { ascending: false })
+    .limit(200);
+  if (active !== "all") query = query.eq("status", active as CertificateStatus);
+  const { data: certs } = await query;
+
+  // resolve issuer names in one round-trip
+  const issuerIds = [...new Set((certs ?? []).map((c) => c.issued_by).filter(Boolean))] as string[];
+  const { data: issuers } = issuerIds.length
+    ? await supabase.from("employees").select("id, full_name").in("id", issuerIds)
+    : { data: [] as { id: string; full_name: string }[] };
+  const issuerName = new Map((issuers ?? []).map((e) => [e.id, e.full_name]));
+
+  return (
+    <div>
+      <PageHeader
+        title="الشهادات المعتمدة"
+        description="شهادات «معتمد» الصادرة بختم وباركود قابل للتحقق العام. امسح الـ QR أو افتح jpro.sa/verify للتأكد من الأصالة."
+      />
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((f) => (
+          <Link
+            key={f.key}
+            href={f.key === "all" ? "/certificates" : `/certificates?status=${f.key}`}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+              active === f.key || (active === "all" && f.key === "all")
+                ? "bg-navy text-white"
+                : "border border-border bg-white text-navy hover:bg-muted"
+            }`}
+          >
+            {f.label}
+          </Link>
+        ))}
+      </div>
+
+      <Card>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>رقم الشهادة</TableHead>
+              <TableHead>المرجع</TableHead>
+              <TableHead>العميل</TableHead>
+              <TableHead>الحالة</TableHead>
+              <TableHead>أصدرها</TableHead>
+              <TableHead>التاريخ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(!certs || certs.length === 0) && (
+              <TableEmpty colSpan={6}>
+                لا توجد شهادات بعد. أصدِر شهادة اعتماد من صفحة الطلب.
+              </TableEmpty>
+            )}
+            {certs?.map((c) => {
+              const client = (c as typeof c & { clients: { name_ar: string } | null }).clients;
+              return (
+                <TableRow key={c.id}>
+                  <TableCell className="font-mono text-xs">
+                    <Link href={`/certificates/${c.id}`} className="inline-flex items-center gap-1.5 text-navy hover:text-gold-600">
+                      <BadgeCheck className="h-3.5 w-3.5 text-gold-600" />
+                      {c.cert_number}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{c.subject_serial ?? "—"}</TableCell>
+                  <TableCell className="text-sm font-medium">{client?.name_ar ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge tone={CERTIFICATE_STATUS_TONE[c.status]}>{CERTIFICATE_STATUS_AR[c.status]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">{issuerName.get(c.issued_by) ?? "—"}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{formatDate(c.issued_at)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Card>
+    </div>
+  );
+}

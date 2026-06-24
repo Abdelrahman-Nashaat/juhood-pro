@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, FlaskConical } from "lucide-react";
+import { Pencil, FlaskConical, BadgeCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -13,14 +13,17 @@ import {
 import {
   REQUEST_STATUS_AR, REQUEST_STATUS_TONE, REQUEST_PRIORITY_AR, PRIORITY_TONE,
   SAMPLE_TYPE_AR, SAMPLE_STATUS_AR,
+  CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE,
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { RequestForm } from "../request-form";
+import { IssueCertificateButton } from "./issue-certificate-button";
 
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
   const canEdit = ctx?.can("requests.edit") ?? false;
+  const canApprove = ctx?.can("reports.approve") ?? false;
 
   const supabase = await createClient();
   const { data: request } = await supabase
@@ -33,13 +36,21 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const client = (request as typeof request & { clients: { id: string; name_ar: string; code: string } | null }).clients;
   const project = (request as typeof request & { projects: { id: string; name_ar: string; code: string } | null }).projects;
 
-  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: employeeRows }] = await Promise.all([
+  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: employeeRows }, { data: cert }] = await Promise.all([
     request.assigned_to
       ? supabase.from("employees").select("full_name").eq("id", request.assigned_to).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("samples").select("*").eq("request_id", id).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name_ar, code").order("name_ar"),
     supabase.from("employees").select("id, full_name").eq("is_active", true).order("full_name"),
+    supabase
+      .from("certificates")
+      .select("id, cert_number, status, issued_at")
+      .eq("subject_type", "service_request")
+      .eq("subject_id", id)
+      .order("issued_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
@@ -110,6 +121,48 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BadgeCheck className="h-4 w-4 text-gold-600" /> الاعتماد والشهادة
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {cert ? (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Link href={`/certificates/${cert.id}`} className="font-mono text-sm font-semibold text-navy hover:text-gold-600">
+                    {cert.cert_number}
+                  </Link>
+                  <Badge tone={CERTIFICATE_STATUS_TONE[cert.status]}>{CERTIFICATE_STATUS_AR[cert.status]}</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">صدرت بتاريخ {formatDate(cert.issued_at)}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" asChild>
+                  <Link href={`/certificates/${cert.id}`}>عرض / طباعة الشهادة</Link>
+                </Button>
+                {canApprove && cert.status !== "valid" && (
+                  <IssueCertificateButton requestId={id} reissue />
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                لم تُصدر شهادة اعتماد لهذا الطلب بعد. تُنشئ الشهادة ختمًا رسميًا «معتمد» مع رمز QR وباركود قابل للتحقق العام.
+              </p>
+              {canApprove ? (
+                <IssueCertificateButton requestId={id} />
+              ) : (
+                <Badge tone="neutral">يتطلب صلاحية «اعتماد وإصدار الشهادات»</Badge>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

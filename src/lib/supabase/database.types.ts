@@ -139,6 +139,152 @@ export type Database = {
           },
         ]
       }
+      certificate_scans: {
+        Row: {
+          cert_number: string | null
+          certificate_id: string | null
+          created_at: string
+          id: number
+          ip: string | null
+          result: string
+          user_agent: string | null
+        }
+        Insert: {
+          cert_number?: string | null
+          certificate_id?: string | null
+          created_at?: string
+          id?: never
+          ip?: string | null
+          result: string
+          user_agent?: string | null
+        }
+        Update: {
+          cert_number?: string | null
+          certificate_id?: string | null
+          created_at?: string
+          id?: never
+          ip?: string | null
+          result?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificate_scans_certificate_id_fkey"
+            columns: ["certificate_id"]
+            isOneToOne: false
+            referencedRelation: "certificates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      certificates: {
+        Row: {
+          cert_number: string | null
+          client_id: string | null
+          content_hash: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          issued_at: string
+          issued_by: string
+          project_id: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          snapshot: Json
+          status: Database["public"]["Enums"]["certificate_status"]
+          subject_id: string | null
+          subject_serial: string | null
+          subject_type: string
+          superseded_by: string | null
+          title: string
+          updated_at: string
+          verify_token: string
+        }
+        Insert: {
+          cert_number?: string | null
+          client_id?: string | null
+          content_hash: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          issued_at?: string
+          issued_by?: string
+          project_id?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          snapshot?: Json
+          status?: Database["public"]["Enums"]["certificate_status"]
+          subject_id?: string | null
+          subject_serial?: string | null
+          subject_type: string
+          superseded_by?: string | null
+          title: string
+          updated_at?: string
+          verify_token: string
+        }
+        Update: {
+          cert_number?: string | null
+          client_id?: string | null
+          content_hash?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          issued_at?: string
+          issued_by?: string
+          project_id?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          snapshot?: Json
+          status?: Database["public"]["Enums"]["certificate_status"]
+          subject_id?: string | null
+          subject_serial?: string | null
+          subject_type?: string
+          superseded_by?: string | null
+          title?: string
+          updated_at?: string
+          verify_token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificates_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_issued_by_fkey"
+            columns: ["issued_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "certificates_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "certificates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           building_no: string | null
@@ -1181,19 +1327,100 @@ export type Database = {
       has_permission: { Args: { p_key: string }; Returns: boolean }
       is_active_employee: { Args: never; Returns: boolean }
       is_manager: { Args: never; Returns: boolean }
+      issue_certificate: {
+        Args: {
+          p_client_id: string
+          p_project_id: string
+          p_snapshot: Json
+          p_subject_id: string
+          p_subject_serial: string
+          p_subject_type: string
+          p_title: string
+        }
+        Returns: {
+          cert_number: string | null
+          client_id: string | null
+          content_hash: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          issued_at: string
+          issued_by: string
+          project_id: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          snapshot: Json
+          status: Database["public"]["Enums"]["certificate_status"]
+          subject_id: string | null
+          subject_serial: string | null
+          subject_type: string
+          superseded_by: string | null
+          title: string
+          updated_at: string
+          verify_token: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "certificates"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       my_permissions: { Args: never; Returns: string[] }
       next_counter: { Args: { p_scope: string }; Returns: number }
       recompute_installment_paid: {
         Args: { p_installment: string }
         Returns: undefined
       }
+      recompute_installments_for_invoice: {
+        Args: { p_invoice: string }
+        Returns: undefined
+      }
       recompute_invoice_paid: {
         Args: { p_invoice: string }
         Returns: undefined
       }
+      revoke_certificate: {
+        Args: { p_id: string; p_reason: string }
+        Returns: {
+          cert_number: string | null
+          client_id: string | null
+          content_hash: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          issued_at: string
+          issued_by: string
+          project_id: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          snapshot: Json
+          status: Database["public"]["Enums"]["certificate_status"]
+          subject_id: string | null
+          subject_serial: string | null
+          subject_type: string
+          superseded_by: string | null
+          title: string
+          updated_at: string
+          verify_token: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "certificates"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      verify_certificate: {
+        Args: { p_code: string; p_ip?: string; p_ua?: string }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "manager" | "engineer" | "technician" | "accountant"
+      certificate_status: "valid" | "revoked" | "superseded"
       client_type:
         | "individual"
         | "company"
@@ -1375,6 +1602,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["manager", "engineer", "technician", "accountant"],
+      certificate_status: ["valid", "revoked", "superseded"],
       client_type: [
         "individual",
         "company",

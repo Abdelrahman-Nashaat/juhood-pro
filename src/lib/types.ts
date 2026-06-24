@@ -20,7 +20,12 @@ export type InstallmentPlan = Database["public"]["Tables"]["installment_plans"][
 export type Installment = Database["public"]["Tables"]["installments"]["Row"];
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];
 
+// ===== Certification =====
+export type Certificate = Database["public"]["Tables"]["certificates"]["Row"];
+export type CertificateScan = Database["public"]["Tables"]["certificate_scans"]["Row"];
+
 // ===== Enums =====
+export type CertificateStatus = Database["public"]["Enums"]["certificate_status"];
 export type ClientType = Database["public"]["Enums"]["client_type"];
 export type ProjectStatus = Database["public"]["Enums"]["project_status"];
 export type RequestStatus = Database["public"]["Enums"]["request_status"];
@@ -134,6 +139,12 @@ export const PAYMENT_METHOD_AR: Record<PaymentMethod, string> = {
   other: "أخرى",
 };
 
+export const CERTIFICATE_STATUS_AR: Record<CertificateStatus, string> = {
+  valid: "سارية ومعتمدة",
+  revoked: "ملغاة",
+  superseded: "محدّثة بنسخة أحدث",
+};
+
 // ===== Status → badge tone (consumed by the <Badge> component) =====
 export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger" | "gold";
 
@@ -160,4 +171,10 @@ export const PRIORITY_TONE: Record<RequestPriority, BadgeTone> = {
   normal: "info",
   high: "warning",
   urgent: "danger",
+};
+
+export const CERTIFICATE_STATUS_TONE: Record<CertificateStatus, BadgeTone> = {
+  valid: "success",
+  revoked: "danger",
+  superseded: "neutral",
 };

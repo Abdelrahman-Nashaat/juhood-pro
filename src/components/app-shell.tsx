@@ -9,6 +9,7 @@ import {
   Users,
   FlaskConical,
   FileText,
+  BadgeCheck,
   UserCog,
   Settings,
   LogOut,
@@ -30,6 +31,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, enabled: true },
   { href: "/requests", label: "الطلبات", icon: ClipboardList, enabled: true },
   { href: "/clients", label: "العملاء", icon: Users, enabled: true },
+  { href: "/certificates", label: "الشهادات", icon: BadgeCheck, enabled: true },
   { href: "/tests", label: "الاختبارات", icon: FlaskConical, enabled: false },
   { href: "/reports", label: "التقارير", icon: FileText, enabled: false },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
@@ -52,7 +54,7 @@ export default function AppShell({
     <div className="flex min-h-screen bg-background">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 right-0 z-40 w-64 transform bg-navy text-white transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 right-0 z-40 w-64 transform bg-navy text-white transition-transform lg:static lg:translate-x-0 print:hidden ${
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         }`}
       >
@@ -108,14 +110,14 @@ export default function AppShell({
       {/* Backdrop (mobile) */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden print:hidden"
           onClick={() => setOpen(false)}
         />
       )}
 
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between gap-4 border-b border-navy/10 bg-white px-4 lg:px-6">
+        <header className="flex h-16 items-center justify-between gap-4 border-b border-navy/10 bg-white px-4 lg:px-6 print:hidden">
           <button
             className="rounded-lg p-2 text-navy hover:bg-navy/5 lg:hidden"
             onClick={() => setOpen(true)}
@@ -144,7 +146,7 @@ export default function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6">{children}</main>
+        <main className="flex-1 p-4 lg:p-6 print:p-0">{children}</main>
       </div>
     </div>
   );
