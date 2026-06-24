@@ -192,6 +192,28 @@ begin
     where id = p_installment;
 end $$;
 
+-- Allocate an invoice's total paid amount across its installments by sequence
+-- (oldest-due first). This makes installment status independent of any per-payment
+-- installment_id link, so ANY payment correctly advances the schedule.
+create or replace function public.recompute_installments_for_invoice(p_invoice uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_paid numeric(14,2); v_alloc numeric(14,2); r record;
+begin
+  if p_invoice is null then return; end if;
+  select coalesce(sum(amount),0) into v_paid from public.payments
+    where invoice_id = p_invoice and deleted_at is null;
+  for r in select id, amount from public.installments where invoice_id = p_invoice order by seq loop
+    v_alloc := least(greatest(v_paid, 0), r.amount);
+    update public.installments
+      set paid_amount = v_alloc,
+          status = (case when v_alloc >= r.amount then 'paid'
+                         when v_alloc > 0 then 'partial'
+                         else 'pending' end)::installment_status
+      where id = r.id;
+    v_paid := v_paid - v_alloc;
+  end loop;
+end $$;
+
 -- Generate an even installment plan for an invoice (gated by finance.manage)
 create or replace function public.gen_installments(p_invoice uuid, p_count int, p_start date default current_date, p_frequency text default 'monthly')
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -216,6 +238,7 @@ begin
     insert into public.installments(plan_id, invoice_id, seq, due_date, amount)
       values (v_plan, p_invoice, i, v_due, v_amt);
   end loop;
+  perform public.recompute_installments_for_invoice(p_invoice);  -- reflect any existing payments
   return v_plan;
 end $$;
 
@@ -262,14 +285,14 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
     perform public.recompute_invoice_paid(old.invoice_id);
-    perform public.recompute_installment_paid(old.installment_id);
+    perform public.recompute_installments_for_invoice(old.invoice_id);
     return old;
   end if;
   perform public.recompute_invoice_paid(new.invoice_id);
-  perform public.recompute_installment_paid(new.installment_id);
-  if tg_op = 'UPDATE' then
-    if old.invoice_id is distinct from new.invoice_id then perform public.recompute_invoice_paid(old.invoice_id); end if;
-    if old.installment_id is distinct from new.installment_id then perform public.recompute_installment_paid(old.installment_id); end if;
+  perform public.recompute_installments_for_invoice(new.invoice_id);
+  if tg_op = 'UPDATE' and old.invoice_id is distinct from new.invoice_id then
+    perform public.recompute_invoice_paid(old.invoice_id);
+    perform public.recompute_installments_for_invoice(old.invoice_id);
   end if;
   return new;
 end $$;

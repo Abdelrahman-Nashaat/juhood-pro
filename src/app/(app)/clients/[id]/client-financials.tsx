@@ -315,12 +315,17 @@ function PaymentDialog({
   const open = controlled ? openProp : openState;
   const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [pending, start] = React.useTransition();
-  const [invoiceId, setInvoiceId] = React.useState(defaultInvoiceId ?? "");
+  const [invoiceId, setInvoiceId] = React.useState(
+    defaultInvoiceId ?? (invoices.length === 1 ? invoices[0].id : "")
+  );
   const [amount, setAmount] = React.useState("");
   const [method, setMethod] = React.useState<PaymentMethod>("bank_transfer");
   const [reference, setReference] = React.useState("");
 
-  React.useEffect(() => { if (defaultInvoiceId) setInvoiceId(defaultInvoiceId); }, [defaultInvoiceId]);
+  React.useEffect(() => {
+    if (defaultInvoiceId) setInvoiceId(defaultInvoiceId);
+    else if (invoices.length === 1) setInvoiceId(invoices[0].id);
+  }, [defaultInvoiceId, invoices]);
 
   function submit() {
     start(async () => {
@@ -377,7 +382,9 @@ function PaymentDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button onClick={submit} disabled={pending || !amount}>{pending ? "جارٍ الحفظ…" : "تسجيل"}</Button>
+          <Button onClick={submit} disabled={pending || !amount || (invoices.length > 0 && !invoiceId)}>
+            {pending ? "جارٍ الحفظ…" : "تسجيل"}
+          </Button>
           <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
         </DialogFooter>
       </DialogContent>
