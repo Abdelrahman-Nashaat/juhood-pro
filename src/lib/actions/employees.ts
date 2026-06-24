@@ -1,0 +1,122 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import type { ActionResult } from "./clients";
+
+async function requireManage() {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ctx: null, error: "غير مصرح." };
+  if (!ctx.can("employees.manage")) return { ctx: null, error: "هذه العملية للمدير فقط." };
+  return { ctx, error: null };
+}
+
+const CreateSchema = z.object({
+  full_name: z.string().trim().min(2, "اسم الموظف مطلوب"),
+  email: z.string().trim().email("بريد إلكتروني غير صالح"),
+  password: z.string().min(8, "كلمة المرور 8 أحرف على الأقل"),
+  role: z.enum(["manager", "engineer", "technician", "accountant"]),
+  phone: z.string().trim().optional(),
+  job_title: z.string().trim().optional(),
+});
+
+export type CreateEmployeeInput = z.infer<typeof CreateSchema>;
+
+export async function createEmployeeAction(input: CreateEmployeeInput): Promise<ActionResult> {
+  const { error: permErr } = await requireManage();
+  if (permErr) return { ok: false, error: permErr };
+
+  const parsed = CreateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
+  const p = parsed.data;
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.createUser({
+    email: p.email,
+    password: p.password,
+    email_confirm: true,
+    user_metadata: { full_name: p.full_name, role: p.role },
+  });
+  if (error) return { ok: false, error: error.message };
+
+  // handle_new_user trigger created the employees row; fill the extra fields.
+  if (data.user) {
+    await admin
+      .from("employees")
+      .update({ phone: p.phone || null, job_title: p.job_title || null })
+      .eq("id", data.user.id);
+  }
+
+  revalidatePath("/employees");
+  return { ok: true, id: data.user?.id };
+}
+
+const UpdateSchema = z.object({
+  full_name: z.string().trim().min(2, "اسم الموظف مطلوب"),
+  role: z.enum(["manager", "engineer", "technician", "accountant"]),
+  phone: z.string().trim().optional(),
+  job_title: z.string().trim().optional(),
+  is_active: z.boolean(),
+});
+
+export type UpdateEmployeeInput = z.infer<typeof UpdateSchema>;
+
+export async function updateEmployeeAction(id: string, input: UpdateEmployeeInput): Promise<ActionResult> {
+  const { ctx, error: permErr } = await requireManage();
+  if (permErr || !ctx) return { ok: false, error: permErr ?? "غير مصرح." };
+
+  const parsed = UpdateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
+  const p = parsed.data;
+
+  // Guard: a manager cannot strip their own manager role or deactivate themselves
+  // (prevents accidental lock-out).
+  if (id === ctx.employee.id && (p.role !== "manager" || !p.is_active)) {
+    return { ok: false, error: "لا يمكنك تغيير دورك أو تعطيل حسابك بنفسك." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("employees")
+    .update({ full_name: p.full_name, role: p.role, phone: p.phone || null, job_title: p.job_title || null, is_active: p.is_active })
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/employees");
+  return { ok: true, id };
+}
+
+export type PermState = "inherit" | "allow" | "deny";
+
+export async function setPermissionAction(
+  employeeId: string,
+  permissionKey: string,
+  state: PermState
+): Promise<ActionResult> {
+  const { error: permErr } = await requireManage();
+  if (permErr) return { ok: false, error: permErr };
+
+  const supabase = await createClient();
+  if (state === "inherit") {
+    const { error } = await supabase
+      .from("employee_permissions")
+      .delete()
+      .eq("employee_id", employeeId)
+      .eq("permission_key", permissionKey);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { error } = await supabase
+      .from("employee_permissions")
+      .upsert(
+        { employee_id: employeeId, permission_key: permissionKey, granted: state === "allow" },
+        { onConflict: "employee_id,permission_key" }
+      );
+    if (error) return { ok: false, error: error.message };
+  }
+
+  revalidatePath("/employees");
+  return { ok: true };
+}

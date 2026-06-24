@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Tajawal, Cairo } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 // Arabic-first UI font + display font for headings
@@ -34,7 +35,10 @@ export default function RootLayout({
       dir="rtl"
       className={`${tajawal.variable} ${cairo.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

@@ -1181,6 +1181,7 @@ export type Database = {
       has_permission: { Args: { p_key: string }; Returns: boolean }
       is_active_employee: { Args: never; Returns: boolean }
       is_manager: { Args: never; Returns: boolean }
+      my_permissions: { Args: never; Returns: string[] }
       next_counter: { Args: { p_scope: string }; Returns: number }
       recompute_installment_paid: {
         Args: { p_installment: string }
