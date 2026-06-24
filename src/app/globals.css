@@ -80,3 +80,22 @@ select {
   scrollbar-width: thin;
   scrollbar-color: var(--brand-gold-300) transparent;
 }
+
+/* ---- Print ----
+   Browsers strip background colors/fills by default (print-color-adjust: economy),
+   which would render the certificate's navy/gold "official" seal as plain black-on-white.
+   Force exact colors for the certificate document and give the page sane A4 margins. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  #certificate,
+  #certificate * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  @page {
+    margin: 12mm;
+  }
+}
