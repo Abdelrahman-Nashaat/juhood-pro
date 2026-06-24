@@ -61,6 +61,185 @@ export type Database = {
           },
         ]
       }
+      boreholes: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          drilled_date: string | null
+          drilling_method: string | null
+          easting: number | null
+          ground_elevation: number | null
+          id: string
+          latitude: number | null
+          location: string | null
+          longitude: number | null
+          northing: number | null
+          notes: string | null
+          project_id: string
+          total_depth: number | null
+          updated_at: string
+          water_table_depth: number | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          drilled_date?: string | null
+          drilling_method?: string | null
+          easting?: number | null
+          ground_elevation?: number | null
+          id?: string
+          latitude?: number | null
+          location?: string | null
+          longitude?: number | null
+          northing?: number | null
+          notes?: string | null
+          project_id: string
+          total_depth?: number | null
+          updated_at?: string
+          water_table_depth?: number | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          drilled_date?: string | null
+          drilling_method?: string | null
+          easting?: number | null
+          ground_elevation?: number | null
+          id?: string
+          latitude?: number | null
+          location?: string | null
+          longitude?: number | null
+          northing?: number | null
+          notes?: string | null
+          project_id?: string
+          total_depth?: number | null
+          updated_at?: string
+          water_table_depth?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boreholes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boreholes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          building_no: string | null
+          city: string | null
+          client_type: Database["public"]["Enums"]["client_type"]
+          code: string | null
+          contact_person: string | null
+          contact_phone: string | null
+          cr_number: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          district: string | null
+          email: string | null
+          id: string
+          is_active: boolean
+          name_ar: string
+          name_en: string | null
+          national_address: string | null
+          notes: string | null
+          phone: string | null
+          postal_code: string | null
+          street: string | null
+          updated_at: string
+          vat_number: string | null
+        }
+        Insert: {
+          building_no?: string | null
+          city?: string | null
+          client_type?: Database["public"]["Enums"]["client_type"]
+          code?: string | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          cr_number?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          district?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar: string
+          name_en?: string | null
+          national_address?: string | null
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          street?: string | null
+          updated_at?: string
+          vat_number?: string | null
+        }
+        Update: {
+          building_no?: string | null
+          city?: string | null
+          client_type?: Database["public"]["Enums"]["client_type"]
+          code?: string | null
+          contact_person?: string | null
+          contact_phone?: string | null
+          cr_number?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          district?: string | null
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          name_ar?: string
+          name_en?: string | null
+          national_address?: string | null
+          notes?: string | null
+          phone?: string | null
+          postal_code?: string | null
+          street?: string | null
+          updated_at?: string
+          vat_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clients_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      counters: {
+        Row: {
+          scope: string
+          value: number
+        }
+        Insert: {
+          scope: string
+          value?: number
+        }
+        Update: {
+          scope?: string
+          value?: number
+        }
+        Relationships: []
+      }
       employee_permissions: {
         Row: {
           created_at: string
@@ -157,6 +336,381 @@ export type Database = {
           },
         ]
       }
+      installment_plans: {
+        Row: {
+          count: number
+          created_at: string
+          created_by: string
+          frequency: string
+          id: string
+          invoice_id: string
+          notes: string | null
+          start_date: string
+          updated_at: string
+        }
+        Insert: {
+          count: number
+          created_at?: string
+          created_by?: string
+          frequency?: string
+          id?: string
+          invoice_id: string
+          notes?: string | null
+          start_date?: string
+          updated_at?: string
+        }
+        Update: {
+          count?: number
+          created_at?: string
+          created_by?: string
+          frequency?: string
+          id?: string
+          invoice_id?: string
+          notes?: string | null
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "installment_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "installment_plans_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      installments: {
+        Row: {
+          amount: number
+          created_at: string
+          due_date: string
+          id: string
+          invoice_id: string
+          paid_amount: number
+          plan_id: string
+          seq: number
+          status: Database["public"]["Enums"]["installment_status"]
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          due_date: string
+          id?: string
+          invoice_id: string
+          paid_amount?: number
+          plan_id: string
+          seq: number
+          status?: Database["public"]["Enums"]["installment_status"]
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          due_date?: string
+          id?: string
+          invoice_id?: string
+          paid_amount?: number
+          plan_id?: string
+          seq?: number
+          status?: Database["public"]["Enums"]["installment_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "installments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "installments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "installment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_items: {
+        Row: {
+          created_at: string
+          description: string
+          discount: number
+          id: string
+          invoice_id: string
+          line_subtotal: number
+          line_total: number
+          line_vat: number
+          quantity: number
+          sort_order: number
+          test_key: string | null
+          unit_price: number
+          vat_category: string
+          vat_rate: number
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          discount?: number
+          id?: string
+          invoice_id: string
+          line_subtotal?: number
+          line_total?: number
+          line_vat?: number
+          quantity?: number
+          sort_order?: number
+          test_key?: string | null
+          unit_price?: number
+          vat_category?: string
+          vat_rate?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          discount?: number
+          id?: string
+          invoice_id?: string
+          line_subtotal?: number
+          line_total?: number
+          line_vat?: number
+          quantity?: number
+          sort_order?: number
+          test_key?: string | null
+          unit_price?: number
+          vat_category?: string
+          vat_rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string
+          currency: string
+          deleted_at: string | null
+          discount: number
+          due_date: string | null
+          id: string
+          invoice_number: string | null
+          invoice_type: string
+          issue_date: string
+          notes: string | null
+          paid_amount: number
+          project_id: string | null
+          service_request_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          supply_date: string | null
+          total: number
+          updated_at: string
+          vat_amount: number
+          vat_rate: number
+          zatca_cleared_at: string | null
+          zatca_hash: string | null
+          zatca_icv: number | null
+          zatca_pih: string | null
+          zatca_qr: string | null
+          zatca_stamp: string | null
+          zatca_status: string
+          zatca_uuid: string | null
+          zatca_xml: string | null
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string
+          currency?: string
+          deleted_at?: string | null
+          discount?: number
+          due_date?: string | null
+          id?: string
+          invoice_number?: string | null
+          invoice_type?: string
+          issue_date?: string
+          notes?: string | null
+          paid_amount?: number
+          project_id?: string | null
+          service_request_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          supply_date?: string | null
+          total?: number
+          updated_at?: string
+          vat_amount?: number
+          vat_rate?: number
+          zatca_cleared_at?: string | null
+          zatca_hash?: string | null
+          zatca_icv?: number | null
+          zatca_pih?: string | null
+          zatca_qr?: string | null
+          zatca_stamp?: string | null
+          zatca_status?: string
+          zatca_uuid?: string | null
+          zatca_xml?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          currency?: string
+          deleted_at?: string | null
+          discount?: number
+          due_date?: string | null
+          id?: string
+          invoice_number?: string | null
+          invoice_type?: string
+          issue_date?: string
+          notes?: string | null
+          paid_amount?: number
+          project_id?: string | null
+          service_request_id?: string | null
+          status?: Database["public"]["Enums"]["invoice_status"]
+          subtotal?: number
+          supply_date?: string | null
+          total?: number
+          updated_at?: string
+          vat_amount?: number
+          vat_rate?: number
+          zatca_cleared_at?: string | null
+          zatca_hash?: string | null
+          zatca_icv?: number | null
+          zatca_pih?: string | null
+          zatca_qr?: string | null
+          zatca_stamp?: string | null
+          zatca_status?: string
+          zatca_uuid?: string | null
+          zatca_xml?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_service_request_id_fkey"
+            columns: ["service_request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          client_id: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          installment_id: string | null
+          invoice_id: string | null
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          paid_at: string
+          receipt_number: string | null
+          recorded_by: string
+          reference: string | null
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          client_id: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          installment_id?: string | null
+          invoice_id?: string | null
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          paid_at?: string
+          receipt_number?: string | null
+          recorded_by?: string
+          reference?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          client_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          installment_id?: string | null
+          invoice_id?: string | null
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          paid_at?: string
+          receipt_number?: string | null
+          recorded_by?: string
+          reference?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_installment_id_fkey"
+            columns: ["installment_id"]
+            isOneToOne: false
+            referencedRelation: "installments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       permissions: {
         Row: {
           category: string
@@ -174,6 +728,81 @@ export type Database = {
           key?: string
         }
         Relationships: []
+      }
+      projects: {
+        Row: {
+          city: string | null
+          client_id: string
+          code: string | null
+          consultant: string | null
+          contractor: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          description: string | null
+          end_date: string | null
+          id: string
+          location: string | null
+          name_ar: string
+          name_en: string | null
+          start_date: string | null
+          status: Database["public"]["Enums"]["project_status"]
+          updated_at: string
+        }
+        Insert: {
+          city?: string | null
+          client_id: string
+          code?: string | null
+          consultant?: string | null
+          contractor?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          location?: string | null
+          name_ar: string
+          name_en?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          updated_at?: string
+        }
+        Update: {
+          city?: string | null
+          client_id?: string
+          code?: string | null
+          consultant?: string | null
+          contractor?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string | null
+          end_date?: string | null
+          id?: string
+          location?: string | null
+          name_ar?: string
+          name_en?: string | null
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       role_permissions: {
         Row: {
@@ -198,21 +827,425 @@ export type Database = {
           },
         ]
       }
+      samples: {
+        Row: {
+          borehole_id: string | null
+          code: string | null
+          condition: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          depth_from: number | null
+          depth_to: number | null
+          description: string | null
+          id: string
+          notes: string | null
+          project_id: string | null
+          received_by: string | null
+          received_date: string
+          request_id: string | null
+          sample_type: Database["public"]["Enums"]["sample_type"]
+          source_location: string | null
+          station: string | null
+          status: Database["public"]["Enums"]["sample_status"]
+          updated_at: string
+        }
+        Insert: {
+          borehole_id?: string | null
+          code?: string | null
+          condition?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          depth_from?: number | null
+          depth_to?: number | null
+          description?: string | null
+          id?: string
+          notes?: string | null
+          project_id?: string | null
+          received_by?: string | null
+          received_date?: string
+          request_id?: string | null
+          sample_type?: Database["public"]["Enums"]["sample_type"]
+          source_location?: string | null
+          station?: string | null
+          status?: Database["public"]["Enums"]["sample_status"]
+          updated_at?: string
+        }
+        Update: {
+          borehole_id?: string | null
+          code?: string | null
+          condition?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          depth_from?: number | null
+          depth_to?: number | null
+          description?: string | null
+          id?: string
+          notes?: string | null
+          project_id?: string | null
+          received_by?: string | null
+          received_date?: string
+          request_id?: string | null
+          sample_type?: Database["public"]["Enums"]["sample_type"]
+          source_location?: string | null
+          station?: string | null
+          status?: Database["public"]["Enums"]["sample_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "samples_borehole_id_fkey"
+            columns: ["borehole_id"]
+            isOneToOne: false
+            referencedRelation: "boreholes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "samples_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "samples_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "samples_received_by_fkey"
+            columns: ["received_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "samples_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_requests: {
+        Row: {
+          assigned_to: string | null
+          client_id: string
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          priority: Database["public"]["Enums"]["request_priority"]
+          project_id: string | null
+          received_date: string
+          request_type: string | null
+          serial: string | null
+          status: Database["public"]["Enums"]["request_status"]
+          title: string | null
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["request_priority"]
+          project_id?: string | null
+          received_date?: string
+          request_type?: string | null
+          serial?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["request_priority"]
+          project_id?: string | null
+          received_date?: string
+          request_type?: string | null
+          serial?: string | null
+          status?: Database["public"]["Enums"]["request_status"]
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_requests_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tests: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          assigned_to: string | null
+          computed: Json
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          id: string
+          method_version: string | null
+          passed: boolean | null
+          performed_by: string | null
+          performed_date: string | null
+          raw_inputs: Json
+          remarks: string | null
+          request_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sample_id: string | null
+          standard: string | null
+          status: Database["public"]["Enums"]["test_status"]
+          test_key: string
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          assigned_to?: string | null
+          computed?: Json
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          method_version?: string | null
+          passed?: boolean | null
+          performed_by?: string | null
+          performed_date?: string | null
+          raw_inputs?: Json
+          remarks?: string | null
+          request_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_id?: string | null
+          standard?: string | null
+          status?: Database["public"]["Enums"]["test_status"]
+          test_key: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          assigned_to?: string | null
+          computed?: Json
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          method_version?: string | null
+          passed?: boolean | null
+          performed_by?: string | null
+          performed_date?: string | null
+          raw_inputs?: Json
+          remarks?: string | null
+          request_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_id?: string | null
+          standard?: string | null
+          status?: Database["public"]["Enums"]["test_status"]
+          test_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tests_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_sample_id_fkey"
+            columns: ["sample_id"]
+            isOneToOne: false
+            referencedRelation: "samples"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      _entity_delete_perm: { Args: { p_entity: string }; Returns: string }
+      app_restore: {
+        Args: { p_entity: string; p_id: string }
+        Returns: undefined
+      }
+      app_soft_delete: {
+        Args: { p_entity: string; p_id: string }
+        Returns: undefined
+      }
       current_employee_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      gen_installments: {
+        Args: {
+          p_count: number
+          p_frequency?: string
+          p_invoice: string
+          p_start?: string
+        }
+        Returns: string
+      }
+      gen_serial_flat: {
+        Args: { p_prefix: string; p_scope: string }
+        Returns: string
+      }
+      gen_serial_year: {
+        Args: { p_prefix: string; p_scope: string }
+        Returns: string
+      }
       has_permission: { Args: { p_key: string }; Returns: boolean }
       is_active_employee: { Args: never; Returns: boolean }
       is_manager: { Args: never; Returns: boolean }
+      next_counter: { Args: { p_scope: string }; Returns: number }
+      recompute_installment_paid: {
+        Args: { p_installment: string }
+        Returns: undefined
+      }
+      recompute_invoice_paid: {
+        Args: { p_invoice: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "manager" | "engineer" | "technician" | "accountant"
+      client_type:
+        | "individual"
+        | "company"
+        | "government"
+        | "consultant"
+        | "contractor"
+      installment_status: "pending" | "partial" | "paid" | "overdue"
+      invoice_status:
+        | "draft"
+        | "issued"
+        | "partially_paid"
+        | "paid"
+        | "overdue"
+        | "cancelled"
+      payment_method:
+        | "cash"
+        | "bank_transfer"
+        | "cheque"
+        | "card"
+        | "pos"
+        | "other"
+      project_status: "active" | "completed" | "on_hold" | "cancelled"
+      request_priority: "low" | "normal" | "high" | "urgent"
+      request_status:
+        | "new"
+        | "in_progress"
+        | "under_review"
+        | "completed"
+        | "delivered"
+        | "cancelled"
+      sample_status:
+        | "received"
+        | "assigned"
+        | "in_progress"
+        | "tested"
+        | "reported"
+        | "disposed"
+      sample_type:
+        | "disturbed"
+        | "undisturbed"
+        | "rock_core"
+        | "water"
+        | "aggregate"
+        | "concrete"
+        | "asphalt"
+        | "other"
+      test_status:
+        | "pending"
+        | "in_progress"
+        | "completed"
+        | "reviewed"
+        | "approved"
+        | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -341,6 +1374,66 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["manager", "engineer", "technician", "accountant"],
+      client_type: [
+        "individual",
+        "company",
+        "government",
+        "consultant",
+        "contractor",
+      ],
+      installment_status: ["pending", "partial", "paid", "overdue"],
+      invoice_status: [
+        "draft",
+        "issued",
+        "partially_paid",
+        "paid",
+        "overdue",
+        "cancelled",
+      ],
+      payment_method: [
+        "cash",
+        "bank_transfer",
+        "cheque",
+        "card",
+        "pos",
+        "other",
+      ],
+      project_status: ["active", "completed", "on_hold", "cancelled"],
+      request_priority: ["low", "normal", "high", "urgent"],
+      request_status: [
+        "new",
+        "in_progress",
+        "under_review",
+        "completed",
+        "delivered",
+        "cancelled",
+      ],
+      sample_status: [
+        "received",
+        "assigned",
+        "in_progress",
+        "tested",
+        "reported",
+        "disposed",
+      ],
+      sample_type: [
+        "disturbed",
+        "undisturbed",
+        "rock_core",
+        "water",
+        "aggregate",
+        "concrete",
+        "asphalt",
+        "other",
+      ],
+      test_status: [
+        "pending",
+        "in_progress",
+        "completed",
+        "reviewed",
+        "approved",
+        "rejected",
+      ],
     },
   },
 } as const
