@@ -1,0 +1,1531 @@
+{
+  "summary": "Benchmark GEOSYSTEM + market geotech lab software per test (fields, formulas, curves, reports) to inform Juhood Pro build",
+  "agentCount": 11,
+  "logs": [
+    "[research:density] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
+    "[research:chemical] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
+    "[lab-workflow] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
+    "[missing-features] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
+    "[research:plate_load] failed: You've hit your session limit · resets 3am (Africa/Cairo)",
+    "Research done: 5/8 tests, labWorkflow=false, missingFeatures=false",
+    "[synthesis] failed: You've hit your session limit · resets 3am (Africa/Cairo)"
+  ],
+  "result": {
+    "testsCount": 5,
+    "tests": [
+      {
+        "test": "Proctor / Compaction — Moisture-Density Relationship of Soil (Standard Proctor & Modified Proctor). Determines the Maximum Dry Density (MDD, ρd-max) and Optimum Moisture Content (OMC, w-opt) of a soil under a defined compaction effort, producing the moisture-density compaction curve. Standard effort (ASTM D698 / AASHTO T99) = 600 kN·m/m³ (12,400 ft·lbf/ft³); Modified effort (ASTM D1557 / AASHTO T180) = 2,700 kN·m/m³ (56,000 ft·lbf/ft³). Used as the laboratory reference density against which field compaction (Sand Cone D1556 / Nuclear D6938) is checked via Relative Compaction (RC%). Owner-approved prototype: _spec_source/prototypes/proto_69_12.html (RTL Arabic, navy #0b1730 + gold #c9a84c, Cairo font, Chart.js curve + A4 report + XLSX export).",
+        "standards": [
+          "ASTM D698-12(2021) — Laboratory Compaction Characteristics of Soil Using Standard Effort (600 kN·m/m³); Methods A/B/C",
+          "ASTM D1557-12(2021) — Laboratory Compaction Characteristics of Soil Using Modified Effort (2,700 kN·m/m³); Methods A/B/C",
+          "AASHTO T99 — Moisture-Density Relations of Soils Using a 2.5 kg Rammer and 305 mm Drop (Standard); Methods A/B/C/D",
+          "AASHTO T180 — Moisture-Density Relations of Soils Using a 4.54 kg Rammer and 457 mm Drop (Modified); Methods A/B/C/D",
+          "ASTM D4718/D4718M-15(2023) — Correction of Unit Weight and Water Content for Soils Containing Oversize Particles",
+          "AASHTO T224 — Correction for Coarse Particles in the Soil Compaction Test (AASHTO analog of D4718)",
+          "ASTM D2216 — Laboratory Determination of Water (Moisture) Content of Soil and Rock by Mass",
+          "ASTM D854 — Specific Gravity of Soil Solids by Water Pycnometer (source of Gs input)",
+          "ASTM D6913 — Particle-Size Distribution (Gradation) by Sieve Analysis (drives method selection A/B/C and oversize %)",
+          "ASTM D1556 / D6938 — Field density (Sand Cone / Nuclear) — source of field dry density for the Relative Compaction check"
+        ],
+        "inputFields": [
+          {
+            "name": "reportNo",
+            "unit": "text",
+            "description": "Report / sequence number, e.g. JPR-2026-NNNNN",
+            "group": "Project & Client"
+          },
+          {
+            "name": "testDate",
+            "unit": "date",
+            "description": "Date test performed",
+            "group": "Project & Client"
+          },
+          {
+            "name": "projectName",
+            "unit": "text",
+            "description": "Project name",
+            "group": "Project & Client"
+          },
+          {
+            "name": "client",
+            "unit": "text",
+            "description": "Client / authority",
+            "group": "Project & Client"
+          },
+          {
+            "name": "location",
+            "unit": "text",
+            "description": "City / district / sampling location",
+            "group": "Project & Client"
+          },
+          {
+            "name": "technician",
+            "unit": "text",
+            "description": "Technician who performed the test",
+            "group": "Project & Client"
+          },
+          {
+            "name": "supervisingEngineer",
+            "unit": "text",
+            "description": "Supervising engineer",
+            "group": "Project & Client"
+          },
+          {
+            "name": "qualityManager",
+            "unit": "text",
+            "description": "QA manager (default: م. حمزة أبو تركي)",
+            "group": "Project & Client"
+          },
+          {
+            "name": "sampleDescription",
+            "unit": "text",
+            "description": "Soil description / USCS-AASHTO group (from classification module)",
+            "group": "Project & Client"
+          },
+          {
+            "name": "testMethod",
+            "unit": "enum",
+            "description": "Standard + method: D698 A/B/C, D1557 A/B/C, T99 A-D, T180 A-D. Drives layers, blows, hammer mass, drop, mold size automatically",
+            "group": "Test Method"
+          },
+          {
+            "name": "layers",
+            "unit": "count",
+            "description": "Number of compaction layers — auto: 3 (Standard) / 5 (Modified)",
+            "group": "Test Method"
+          },
+          {
+            "name": "blowsPerLayer",
+            "unit": "count",
+            "description": "Blows per layer — auto: 25 (4\" mold) / 56 (6\" mold)",
+            "group": "Test Method"
+          },
+          {
+            "name": "hammerMass",
+            "unit": "kg",
+            "description": "Rammer mass — auto: 2.5 kg (5.5 lb) Standard / 4.54 kg (10 lb) Modified",
+            "group": "Test Method"
+          },
+          {
+            "name": "dropHeight",
+            "unit": "mm",
+            "description": "Drop height — auto: 305 mm (12 in) Standard / 457 mm (18 in) Modified",
+            "group": "Test Method"
+          },
+          {
+            "name": "moldVolume_V",
+            "unit": "cm3",
+            "description": "Mold volume — auto: 944 cm³ (4\"/101.6mm, 1/30 ft³) or 2124 cm³ (6\"/152.4mm, 0.075 ft³). Should be measured/calibrated per mold",
+            "group": "Test Method"
+          },
+          {
+            "name": "moldEmptyMass_Mm",
+            "unit": "g",
+            "description": "Mass of empty mold (tare) used to back out wet soil mass",
+            "group": "Test Method"
+          },
+          {
+            "name": "Gs",
+            "unit": "unitless",
+            "description": "Specific gravity of solids (default 2.70) from ASTM D854 — used for ZAV and saturation lines and D4718",
+            "group": "Test Method"
+          },
+          {
+            "name": "point_moldPlusSoil_M2",
+            "unit": "g",
+            "description": "Per compaction point: mass of mold + compacted moist soil",
+            "group": "Compaction Points (one row per point, ≥4 pref 5)"
+          },
+          {
+            "name": "point_canId",
+            "unit": "text",
+            "description": "Per point: moisture can / container ID (can pull tare from container-weight DB)",
+            "group": "Compaction Points"
+          },
+          {
+            "name": "point_canPlusWet_Mw",
+            "unit": "g",
+            "description": "Per point: mass of container + wet soil specimen (for moisture)",
+            "group": "Compaction Points"
+          },
+          {
+            "name": "point_canPlusDry_Md",
+            "unit": "g",
+            "description": "Per point: mass of container + oven-dry soil specimen",
+            "group": "Compaction Points"
+          },
+          {
+            "name": "point_canTare_Mc",
+            "unit": "g",
+            "description": "Per point: mass of empty moisture container",
+            "group": "Compaction Points"
+          },
+          {
+            "name": "oversize_Pc",
+            "unit": "%",
+            "description": "D4718: percent (by dry mass) of oversize/coarse fraction retained on control sieve (No.4 or 3/4\") and removed from the test sample. 0 if none. Valid ≤30% on 3/4\" (≤40% on No.4)",
+            "group": "Oversize Correction (D4718/T224)"
+          },
+          {
+            "name": "oversize_Gm",
+            "unit": "unitless",
+            "description": "D4718: bulk specific gravity of the oversize fraction (default ~2.70)",
+            "group": "Oversize Correction"
+          },
+          {
+            "name": "oversize_wC",
+            "unit": "%",
+            "description": "D4718: water content (absorption) of the oversize fraction. Often ~ saturated surface-dry absorption; prototype assumed 0",
+            "group": "Oversize Correction"
+          },
+          {
+            "name": "controlSieve",
+            "unit": "enum",
+            "description": "Sieve defining oversize: No.4 (4.75mm) or 3/4\" (19mm) — must match the gradation/method",
+            "group": "Oversize Correction"
+          },
+          {
+            "name": "requiredRC",
+            "unit": "%",
+            "description": "Specified relative compaction, e.g. 95% (fill/subgrade), 98%, 100% — project-defined",
+            "group": "Field Compliance"
+          },
+          {
+            "name": "fieldDryDensity",
+            "unit": "g/cm3",
+            "description": "In-place field dry density from Sand Cone (D1556) or Nuclear (D6938) for the RC check",
+            "group": "Field Compliance"
+          },
+          {
+            "name": "notes",
+            "unit": "text",
+            "description": "Test conditions, soil type, anomalies",
+            "group": "Photos & Notes"
+          },
+          {
+            "name": "photos",
+            "unit": "image",
+            "description": "Up to 3 test photos embedded in report",
+            "group": "Photos & Notes"
+          },
+          {
+            "name": "conclusion",
+            "unit": "text",
+            "description": "Auto-generated engineering conclusion & recommendations (editable)",
+            "group": "Photos & Notes"
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "wetSoilMass_M",
+            "formula": "M = M2 − Mm  (mold+soil minus empty mold)",
+            "unit": "g",
+            "description": "Moist compacted soil mass per point"
+          },
+          {
+            "name": "wetDensity_rho_t",
+            "formula": "ρt = M / V = (M2 − Mm) / V_mold",
+            "unit": "g/cm3",
+            "description": "Moist (bulk) density per point. Multiply by 9.807 for kN/m³"
+          },
+          {
+            "name": "waterContent_w",
+            "formula": "w% = (Mw − Md) / (Md − Mc) × 100",
+            "unit": "%",
+            "description": "Gravimetric moisture content per point (ASTM D2216): water mass / oven-dry soil mass"
+          },
+          {
+            "name": "dryDensity_rho_d",
+            "formula": "ρd = ρt / (1 + w/100)",
+            "unit": "g/cm3",
+            "description": "Dry density per point — the y-value of each compaction-curve point"
+          },
+          {
+            "name": "MDD_maxDryDensity",
+            "formula": "Fit ρd = a0 + a1·w + a2·w²  (quadratic least-squares, a2<0). OMC = −a1/(2·a2);  MDD = a0 + a1·OMC + a2·OMC²",
+            "unit": "g/cm3",
+            "description": "Maximum dry density = peak of the regressed compaction curve. Round: nearest 0.1 lb/ft³≈0.002 g/cm³ for D698; nearest 0.5 lb/ft³≈0.008 g/cm³ for D1557 (selectable per spec)"
+          },
+          {
+            "name": "OMC_optimumMoisture",
+            "formula": "OMC = −a1 / (2·a2)  (vertex of the fitted parabola)",
+            "unit": "%",
+            "description": "Optimum moisture content = moisture at the curve peak. Must lie WITHIN the tested moisture range (reject extrapolated peak)"
+          },
+          {
+            "name": "ZAV_zeroAirVoids",
+            "formula": "ρd,zav = (Gs · ρw) / (1 + (w/100)·Gs)   [ρw = 1 g/cm³, S=100%]",
+            "unit": "g/cm3",
+            "description": "Zero-air-voids (100% saturation) density at each w — plotted as reference; all data must lie LEFT of / below it"
+          },
+          {
+            "name": "saturationLines_S",
+            "formula": "ρd = (Gs · ρw) / (1 + (w/100)·Gs/S)   with S as fraction (e.g. 0.90, 0.95)",
+            "unit": "g/cm3",
+            "description": "Constant-degree-of-saturation reference lines (S=80/90/95%). NOTE: corrects the prototype's S-line formula which was wrong"
+          },
+          {
+            "name": "compactionEnergy_E",
+            "formula": "E = (N_layers · N_blows · W_hammer · h_drop) / V_mold",
+            "unit": "kN·m/m3",
+            "description": "Setup-consistency QA output: must equal ≈600 kN·m/m³ (D698/T99) or ≈2700 kN·m/m³ (D1557/T180). W in N, h in m, V in m³"
+          },
+          {
+            "name": "MDD_corrected_D4718",
+            "formula": "ρd,corr = (100·ρdF·Gm·ρw) / (ρdF·Pc + Gm·ρw·Pf)   where Pf=100−Pc, ρdF=lab MDD of fine fraction, ρw=1 g/cm³",
+            "unit": "g/cm3",
+            "description": "Oversize-corrected total MDD (ASTM D4718 Eq.5; the prototype's MDD correction matches this with ρw=1). Valid Pc≤30% on 3/4\""
+          },
+          {
+            "name": "OMC_corrected_D4718",
+            "formula": "w_corr% = wF·(Pf/100) + wC·(Pc/100)   (weighted average, fractions)",
+            "unit": "%",
+            "description": "Oversize-corrected OMC (ASTM D4718 Eq.4). FIX: prototype used wcorr=OMC·(100−Pc)/100 which drops the coarse water term; use full weighted average (wF=fine OMC, wC=oversize absorption)"
+          },
+          {
+            "name": "relativeCompaction_RC",
+            "formula": "RC% = (γd,field / MDD) × 100   (use MDD_corrected if field material contains oversize)",
+            "unit": "%",
+            "description": "Field relative compaction. PASS if RC ≥ requiredRC"
+          },
+          {
+            "name": "minRequiredFieldDensity",
+            "formula": "ρd,min = MDD × requiredRC/100",
+            "unit": "g/cm3",
+            "description": "Minimum acceptable in-place dry density target for the field crew"
+          },
+          {
+            "name": "wetDensityAtOMC",
+            "formula": "ρt,omc = MDD × (1 + OMC/100)",
+            "unit": "g/cm3",
+            "description": "Target moist density at optimum — useful for field control"
+          }
+        ],
+        "curves": [
+          {
+            "name": "Compaction Curve (Moisture-Density)",
+            "xAxis": "Water content w (%)",
+            "yAxis": "Dry density ρd (g/cm³) [or kN/m³ / lb/ft³ selectable]",
+            "scale": "Linear both axes; selectable chart scales (GEOSYSTEM-style). Y typically auto-zoomed around data ±0.05 g/cm³; X spans tested points ±2-3%",
+            "notes": "Primary deliverable. Scatter of measured points + smooth quadratic regression line. Peak marker annotates MDD @ OMC with crosshair guide lines. Reject if peak is outside tested moisture span."
+          },
+          {
+            "name": "Zero-Air-Voids (ZAV / 100% Saturation) Line",
+            "xAxis": "Water content w (%)",
+            "yAxis": "Dry density ρd (g/cm³)",
+            "scale": "Linear, overlaid on the compaction curve, dashed orange",
+            "notes": "ρd,zav = Gs·ρw/(1 + w·Gs/100). QA gate: no data point may plot on or to the right of this line — if it does, Gs is wrong or there is a calculation/weighing error."
+          },
+          {
+            "name": "Constant Saturation Lines (S = 80/90/95%)",
+            "xAxis": "Water content w (%)",
+            "yAxis": "Dry density ρd (g/cm³)",
+            "scale": "Linear, overlaid, light dashed",
+            "notes": "ρd = Gs·ρw/(1 + w·Gs/S), S as fraction. Shows how close compaction approaches saturation; OMC usually near the S≈80-90% region. (Corrects prototype's erroneous S-line.)"
+          },
+          {
+            "name": "Per-point Moisture Distribution (bar)",
+            "xAxis": "Compaction point P-1…P-n",
+            "yAxis": "Water content w (%)",
+            "scale": "Linear bar; OMC drawn as horizontal reference line",
+            "notes": "Diagnostic view from prototype — highlights points bracketing OMC."
+          },
+          {
+            "name": "Per-point Dry Density (bar)",
+            "xAxis": "Compaction point P-1…P-n",
+            "yAxis": "Dry density ρd (g/cm³)",
+            "scale": "Linear bar; MDD drawn as horizontal reference line",
+            "notes": "Diagnostic view — peak point highlighted in gold."
+          }
+        ],
+        "acceptanceCriteria": "POINT-DISTRIBUTION / CURVE VALIDITY: require ≥4 (preferably 5-6) compaction points; at least 2 dry-of-optimum and 2 wet-of-optimum so the curve brackets a true peak; quadratic fit must give a2<0 (concave) and the vertex (OMC) must fall INSIDE the tested moisture range — otherwise reject as extrapolated and flag the technician to add a bracketing point. ZAV SANITY GATE: every plotted (w, ρd) point must lie below/left of the ZAV line; a point on or right of it indicates wrong Gs, over-wet specimen, or weighing error → block result. ENERGY CONSISTENCY: computed E must match the selected method (≈600 vs ≈2700 kN·m/m³) within tolerance, else the method/mold/blows configuration is inconsistent. D4718 VALIDITY: oversize correction only valid when Pc ≤ 30% retained on 3/4\\\" (or ≤ 40% on No.4); beyond that, correction is invalid and a larger mold / different method is required. METHOD SELECTION (ASTM D698/D1557): Method A if ≤25% retained on No.4 (4.75mm); Method B if ≤25% retained on 3/8\\\" (9.5mm); Method C if ≤30% retained on 3/4\\\" (19mm). (AASHTO T99/T180 rule: Methods A/C apply when ≤40% retained on No.4; C/D when ≤30% retained on 3/4\\\".) FIELD COMPACTION PASS/FAIL: RC = γd,field/MDD×100 ≥ requiredRC (project-defined: 95% common for fills/subgrade, 98% select fill, 100% for some base/airfield); if field material contains oversize, compare against the D4718-corrected MDD. Field moisture should be controlled within OMC ± 2%. ROUNDING: report MDD/ρd to nearest 0.1 lb/ft³ (~0.002 g/cm³) for D698 and nearest 0.5 lb/ft³ (~0.008 g/cm³) for D1557; w to 0.1-0.5%. Sample mass should not be reused between points (fresh soil each point) for cohesive soils per the standard.",
+        "reportSections": [
+          "Header: Juhood Pro branding (navy/gold), lab accreditation line, contact (jpro.sa, +966 55 929 9897, Dammam), QR verification code + report sequence number, watermark notice 'any copy without QR is not official'",
+          "Report title bar: 'Proctor Compaction Test — Standard/Modified' + full method name; summary strip (Standard, Report No., Date, Test type, MDD, OMC)",
+          "Section 1 — Project & client data (project, client, location, technician, engineer, test date, sample description)",
+          "Section 2 — Test setup (method name, layers, blows/layer, hammer mass, drop height, mold volume, Gs, compaction energy)",
+          "Section 3 — Reference standards (D698, D1557, T99, T180, D4718/T224, D2216, D854, D6913)",
+          "Section 4 — Calculation formulas used (ρt, w%, ρd, ZAV, quadratic regression for MDD/OMC, D4718 corrections)",
+          "Section 5 — Test data & per-point results table (point #, ρt, w%, ρd, ZAV, peak flag)",
+          "Section 6 — Main results panel (MDD, OMC, corrected MDD/OMC if D4718, min field density at requiredRC, field RC% pass/fail)",
+          "Section 7 — Moisture-Density curve chart (compaction curve + ZAV line + MDD/OMC marker; optional S-lines)",
+          "Section 8 — Test photographs (optional)",
+          "Section 9 — Conclusion & engineering recommendations (auto-generated, editable; lift thickness ≤200mm, target density, OMC±2% moisture control)",
+          "Signature block: Technician / Supervising Engineer / Quality Manager",
+          "Footer: report sequence, page numbering, date, QR-authenticity notice"
+        ],
+        "geosystemFeatures": "GEOSYSTEM LabSuite5 / PR5 (Moisture-Density module) features worth replicating: (1) MDD & OMC computed automatically from a mathematically-modeled moisture-vs-density curve (matches our quadratic-regression approach); (2) per-standard SELECTABLE RESULT ROUNDING — nearest 0.1 lb/ft³ for ASTM D698 vs nearest 0.5 lb/ft³ for D1557; (3) SELECTABLE CHART SCALES on the moisture-density plot; (4) a CONTAINER-WEIGHT DATABASE so technicians pick a moisture can ID and the tare auto-fills (streamlines w% entry — add to our point rows); (5) TWO oversize-correction methods incl. the coarse/fine mass-ratio oversize-percentage determination per D4718; (6) ONE-POINT / CURVE-FAMILY SYNTHESIS — a single-point Proctor can be matched against a library of multi-point reference curves on similar soils to synthesize MDD/OMC (powerful for routine field QC; supports AASHTO T272); (7) broad standard coverage: ASTM D558, D698, D1557, D4718; AASHTO T99, T180, T224; California Test 216; plus user-defined/state-DOT specs; (8) integrates with companion modules — gradation (D6913), Atterberg (D4318), specific gravity (D854), and automatic USCS/AASHTO classification — which feed method selection, Gs, and oversize %.",
+        "sources": [
+          "https://www.geosystemsoftware.com/products/labsuite5/index.html",
+          "http://geosystemsoftware.com/products/pr5/",
+          "https://en.wikipedia.org/wiki/Proctor_compaction_test",
+          "https://store.astm.org/d0698-12r21.html",
+          "https://img.antpedia.com/standard/pdf/P22/1704/ASTM%20D698-2012e1_2865.pdf (D698 method-selection thresholds: A=No.4, B≤25% on 3/8\", C≤30% on 3/4\")",
+          "https://store.astm.org/d4718_d4718m-15.html (D4718 Eq.4 Cw=wF·PF+wC·PC; Eq.5 corrected dry unit weight)",
+          "https://pdfcoffee.com/astm-d4718-9-pdf-free.html (exact D4718 equation forms + 30% on 3/4\" validity)",
+          "https://www.waqtc.org/wp-content/uploads/2024/10/EB-02-AASHTO-T-99-and-T-180-Moisture-Density-Relations-of-Soils.pdf (T99/T180 rammer 2.5 vs 4.54 kg, drop 305 vs 457 mm, 3 vs 5 layers, energy 12,375 vs 56,250 lb-ft/ft³, Methods A-D)",
+          "https://www.globalgilson.com/blog/proctor-compaction-test-a-basic-guide",
+          "https://www.astm.org/Standards/D4718.htm",
+          "C:\\hamza_claude\\soil_and_building_materials_analysis\\_spec_source\\prototypes\\proto_69_12.html (owner-approved field/formula/UI layout)"
+        ]
+      },
+      {
+        "test": "CBR (California Bearing Ratio) of Laboratory-Compacted Soils — penetration of a 3 in² (1935 mm²) circular piston into a 6 in (152.4 mm) mold specimen at 0.05 in/min (1.27 mm/min); CBR = corrected piston unit stress at 0.1 in (2.54 mm) and 0.2 in (5.08 mm) divided by the standard crushed-stone unit stress (1000 / 1500 psi) × 100. Supports unsoaked and soaked (96 h) conditions, swell measurement, and the optional 3-point CBR-vs-dry-density relationship for reporting CBR at a target compaction (e.g. 95% MDD).",
+        "standards": [
+          "ASTM D1883 (current ed.; text verified against D1883-07/-21) — Standard Test Method for California Bearing Ratio (CBR) of Laboratory-Compacted Soils",
+          "AASHTO T193 — Standard Method of Test for the California Bearing Ratio",
+          "Companion compaction standards (specimen prep, Method C): ASTM D698 (Standard Proctor) / ASTM D1557 (Modified Proctor); AASHTO T99 / T180",
+          "Supporting classification/index standards cited in D1883 reporting: ASTM D2487/D2488 (USCS), D4318 (Atterberg limits), D6913/D422 (gradation), D2216 (water content)",
+          "GEOSYSTEM CBR4 software follows ASTM D1883, AASHTO T193, and Virginia Test Method VTM-8"
+        ],
+        "inputFields": [
+          {
+            "name": "report_no / sample_id",
+            "unit": "text",
+            "group": "Sample & Project",
+            "description": "Lab report number, project, client, source/location, boring no., depth, sampled-by, dates."
+          },
+          {
+            "name": "material_description",
+            "unit": "text",
+            "group": "Sample & Project",
+            "description": "Visual/USCS soil description; material type (subgrade / subbase / base course)."
+          },
+          {
+            "name": "condition",
+            "unit": "enum {Unsoaked, Soaked}",
+            "group": "Test Setup",
+            "description": "Soaked specimens require swell + 96 h soak (Sec. 8.2.5). Report 11.1.2."
+          },
+          {
+            "name": "compaction_method",
+            "unit": "enum {ASTM D698, ASTM D1557, AASHTO T99, AASHTO T180, Other}",
+            "group": "Test Setup",
+            "description": "Method used to compact specimen (Method C, 6-in mold). Report 11.1.1."
+          },
+          {
+            "name": "specimens_count",
+            "unit": "1–3",
+            "group": "Test Setup",
+            "description": "1 specimen (single energy) or 3 specimens at 56/25/10 blows/layer to build CBR-vs-density curve. GEOSYSTEM reports up to 3."
+          },
+          {
+            "name": "blows_per_layer",
+            "unit": "blows",
+            "group": "Test Setup",
+            "description": "Compaction effort per specimen (e.g. 56, 25, 10). 5 layers typical for 6-in mold."
+          },
+          {
+            "name": "layers",
+            "unit": "count",
+            "group": "Test Setup",
+            "description": "Number of compaction layers (typically 5)."
+          },
+          {
+            "name": "mold_diameter",
+            "unit": "mm",
+            "group": "Mold Geometry",
+            "description": "Inside diameter 152.4 mm (6.000 in)."
+          },
+          {
+            "name": "mold_height",
+            "unit": "mm",
+            "group": "Mold Geometry",
+            "description": "Mold body 177.8 mm (7.000 in). Specimen height after spacer disk ≈ 116.4 mm (4.584 in)."
+          },
+          {
+            "name": "spacer_disk_height",
+            "unit": "mm",
+            "group": "Mold Geometry",
+            "description": "61.37 ± 0.13 mm (2.416 ± 0.005 in) — sets specimen height to 116.43 mm."
+          },
+          {
+            "name": "mold_volume_Vm",
+            "unit": "cm^3 (or m^3)",
+            "group": "Mold Geometry",
+            "description": "Calibrated internal volume excluding collar (= mold area × specimen height ≈ 2124 cm^3). Used in dry density."
+          },
+          {
+            "name": "mold_mass_Mm",
+            "unit": "g",
+            "group": "Mass / Density",
+            "description": "Tare mass of mold (and base) without soil."
+          },
+          {
+            "name": "mold_plus_wet_soil_Mm_ws",
+            "unit": "g",
+            "group": "Mass / Density",
+            "description": "Mass of mold + compacted (wet) soil, recorded after trimming flush (Sec. 8.2.4)."
+          },
+          {
+            "name": "w_compaction_wac",
+            "unit": "%",
+            "group": "Moisture",
+            "description": "As-compacted water content (D2216). If uncontrolled environment, average of two samples that differ ≤ 1.5 pct points. Report 11.1.4.1."
+          },
+          {
+            "name": "w_top1in_after_soak",
+            "unit": "%",
+            "group": "Moisture",
+            "description": "Water content of top 1 in (25.4 mm) layer after soaking & penetration (soaked only). Report 11.1.4.2."
+          },
+          {
+            "name": "surcharge_mass",
+            "unit": "kg (lbf)",
+            "group": "Loading",
+            "description": "Surcharge simulating pavement; min 4.54 kg (10 lbf) if unspecified. Annular 2.27 kg (5 lbf) seated first to prevent upheaval. Same surcharge in soak and penetration. Report 11.1.7."
+          },
+          {
+            "name": "piston_area",
+            "unit": "mm^2",
+            "group": "Loading",
+            "description": "Penetration piston 49.63 ± 0.13 mm (1.954 in) dia → area 1935 mm² (3.000 in²). Stress = load / area."
+          },
+          {
+            "name": "penetration_rate",
+            "unit": "mm/min",
+            "group": "Loading",
+            "description": "1.27 mm/min (0.05 in/min)."
+          },
+          {
+            "name": "proving_ring_factor",
+            "unit": "N/div (or load-cell cal)",
+            "group": "Loading",
+            "description": "Calibration factor converting load dial divisions / load-cell reading to force (N or lbf)."
+          },
+          {
+            "name": "seating_load",
+            "unit": "N",
+            "group": "Loading",
+            "description": "Seat piston ≤ 44 N (10 lbf); treated as zero load datum."
+          },
+          {
+            "name": "soak_initial_swell_dial",
+            "unit": "mm (in)",
+            "group": "Swell (Soaked)",
+            "description": "Initial dial gauge reading on swell stand before 96 h soak."
+          },
+          {
+            "name": "soak_final_swell_dial",
+            "unit": "mm (in)",
+            "group": "Swell (Soaked)",
+            "description": "Final dial reading after 96 h soak; S = final − initial vertical swell. GEOSYSTEM also logs swell-vs-time series."
+          },
+          {
+            "name": "specimen_height_hi",
+            "unit": "mm (in)",
+            "group": "Swell (Soaked)",
+            "description": "Initial specimen height before swell ≈ 116.43 mm (4.584 in); denominator of swell %."
+          },
+          {
+            "name": "penetration_load_readings",
+            "unit": "N (or lbf) at each depth",
+            "group": "Penetration Data",
+            "description": "Load recorded at penetrations 0.025, 0.050, 0.075, 0.100, 0.125, 0.150, 0.175, 0.200, 0.300, 0.400, 0.500 in (0.64, 1.27, 1.91, 2.54, 3.18, 3.81, 4.45, 5.08, 7.62, 10.16, 12.70 mm). Plus max load/penetration if peak < 0.500 in."
+          },
+          {
+            "name": "specific_gravity_Gs",
+            "unit": "dimensionless",
+            "group": "Compaction Relationship (optional)",
+            "description": "Gs of solids — required to plot the Zero-Air-Voids line and check data validity (D854)."
+          },
+          {
+            "name": "target_compaction",
+            "unit": "% of MDD",
+            "group": "Compaction Relationship (optional)",
+            "description": "Target density for interpolated CBR (Note 8), e.g. 95% MDD at OMC."
+          },
+          {
+            "name": "LL_PL_PI_gradation",
+            "unit": "% / mm",
+            "group": "Classification (report inputs)",
+            "description": "Atterberg limits + sieve gradation feed USCS classification reported per 11.1.10 (not part of CBR math)."
+          },
+          {
+            "name": "pct_retained_19mm",
+            "unit": "%",
+            "group": "Classification (report inputs)",
+            "description": "Percent retained on 19-mm sieve when scalping & replacement used. Report 11.1.11."
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "piston_stress(δ)",
+            "formula": "stress = load(δ) / A_piston;  A_piston = 1935 mm² (3 in²). In psi: stress = load_lbf / 3",
+            "unit": "psi or MPa",
+            "description": "Penetration stress at each recorded penetration δ; defines the stress-penetration curve."
+          },
+          {
+            "name": "corrected_zero / curve_correction",
+            "formula": "If curve is concave-up initially: draw tangent through steepest straight-line portion, extend to stress=0; intersection at penetration X is the corrected zero. Shift origin by X; corrected 0.1 in = 0.1+X and corrected 0.2 in = 0.2+X read off the original curve.",
+            "unit": "in (mm) offset",
+            "description": "ASTM D1883 Fig. 2 correction. GEOSYSTEM exposes a user-adjustable linearity correction."
+          },
+          {
+            "name": "stress_0.1in",
+            "formula": "corrected stress read from curve at 0.100 in (2.54 mm) after zero correction",
+            "unit": "psi (MPa)",
+            "description": "Governing stress for CBR at 0.1 in."
+          },
+          {
+            "name": "stress_0.2in",
+            "formula": "corrected stress read from curve at 0.200 in (5.08 mm) after zero correction",
+            "unit": "psi (MPa)",
+            "description": "Governing stress for CBR at 0.2 in."
+          },
+          {
+            "name": "CBR_0.1in",
+            "formula": "CBR(0.1) = ( corrected_stress_0.1in / 1000 psi ) × 100   [metric: / 6.9 MPa]; equivalently CBR(0.1) = corrected_load_0.1in_lbf / 30 (since 1000 psi × 3 in² = 3000 lbf → load/3000×100)",
+            "unit": "%",
+            "description": "Standard unit stress 1000 psi (6.9 MPa) at 0.1 in — ASTM-defined."
+          },
+          {
+            "name": "CBR_0.2in",
+            "formula": "CBR(0.2) = ( corrected_stress_0.2in / 1500 psi ) × 100   [metric: / 10.3 MPa]",
+            "unit": "%",
+            "description": "Standard unit stress 1500 psi (10.3 MPa) at 0.2 in — ASTM-defined."
+          },
+          {
+            "name": "CBR_reported",
+            "formula": "Report CBR(0.1) normally. If CBR(0.2) > CBR(0.1): rerun test; if rerun confirms, report CBR(0.2). For peak before 0.2 in, also compute CBR on max stress by interpolating the standard stress.",
+            "unit": "%",
+            "description": "Selection rule per ASTM D1883 Sec.10.2. Round per agency (often nearest 0.5 or 1%)."
+          },
+          {
+            "name": "dry_density_rho_d",
+            "formula": "ρd = Msac / Vm  where  Msac = [ (Mm+ws) − Mm ] / (1 + wac)",
+            "unit": "g/cm^3 (Mg/m^3)",
+            "description": "As-compacted dry density before soaking. Report 11.1.3."
+          },
+          {
+            "name": "dry_unit_weight_gamma_d",
+            "formula": "γd = 62.428 × ρd  (lbf/ft³)   or   γd = 9.8066 × ρd  (kN/m³)",
+            "unit": "lbf/ft^3 or kN/m^3",
+            "description": "Dry unit weight from dry density."
+          },
+          {
+            "name": "swell_percent",
+            "formula": "s = ( S / hi ) × 100,  S = final − initial swell dial,  hi ≈ 4.584 in (116.43 mm)",
+            "unit": "%",
+            "description": "Soaked specimens only. Report 11.1.5."
+          },
+          {
+            "name": "pct_compaction",
+            "formula": "%compaction = ( γd_specimen / MDD ) × 100",
+            "unit": "%",
+            "description": "For each specimen vs Proctor MDD; x-axis of CBR-vs-compaction curve."
+          },
+          {
+            "name": "MDD / OMC (quadratic fit)",
+            "formula": "Fit ρd = a·w² + b·w + c to Proctor points → OMC = −b/(2a),  MDD = c − b²/(4a)",
+            "unit": "OMC %, MDD g/cm³",
+            "description": "Compaction parameters; needed for %-compaction axis and 95%-MDD interpolation (Note 8)."
+          },
+          {
+            "name": "ZAV_line",
+            "formula": "ρ_zav = (Gs·ρw) / (1 + w·Gs)   [ρw = 1 g/cm³, 100% saturation]",
+            "unit": "g/cm^3 vs w%",
+            "description": "Zero-air-voids overlay on the compaction curve; validity check (data must lie left of/below ZAV)."
+          },
+          {
+            "name": "CBR_at_target_density",
+            "formula": "Plot corrected CBR vs dry density for 3 specimens; interpolate CBR at target γd (e.g. 95% MDD). All points must be same origin (all soaked or all unsoaked, all 0.1 in or all 0.2 in).",
+            "unit": "%",
+            "description": "ASTM D1883 Note 8 / Fig. 3. GEOSYSTEM: 'interpolate CBR at 95% maximum dry density.'"
+          }
+        ],
+        "curves": [
+          {
+            "name": "Load–Penetration (Stress–Penetration) Curve",
+            "xAxis": "Penetration (in / mm) 0 → 0.5 in (12.70 mm)",
+            "yAxis": "Penetration stress on piston (psi or MPa) = load / 3 in²",
+            "scale": "Linear–linear. Apply zero-point correction (Fig. 2) if initially concave-up; read corrected stresses at 0.1 in and 0.2 in.",
+            "notes": "Core CBR curve. One curve per specimen; GEOSYSTEM overlays up to 3 specimens. Mark corrected 0.1 in & 0.2 in stress points."
+          },
+          {
+            "name": "CBR vs Dry Density / Percent Compaction",
+            "xAxis": "Dry density (g/cm³, lbf/ft³) or % compaction of MDD",
+            "yAxis": "Corrected CBR (%)",
+            "scale": "Linear–linear, 3 points (56/25/10 blows). Interpolate CBR at target density (e.g. 95% MDD).",
+            "notes": "ASTM Fig. 3 / GEOSYSTEM 'CBR vs percent compaction'. Used only when target-density CBR is requested."
+          },
+          {
+            "name": "Swell vs Time (soaked)",
+            "xAxis": "Elapsed soak time (h) 0 → 96 h",
+            "yAxis": "Vertical swell (mm or % of hi)",
+            "scale": "Linear–linear.",
+            "notes": "Optional/log series during 96 h soak; GEOSYSTEM plots swell-time graph. Final value gives swell %."
+          },
+          {
+            "name": "Compaction (Dry Density vs Moisture) with ZAV — companion",
+            "xAxis": "Molding water content w (%)",
+            "yAxis": "Dry density ρd (g/cm³) / dry unit weight",
+            "scale": "Linear–linear; quadratic fit for MDD/OMC; ZAV line overlaid.",
+            "notes": "From the companion Proctor test; provides MDD/OMC for the %-compaction axis and validity check. Not a CBR-machine output but needed for target-density reporting."
+          }
+        ],
+        "acceptanceCriteria": "ASTM D1883 / AASHTO T193 are MEASUREMENT methods and define NO intrinsic pass/fail. Acceptance is project- or agency-specified. Implement two layers:\n\n(A) IN-TEST VALIDITY / QC RULES (these ARE in the standard — enforce in software):\n- Penetration selection: report CBR at 0.1 in (2.54 mm). If CBR(0.2 in) > CBR(0.1 in), flag 'rerun required'; only after a confirming rerun, report CBR(0.2 in).\n- Two as-compacted water-content samples (uncontrolled environment) must differ ≤ 1.5 percentage points; otherwise flag specimen uniformity.\n- Piston seating load ≤ 10 lbf (44 N), zeroed as datum.\n- Penetration rate 0.05 in/min (1.27 mm/min) ± reasonable tolerance; ruler-measured piston depth should match the penetration gauge (else void & retest).\n- Soak duration 96 h with constant water level (soaked condition).\n- Curve-correction: if stress-penetration curve is concave-up, mandatory zero-point correction before reading 0.1/0.2 in stresses.\n- Compaction-curve validity: all data points must plot below/left of the ZAV line (ρ_zav = Gs·ρw/(1+w·Gs)).\n\n(B) PROJECT-SPECIFIED PASS/FAIL THRESHOLDS (configurable per spec/agency — NOT defined by ASTM; provide as editable defaults and label clearly as such). Typical engineering guidance:\n- Base course: CBR ≥ 80 (well-graded crushed stone ~100).\n- Subbase: CBR ≥ 20–30.\n- Select fill / improved subgrade: CBR ≥ 10–20.\n- Natural subgrade: commonly ≥ 3–10 (poor < 3, fair 3–7, good > 7); marginal subgrades may require stabilization.\n- Soaked CBR usually governs design (worst case). Swell often limited (e.g. ≤ 1–3%) per project spec.\nSoftware should let the lab define material class + threshold + penetration basis (0.1/0.2 in) + soaked/unsoaked, then auto-evaluate PASS/FAIL and show margin. Standards must be cited on the certificate; the threshold source (agency/spec clause) must be recorded since it is not from ASTM.",
+        "reportSections": [
+          "Header: lab identity/logo, report no., accreditation, client, project, sample ID (location/boring/depth), sampling & test dates, technician/approver",
+          "Method & condition: compaction method (D698/D1557 or AASHTO T99/T180, Method C), unsoaked vs soaked, surcharge amount, special prep (scalping/replacement, self-cementing)",
+          "Specimen data table (per specimen, up to 3): blows/layer, mold volume, mold+wet mass, dry density / dry unit weight, as-compacted water content, % compaction",
+          "Soaking & swell block (soaked): 96 h soak, initial/final swell dial, swell % of initial height, top-1-in water content after soak",
+          "Penetration data table: load & computed stress at each penetration (0.025–0.500 in) + max load/penetration",
+          "Corrected stress-penetration curve(s) with zero-point correction shown and 0.1/0.2 in stress points marked",
+          "CBR results: stress & CBR at 0.1 in and 0.2 in (with standard stresses 1000/1500 psi), penetration basis used, reported CBR (+ rerun note if 0.2>0.1)",
+          "CBR vs density / % compaction chart + interpolated CBR at target density (e.g. 95% MDD) when requested",
+          "Companion compaction summary: MDD, OMC, ZAV line (when target-density CBR reported)",
+          "Classification & index data: USCS (D2487/D2488), Atterberg limits (LL/PL/PI), gradation, % retained on 19 mm — per D1883 11.1.10/11.1.11",
+          "Acceptance evaluation: project-specified threshold, material class, PASS/FAIL, margin (clearly flagged as agency/spec-based, not ASTM)",
+          "Remarks, deviations, equipment calibration references; signatures/stamp; QR/barcode for public verification (lab requirement)"
+        ],
+        "sources": [
+          "ASTM D1883-07 full standard text (verified primary source, extracted): standard stresses 1000 psi/6.9 MPa @0.1in and 1500 psi/10.3 MPa @0.2in; piston 1.954 in/49.63 mm dia (3 in²); mold 6 in/152.4 mm; spacer disk 2.416 in/61.37 mm; 96 h soak; surcharge 10 lbf/4.54 kg + 5 lbf/2.27 kg annular; penetration rate 0.05 in/min; readings 0.025–0.500 in; curve correction Fig.2; CBR & report Secs.10–11; dry density ρd=Msac/Vm; swell s=(S/hi)×100",
+          "GEOSYSTEM CBR4 product page (https://www.geosystemsoftware.com/products/cbr4/index.html): up to 3 specimens; swell optional; interpolate CBR at 95% max dry density; stress-vs-penetration, CBR-vs-density, swell-vs-time curves; Data Summary + Chart reports; user-adjustable linearity correction; DGSI load-frame import; XML/Excel export; standards ASTM D1883, AASHTO T193, VTM-8",
+          "AASHTO T193 overview (appliedtesting.com) and Applied/Gilson/Humboldt references — confirms 1000/1500 psi standard loads, 96 h soak, surcharge weights, piston area",
+          "Standard crushed-stone reference load table (metric, secondary/traditional source): 1370/2055/2630/3180/3600 kg at 2.5/5.0/7.5/10.0/12.5 mm — note: 1900/2300/2600 psi at 0.3/0.4/0.5 in are TRADITIONAL interpolation references, NOT standardized in ASTM D1883 (D1883 says 'interpolate the standard stress' for max stress < 0.2 in)",
+          "ASTM D1883 curve-correction guidance (ResearchGate/ASTM Fig.2 discussions): tangent through steepest linear segment extended to zero stress defines corrected zero penetration",
+          "Proctor/compaction references (theconstructor, civilandbuilding) for MDD/OMC quadratic fit and ZAV line ρ_zav=Gs·ρw/(1+w·Gs)"
+        ],
+        "geosystemFeatures": "GEOSYSTEM CBR4 (ASTM D1883 / AASHTO T193 / VTM-8): handles up to THREE specimens per report on a single load-penetration plot. Swell data is SUPPORTED BUT NOT REQUIRED (unsoaked allowed). It imports data-acquisition files from the DGSI (Durham Geo) automated load frame, and exports raw data to XML for Excel. It computes CBR from corrected stress at 0.1 in / 0.2 in and will INTERPOLATE the CBR at 95% maximum dry density (3-point CBR-vs-density method). Curves produced: (1) stress vs penetration (load-penetration), (2) CBR vs density / CBR vs percent compaction, (3) swell vs time. It applies a USER-ADJUSTABLE LINEARITY (zero-point) CORRECTION to the load-penetration curve. Reports: a Data Summary Report and a Chart Report; the test report presents the load-penetration curve plus results for up to three specimens, with swell-time and CBR-vs-compaction graphs. Marketing page lacks exact field-name/unit listings (those should be modeled from ASTM D1883 inputs above)."
+      },
+      {
+        "test": "Sieve Analysis / Grain-Size Distribution (Gradation) — particle-size distribution of soils and construction aggregates by dry/washed sieving, with optional sedimentation (hydrometer) analysis for the fines fraction. Dual-mode module: (A) SOIL / USCS mode — full gradation + Cu/Cc + USCS group symbol (with hydrometer for silt/clay split at 0.002 mm); (B) AGGREGATE mode — fineness modulus + comparison against a specification gradation envelope (e.g. ASTM C33 / base-course bands). Governing standards: ASTM D6913 (soil sieving, >75 um), ASTM D7928 (fine-grained sedimentation/hydrometer), ASTM C136 + ASTM C117 (aggregate sieving + wash), ASTM D2487 (USCS classification), AASHTO T27 + T11 (aggregate). NOTE: ASTM D422 is withdrawn and was replaced by D6913 + D7928 — the legacy 152H 'composite correction + a-factor' hydrometer math below is the D422 method and is marked for verification against the purchased D7928 text, which instead uses a hydrometer calibration equation and computes mass of soil in suspension directly (no companion cylinder).",
+        "standards": [
+          "ASTM D6913 / D6913M-17 — Particle-Size Distribution (Gradation) of Soils Using Sieve Analysis (material >75 um; Method A reports % passing to nearest 1% and is required for composite sieving; Method B reports to nearest 0.1% and only when max particle <= No.4/4.75 mm with a single sieve set; moist/air-dry/oven-dry specimen prep)",
+          "ASTM D7928-21e1 — Particle-Size Distribution (Gradation) of Fine-Grained Soils Using the Sedimentation (Hydrometer) Analysis (governs the <75 um fraction down to ~0.2 um; uses a hydrometer calibration equation and computes mass of soil in suspension; REPLACES the D422 composite-correction method)",
+          "ASTM C136 / C136M — Sieve Analysis of Fine and Coarse Aggregates (gradation + fineness modulus; mass-balance and sieving-adequacy checks)",
+          "ASTM C117 — Materials Finer than 75-um (No.200) Sieve in Mineral Aggregates by Washing (the wash step paired with C136)",
+          "ASTM D2487-17 — Classification of Soils for Engineering Purposes (Unified Soil Classification System / USCS) — group symbol + group name from gradation + Atterberg limits",
+          "ASTM D422 — WITHDRAWN (historical) — Particle-Size Analysis of Soils; superseded by D6913 + D7928. Legacy 152H hydrometer math retained only as reference/verification baseline",
+          "ASTM E11 — Specification for Woven Wire Test Sieve Cloth and Test Sieves (defines the standard sieve openings)",
+          "AASHTO T27 — Sieve Analysis of Fine and Coarse Aggregates (AASHTO equivalent of C136)",
+          "AASHTO T11 — Materials Finer than 75-um (No.200) Sieve in Mineral Aggregates by Washing (AASHTO equivalent of C117)",
+          "AASHTO T88 — Particle Size Analysis of Soils (AASHTO sieve+hydrometer)",
+          "ASTM C33 / C33M — Concrete Aggregates (the spec gradation envelope/bands used for aggregate accept/reject; FM 2.3–3.1 limit for fine aggregate)"
+        ],
+        "inputFields": [
+          {
+            "name": "sample_id / report_no",
+            "unit": "text",
+            "group": "Sample & Project",
+            "description": "Lab sample ID, project, client, source/borehole, depth, sampling date, date received"
+          },
+          {
+            "name": "test_mode",
+            "unit": "enum",
+            "group": "Sample & Project",
+            "description": "SOIL_USCS | AGGREGATE_FINE | AGGREGATE_COARSE | COMBINED_SIEVE_HYDROMETER — drives which sieve nest, computed outputs and acceptance logic are active"
+          },
+          {
+            "name": "standard_method",
+            "unit": "enum",
+            "group": "Sample & Project",
+            "description": "ASTM D6913 (Method A or B) | ASTM C136 | AASHTO T27/T11 | ASTM D7928 — selects rounding precision and required checks"
+          },
+          {
+            "name": "material_description",
+            "unit": "text",
+            "group": "Sample & Project",
+            "description": "Visual description, color, USCS pre-class, NMAS (nominal maximum aggregate size)"
+          },
+          {
+            "name": "specimen_prep",
+            "unit": "enum",
+            "group": "Sample & Project",
+            "description": "D6913 procedure: MOIST | AIR_DRY | OVEN_DRY (110±5 °C)"
+          },
+          {
+            "name": "technician / date / equipment_id",
+            "unit": "text",
+            "group": "Sample & Project",
+            "description": "Per-test (sieve vs hydrometer can differ) technician, date, remarks; sieve set ID, shaker ID, balance ID (traceable to calibration)"
+          },
+          {
+            "name": "total_dry_mass_M_total",
+            "unit": "g",
+            "group": "Sieve – masses",
+            "description": "Total oven-dry mass of the test specimen BEFORE washing (basis for all percentages). D6913 may allow lb before first split then g."
+          },
+          {
+            "name": "mass_after_wash_M_washed",
+            "unit": "g",
+            "group": "Sieve – masses",
+            "description": "Oven-dry mass retained after washing over the No.200 (75 um) sieve (C117/T11). Wash loss = fines passed by washing."
+          },
+          {
+            "name": "sieve_opening[i]",
+            "unit": "mm",
+            "group": "Sieve – nest",
+            "description": "Opening of each sieve in the stack (E11). Editable nest pre-populated per mode (see Curves/Notes for default nests)."
+          },
+          {
+            "name": "sieve_label[i]",
+            "unit": "text",
+            "group": "Sieve – nest",
+            "description": "US designation (e.g. 3\", 1½\", ¾\", 3/8\", No.4, No.8, No.16, No.30, No.50, No.100, No.200) shown alongside mm"
+          },
+          {
+            "name": "mass_retained[i]",
+            "unit": "g",
+            "group": "Sieve – data",
+            "description": "Mass retained on sieve i. May be entered as net mass or as (tare+soil) − tare. App flags any sieve exceeding overload limit."
+          },
+          {
+            "name": "mass_pan",
+            "unit": "g",
+            "group": "Sieve – data",
+            "description": "Mass in the bottom pan (passing the finest sieve) for the dry-sieved portion"
+          },
+          {
+            "name": "hydrometer_type",
+            "unit": "enum",
+            "group": "Hydrometer",
+            "description": "152H (g/L scale, default) or 151H (specific-gravity scale). Drives effective-depth L and percent-finer formula."
+          },
+          {
+            "name": "Ws_hydrometer",
+            "unit": "g",
+            "group": "Hydrometer",
+            "description": "Oven-dry mass of soil used for the sedimentation specimen (typically ~50 g of material passing No.10/2.0 mm)"
+          },
+          {
+            "name": "Gs_specific_gravity",
+            "unit": "dimensionless",
+            "group": "Hydrometer",
+            "description": "Specific gravity of solids (ASTM D854). If unknown assume 2.65. Drives K, the a-factor and Stokes diameter."
+          },
+          {
+            "name": "dispersant_type_and_amount",
+            "unit": "g or mL",
+            "group": "Hydrometer",
+            "description": "Deflocculant — sodium hexametaphosphate (typ. 40 g/L → 125 mL of solution). Used to build the dispersant/zero correction."
+          },
+          {
+            "name": "hydrometer_reading_R[t]",
+            "unit": "g/L (152H)",
+            "group": "Hydrometer",
+            "description": "Reading at each elapsed time t (top of meniscus). One row per reading; record only if temperature changed vs prior row."
+          },
+          {
+            "name": "elapsed_time_t[t]",
+            "unit": "min",
+            "group": "Hydrometer",
+            "description": "Elapsed time from start of sedimentation. Default schedule 1, 2, 4, 8, 15, 30, 60, 250, 1440 min (editable)."
+          },
+          {
+            "name": "temperature_T[t]",
+            "unit": "°C",
+            "group": "Hydrometer",
+            "description": "Suspension temperature at each reading (drives viscosity → K, and temperature correction)"
+          },
+          {
+            "name": "meniscus_correction_Cm",
+            "unit": "g/L",
+            "group": "Hydrometer",
+            "description": "Reading difference between top and bottom of meniscus in clear water"
+          },
+          {
+            "name": "zero_dispersant_correction",
+            "unit": "g/L",
+            "group": "Hydrometer",
+            "description": "Reading in a control solution of distilled water + same dispersant (composite/zero correction baseline)"
+          },
+          {
+            "name": "spec_envelope[i]_min / [i]_max",
+            "unit": "% passing",
+            "group": "Acceptance (Aggregate)",
+            "description": "Lower/upper percent-passing limits per sieve for the selected gradation band (e.g. ASTM C33, base-course). Up to 3 envelopes."
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "percent_retained[i]",
+            "formula": "R_i (%) = ( mass_retained[i] / M_total ) × 100",
+            "unit": "%",
+            "description": "Individual percent retained on sieve i (C136/T27/D6913). Basis = total dry mass before washing."
+          },
+          {
+            "name": "cumulative_percent_retained[i]",
+            "formula": "CR_i = Σ_{j=coarsest..i} R_j",
+            "unit": "%",
+            "description": "Running sum of individual percents retained from the top sieve down to sieve i."
+          },
+          {
+            "name": "percent_passing[i] (percent finer)",
+            "formula": "P_i = 100 − CR_i",
+            "unit": "%",
+            "description": "Percent of total mass finer than sieve i. The plotted gradation ordinate."
+          },
+          {
+            "name": "percent_fines_by_washing (P200)",
+            "formula": "A = ( (M_total − M_washed) / M_total ) × 100   [C117 / T11]; combined P200 = wash loss% + (dry-pan mass passing No.200 / M_total ×100)",
+            "unit": "%",
+            "description": "Percent finer than No.200 (75 um). Wash loss MUST be added to dry-sieve pan to get true P200; sieving alone underestimates fines."
+          },
+          {
+            "name": "mass_balance_check",
+            "formula": "loss(%) = ( | M_total − ( Σ mass_retained[i] + mass_pan + wash_loss ) | / M_total ) × 100",
+            "unit": "%",
+            "description": "QC reconciliation of all fractions vs starting mass. Compared against tolerance in Acceptance Criteria; blocks acceptance if exceeded."
+          },
+          {
+            "name": "fineness_modulus_FM",
+            "formula": "FM = ( Σ cumulative_percent_retained on the standard FM sieves ) / 100   over {No.100, No.50, No.30, No.16, No.8, No.4, 3/8\", 3/4\", 1½\", 3\", 6\"}",
+            "unit": "dimensionless",
+            "description": "Aggregate mode (C136). Fine-aggregate FM normally 2.3–3.1 (C33). Higher FM = coarser."
+          },
+          {
+            "name": "percent_gravel",
+            "formula": "%gravel = (% passing 75 mm − % passing No.4(4.75 mm))  ≈ 100 − P(No.4) − %cobbles  (soil mode: material between 75 mm and 4.75 mm)",
+            "unit": "%",
+            "description": "USCS fraction. Coarse fraction = material retained on No.200."
+          },
+          {
+            "name": "percent_sand",
+            "formula": "%sand = P(No.4 / 4.75 mm) − P(No.200 / 0.075 mm)",
+            "unit": "%",
+            "description": "USCS sand fraction (4.75 mm down to 0.075 mm)."
+          },
+          {
+            "name": "percent_fines (silt+clay)",
+            "formula": "%fines = P(No.200 / 0.075 mm);  %clay = P at 0.002 mm (from hydrometer);  %silt = %fines − %clay",
+            "unit": "%",
+            "description": "Fines = silt+clay. Silt/clay split at 0.002 mm requires hydrometer data."
+          },
+          {
+            "name": "D10 / D30 / D60 (and D15, D85)",
+            "formula": "Log-linear interpolation between bracketing points: log(D) = log(D_a) + (P − P_a)/(P_b − P_a) × ( log(D_b) − log(D_a) ),  then D = 10^log(D)",
+            "unit": "mm",
+            "description": "Particle size at which 10/30/60% is finer. D10 = effective size. Interpolated on the log particle-size axis."
+          },
+          {
+            "name": "coefficient_of_uniformity_Cu",
+            "formula": "Cu = D60 / D10",
+            "unit": "dimensionless",
+            "description": "Gradation spread. Well-graded gravel needs Cu ≥ 4; well-graded sand needs Cu ≥ 6 (with Cc 1–3)."
+          },
+          {
+            "name": "coefficient_of_curvature_Cc",
+            "formula": "Cc = (D30)² / ( D10 × D60 )",
+            "unit": "dimensionless",
+            "description": "Curve shape. Well-graded requires 1 ≤ Cc ≤ 3."
+          },
+          {
+            "name": "hydrometer_corrected_reading_Rc  [LEGACY D422 / 152H — VERIFY vs D7928]",
+            "formula": "Rc = R − composite_correction,  composite_correction = (meniscus Cm) + (zero/dispersant) ± (temperature)",
+            "unit": "g/L",
+            "description": "D422/152H. D7928 instead reads suspension density and computes mass of solids in suspension via the hydrometer calibration equation — replace before production."
+          },
+          {
+            "name": "effective_depth_L  [152H]",
+            "formula": "L = 16.29 − 0.164 × R   (cm)  [152H linear calibration; use the tabulated L–vs–R for the exact hydrometer]",
+            "unit": "cm",
+            "description": "Distance the measured layer has fallen at time t. Function of the (uncorrected) reading."
+          },
+          {
+            "name": "particle_diameter_D (Stokes)",
+            "formula": "D = K × √( L / t )  (mm),  K = √( 18·μ / ( g·(Gs − 1)·ρw ) );  full form D = √( 18·μ·L / ( g·(Gs − Gw)·ρw·t ) )",
+            "unit": "mm",
+            "description": "Stokes' law. K from temperature(μ)+Gs table (≈0.01134–0.01505; ~0.01340 at 20°C, Gs 2.65). t in min, L in cm."
+          },
+          {
+            "name": "percent_finer_hydrometer_P  [LEGACY D422 / 152H — VERIFY vs D7928]",
+            "formula": "P = ( a × Rc / Ws ) × 100,  a = (1.65·Gs) / ((Gs − 1)·2.65)  [a≈1.04@2.55, 1.02@2.60, 1.00@2.65, 0.99@2.70, 0.97@2.75, 0.96@2.80, 0.95@2.85]",
+            "unit": "%",
+            "description": "Percent of the sedimentation specimen finer than D. D7928 reformulates this around suspension density / calibrated mass of soil — flagged for replacement."
+          },
+          {
+            "name": "combined_percent_finer",
+            "formula": "P_combined = P_hydrometer × ( P200_of_total / 100 )",
+            "unit": "%",
+            "description": "Scales hydrometer percentages (which are % of the <No.200 specimen) back onto the whole-sample basis so sieve + hydrometer curves are continuous."
+          },
+          {
+            "name": "uscs_group_symbol_and_name",
+            "formula": "Decision tree on %fines, %gravel vs %sand of coarse fraction, Cu/Cc, and Atterberg limits vs A-line — see Acceptance Criteria for full rules (D2487)",
+            "unit": "symbol + text",
+            "description": "e.g. SW-SM 'well-graded sand with silt', CL 'lean clay'. Requires LL/PI when fines ≥ 5%."
+          },
+          {
+            "name": "aashto_group_classification",
+            "formula": "Group index + A-1..A-3 / A-4..A-7 from %passing No.10/40/200 and LL/PI (AASHTO M145 / T88)",
+            "unit": "symbol",
+            "description": "Optional parallel AASHTO classification for roadway/subgrade work."
+          },
+          {
+            "name": "envelope_compliance[i]",
+            "formula": "PASS if spec_min[i] ≤ P_i ≤ spec_max[i] for every sieve i; else FAIL with per-sieve deviation = P_i − nearest_limit",
+            "unit": "boolean + %",
+            "description": "Aggregate accept/reject vs the selected gradation band. Drives the pass/fail stamp on the certificate."
+          }
+        ],
+        "curves": [
+          {
+            "name": "Grain-Size Distribution (Gradation) Curve",
+            "xAxis": "Particle diameter D (mm) — DESCENDING left→right (coarse to fine)",
+            "yAxis": "Percent passing / percent finer (%) — linear 0–100",
+            "scale": "X = logarithmic (base-10); Y = linear. Semi-log plot. Overlay vertical fraction boundaries: cobble|gravel = 75 mm, gravel|sand = 4.75 mm (No.4), sand|fines = 0.075 mm (No.200), silt|clay = 0.002 mm.",
+            "notes": "The primary scientific curve. Continuous across the sieve range and (if run) the hydrometer range using combined_percent_finer. Mark D10/D30/D60 with drop-lines. Steep/uniform curve = poorly graded; flat/wide = well graded; flat-then-steep = gap graded. Show fraction-boundary shading."
+          },
+          {
+            "name": "Specification Gradation Envelope overlay (Aggregate mode)",
+            "xAxis": "Particle diameter / sieve size (mm), log scale",
+            "yAxis": "Percent passing (%), linear 0–100",
+            "scale": "Semi-log, same axes as the gradation curve",
+            "notes": "Up to 3 spec bands drawn as upper/lower limit lines (or shaded band). Sample curve must stay inside; out-of-band sieves highlighted. GEOSYSTEM offers optional vertical range bars per sieve."
+          },
+          {
+            "name": "0.45-Power Maximum-Density (FHWA) chart — optional, asphalt/aggregate",
+            "xAxis": "Sieve size raised to the 0.45 power",
+            "yAxis": "Percent passing (%), linear",
+            "scale": "x' = (opening_mm)^0.45; maximum-density line is straight from origin to NMAS point",
+            "notes": "Optional alternate gradation chart used in HMA/aggregate mix design to judge nearness to maximum density. GEOSYSTEM supports .45-power, Phi/Wentworth and probability scales."
+          }
+        ],
+        "acceptanceCriteria": "PASS/FAIL IS DRIVEN BY A SPECIFICATION GRADATION ENVELOPE, NOT BY THE TEST ALONE. (A) AGGREGATE accept/reject: for every sieve, spec_min ≤ percent_passing ≤ spec_max against the selected band (e.g. ASTM C33 fine/coarse, or a base-course/sub-base band). Any sieve outside its band = FAIL (report per-sieve deviation). Fine aggregate FM must also fall ~2.3–3.1 (C33) and not vary >0.20 from the design FM. (B) USCS GROUP SYMBOL (ASTM D2487) — full decision logic: Step 1 coarse vs fine — if P(No.200) < 50% → COARSE-GRAINED, else FINE-GRAINED. Step 2 (coarse) gravel vs sand — if >50% of the COARSE fraction (material retained on No.200) is retained on No.4 → GRAVEL (G), else SAND (S). Step 3 fines content of the whole sample: <5% fines = clean → GW if Cu≥4 AND 1≤Cc≤3 else GP (gravels); SW if Cu≥6 AND 1≤Cc≤3 else SP (sands). >12% fines → use Atterberg limits on the minus-No.40: GM/SM if PI<4 OR plots below A-line; GC/SC if PI>7 AND on/above A-line; GC-GM/SC-SM if 4≤PI≤7 and above A-line. 5–12% fines = BORDERLINE → dual symbol (GW-GM, GW-GC, GP-GM, GP-GC, SW-SM, SW-SC, SP-SM, SP-SC). Step 4 (fine-grained) inorganic: A-line PI = 0.73·(LL−20); U-line (upper bound) PI = 0.9·(LL−8); CL if LL<50 and PI>7 and on/above A-line; ML if LL<50 and (PI<4 or below A-line); CL-ML if 4≤PI≤7 and on/above A-line; CH if LL≥50 and on/above A-line; MH if LL≥50 and below A-line; OL/OH if organic (LL ratio oven-dried/not-dried < 0.75). Group NAMES per D2487 tables (add gravel/sand modifiers and 'with gravel/sand' when ≥15%). NUMERIC QC GATES (block use if failed): (1) Mass balance — C136/T27: total mass after sieving within 0.3% of original dry mass, else repeat [CONFIDENT]; the D6913 SOIL mass-balance tolerance is a separate value — FLAG: VERIFY against purchased D6913 text, do not reuse 0.3%. (2) Sieving adequacy — C136: continue shaking until <0.5% by mass of a sieve's residue passes during 1 additional minute of hand sieving [CONFIDENT]. (3) Sieve overload — max mass retained per sieve depends on opening size and frame (8-in vs 12-in); app must warn on overload — FLAG: VERIFY exact per-sieve limits from C136 Table/E11, do not fabricate. (4) Minimum specimen mass by nominal max size (C117/T11: ≤4.75 mm→300 g; 9.5 mm→1000 g; 19.0 mm→2500 g; 37.5 mm or larger→5000 g; intermediate NMAS → use next-larger row; C136 fine agg min 500 g if ≥85% finer than No.4) — if NMAS not listed use next larger. (5) D6913 specimen mass scales with max particle size — FLAG: VERIFY exact D6913 minimums. Hydrometer: D7928 governs (NOT the D422 a-factor math shown) — FLAG the legacy Rc/a/L/K equations for replacement with the D7928 hydrometer-calibration / suspension-mass method before production use.",
+        "reportSections": [
+          "Header — lab identity (Juhood Pro Ltd / شركة جهود برو), accreditation, logo, report no., issue date, page x/y",
+          "Sample & project identification — client, project, source/borehole + depth, sample ID, date sampled/received/tested, material description, NMAS",
+          "Test method & standard declaration — ASTM D6913 (Method A/B) / C136 / D7928 / AASHTO T27-T11; specimen prep (moist/air-dry/oven-dry); deviations",
+          "Sieve data table — sieve mm + US label | mass retained (g) | % retained | cumulative % retained | % passing; plus pan and total",
+          "Wash / fines table — original dry mass, washed dry mass, % finer than No.200 by washing (C117/T11)",
+          "Hydrometer data table (if run) — elapsed time, temperature, raw reading, corrected reading, effective depth L, Stokes diameter D, % finer (combined)",
+          "Grain-Size Distribution curve — semi-log, with fraction boundaries, D10/D30/D60 drop-lines, and spec envelope overlay",
+          "Computed gradation parameters — D10/D30/D60 (+D15/D85), Cu, Cc, % gravel / % sand / % silt / % clay, fineness modulus",
+          "Classification block — USCS group symbol + group name (D2487) and/or AASHTO group + group index; reference LL/PI used",
+          "Specification compliance / acceptance — per-sieve band check, PASS/FAIL verdict, FM check, out-of-band callouts",
+          "QC checks — mass-balance reconciliation %, sieving-adequacy confirmation, overload flags, specimen-mass adequacy",
+          "Remarks / observations — anomalies, retests, non-conformances",
+          "Signatures & certification — tested by / checked by / approved by; equipment calibration IDs; QR verification code + lab stamp (Juhood Pro public verify page)"
+        ],
+        "geosystemFeatures": "GEOSYSTEM GrainSize / GS5 (and LabSuite 4) — closest commercial reference. INPUT: separate data-entry fields for sieve vs hydrometer test date/technician/remarks; pre-populated standard sieve-nest lists; sieve weights optionally entered in pounds down to the first sample split then grams afterward; multiple sample splits; hydrometer reading rows where temperature need only be re-entered when it changes from the previous row; a 'weight check' reconciling total retained mass vs original sample. COMPUTED: percentage diameters D10/D30/D60; uniformity Cu and curvature Cc; fineness modulus; fractional components (% cobbles, gravel, sand, silt, clay); Folk & Ward statistics (mean & median diameter, sorting, skewness, kurtosis); sand sorting factor/coefficient. CURVES: composite particle-size distribution built from BOTH sieve and hydrometer tests; selectable scales — semi-log, Wentworth (Phi), 0.45-power, log(size)-vs-probability, linear; percent-coarser chart (100% coarser at top); a particle-distribution math model that smooths humps/dips in the composite curve. REPORTS: chart report forms with the gradation curve; data-summary report with per-sieve 'percent of fines' columns; UP TO THREE specification envelopes per test with optional vertical range bars; colored-curve option; separate margin settings for PDF vs printed output. STANDARDS SUPPORTED: ASTM C136, C117, D1140, D6913, D7928, D422 (retired); AASHTO T11, T27, T88, T311; plus AS 1726, 1141.11/12, 1289.3.6.1. IMPLICATION: match the dual sieve+hydrometer composite curve, the up-to-3 spec-envelope overlay with per-sieve range bars, the weight-check reconciliation, and selectable chart scales — validates our dual-mode (soil USCS + aggregate FM/envelope) design.",
+        "sources": [
+          "https://www.geosystemsoftware.com/products/gs5/index.html — GEOSYSTEM GrainSize/GS5 product page (input fields, computed properties, curves, reports, standards)",
+          "https://geosystemsoftware.com/products/labsuite4/index.html — GEOSYSTEM LabSuite 4 (grain size + classification suite)",
+          "https://blog.certifiedmtp.com/astm-d6913-soil-particle-size-distribution-analysis/ — ASTM D6913 overview (Method A vs B, sieve range, specimen prep)",
+          "https://www.appliedtesting.com/standards/astm-d6913-particle-size-distribution-gradation-of-soils-using-sieve-analysis — ASTM D6913 scope",
+          "https://www.prodyogi.com/2021/08/sieve-analysis-of-aggregates-grading.html — ASTM C136 percent retained / cumulative / passing / fineness modulus formulas + worked example",
+          "https://www.appliedtesting.com/standards/astm-c136-sieve-analysis-of-fine-and-coarse-aggregates — ASTM C136 scope + FM range",
+          "https://theconstructor.org/geotechnical/uniformity-coefficient-cu-coefficient-curvature-cc-soil/34505/ — Cu = D60/D10, Cc = D30²/(D10·D60), D10/D30/D60 definitions",
+          "https://www.geocalc.app/uscsClassifier-theory — USCS / ASTM D2487 full decision logic, A-line PI=0.73(LL−20), U-line PI=0.9(LL−8), Cu/Cc thresholds, fines 5/12% rules",
+          "https://www.txdot.gov/manuals/brg/geo_lrfd/chapter-4-/soil-and-bedrock-logging-/unified-soil-classification-system--astm-d2487-.html — USCS group symbols reference",
+          "https://www.transcalc.com/aashtot27sieveanalysisaggregates — AASHTO T27/T11 formulas (percent finer than No.200 = ((B−C)/B)×100)",
+          "https://www.transcalc.com/aashtot11washsieving — AASHTO T11 sample-size table by nominal max size + wash formula",
+          "https://www.in.gov/indot/div/mt/aashto/testmethods/aashto_t27.pdf — AASHTO T27 (nearest-0.1% reporting, percentages on total dry mass basis)",
+          "https://uta.pressbooks.pub/soilmechanics/chapter/hydrometer-analysis/ — hydrometer analysis equipment, dispersant, Stokes law, reading schedule",
+          "https://www.geoengineer.org/education/laboratory-testing/step-by-step-guide-for-grain-size-analysis — combined sieve+hydrometer workflow, L=16.29−0.164R, D=K√(L/t), P=(a·Rc/Ws)·100 (legacy D422/152H)",
+          "https://www.dot.ny.gov/divisions/engineering/technical-services/technical-services-repository/GTM-13b.pdf — NY DOT GTM-13b hydrometer test method (K, L, a-factor tables)",
+          "https://www.humboldtmfg.com/blog/d6913-and-d7928-replace-d422-particle-size-analysis — D422 withdrawn, replaced by D6913 + D7928; D7928 uses calibration equation (no companion cylinder)",
+          "https://www.appliedtesting.com/standards/astm-d7928-particle-size-distribution-gradation-fine-grained-soil-sedimentation-hydrometer-analysis — ASTM D7928 scope (≥0.2 µm, density-of-suspension method)",
+          "https://www.globalgilson.com/blog/sieve-sizes — ASTM E11 standard sieve sizes (mm vs US No.)",
+          "https://elementaryengineeringlibrary.com/civil-engineering/soil-mechanics/particle-size-distribution-curve/ — gradation curve axes/log scale, well/poorly/gap-graded interpretation"
+        ]
+      },
+      {
+        "test": "Atterberg Limits (Liquid Limit LL, Plastic Limit PL, Plasticity Index PI) with soil classification per USCS (ASTM D2487) and AASHTO (M145). Determines the water contents bounding the plastic state of the fine fraction (passing the 0.425 mm / No. 40 sieve), then classifies the soil by combining LL/PI with gradation data. This is a characterization test — it has NO intrinsic pass/fail; pass/fail is imposed by the project specification, while D4318 only defines test-validity/repeatability criteria.",
+        "standards": [
+          "ASTM D4318-17e1 — Standard Test Methods for Liquid Limit, Plastic Limit, and Plasticity Index of Soils (Method A multipoint, Method B one-point; wet/dry prep)",
+          "ASTM D2487-17 — Classification of Soils for Engineering Purposes (Unified Soil Classification System, USCS)",
+          "ASTM D2216 — Laboratory Determination of Water (Moisture) Content of Soil and Rock by Mass (referenced for water-content computation)",
+          "ASTM D2488 — Description and Identification of Soils (Visual-Manual, companion to D2487)",
+          "AASHTO M145 — Classification of Soils and Soil-Aggregate Mixtures for Highway Construction Purposes (groups A-1 to A-7 + Group Index)",
+          "AASHTO T89 — Determining the Liquid Limit of Soils (AASHTO equivalent of LL)",
+          "AASHTO T90 — Determining the Plastic Limit and Plasticity Index of Soils",
+          "ASTM D427 / D4943 — Shrinkage Limit (optional companion limit)"
+        ],
+        "inputFields": [
+          {
+            "name": "sample_id",
+            "description": "Lab sample / boring-depth identifier",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "project_no, client, location, boring/depth",
+            "description": "Job header metadata",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "technician",
+            "description": "Operator who ran the test",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "test_date",
+            "description": "Date of test",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "prep_method",
+            "description": "Specimen prep: Procedure 1 = Wet, Procedure 2 = Dry (dry prep can lower LL/PI; must be reported)",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "ll_method",
+            "description": "Method A = Multipoint (>=3 trials) or Method B = One-point",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "material_fraction",
+            "description": "Test performed on fraction passing 0.425 mm (No. 40) sieve",
+            "group": "Sample & Header"
+          },
+          {
+            "name": "grooving_tool / device_check",
+            "description": "Casagrande device base-hardness & drop-height calibration (drop = 10.0 +/- 0.2 mm); grooving tool flat (ASTM) profile",
+            "group": "Apparatus / QA"
+          },
+          {
+            "name": "LL_trial[i].blows_N",
+            "unit": "blows (count)",
+            "description": "Number of drops of the cup to close the 13 mm groove length for trial i. Multipoint: 3+ trials with N in 15-35 bracketing 25 (e.g. 25-35, 20-30, 15-25). One-point: N in 20-30.",
+            "group": "Liquid Limit"
+          },
+          {
+            "name": "LL_trial[i].m_container",
+            "unit": "g",
+            "description": "Mass of empty moisture container/tare",
+            "group": "Liquid Limit"
+          },
+          {
+            "name": "LL_trial[i].m_wet_plus_container",
+            "unit": "g",
+            "description": "Mass of wet soil + container",
+            "group": "Liquid Limit"
+          },
+          {
+            "name": "LL_trial[i].m_dry_plus_container",
+            "unit": "g",
+            "description": "Mass of oven-dry soil + container (dried 110 +/- 5 C)",
+            "group": "Liquid Limit"
+          },
+          {
+            "name": "PL_trial[j].m_container",
+            "unit": "g",
+            "description": "Tare mass for plastic-limit thread specimen (>=2 trials)",
+            "group": "Plastic Limit"
+          },
+          {
+            "name": "PL_trial[j].m_wet_plus_container",
+            "unit": "g",
+            "description": "Mass of wet crumbled 3.2 mm (1/8 in) threads + container",
+            "group": "Plastic Limit"
+          },
+          {
+            "name": "PL_trial[j].m_dry_plus_container",
+            "unit": "g",
+            "description": "Mass of oven-dry threads + container",
+            "group": "Plastic Limit"
+          },
+          {
+            "name": "w_natural",
+            "unit": "%",
+            "description": "Natural / in-situ water content (per ASTM D2216), used for Liquidity & Consistency Index",
+            "group": "Optional / In-situ"
+          },
+          {
+            "name": "pct_passing_No200",
+            "unit": "%",
+            "description": "Fines = % passing 0.075 mm (No.200). From sieve/hydrometer test. REQUIRED for both USCS and AASHTO classification.",
+            "group": "Gradation feed (from sieve test)"
+          },
+          {
+            "name": "pct_passing_No40",
+            "unit": "%",
+            "description": "% passing 0.425 mm (No.40). Required for AASHTO table.",
+            "group": "Gradation feed (from sieve test)"
+          },
+          {
+            "name": "pct_passing_No10",
+            "unit": "%",
+            "description": "% passing 2.00 mm (No.10). Required for AASHTO table.",
+            "group": "Gradation feed (from sieve test)"
+          },
+          {
+            "name": "pct_passing_No4",
+            "unit": "%",
+            "description": "% passing 4.75 mm (No.4). Splits gravel vs sand for USCS coarse soils.",
+            "group": "Gradation feed (from sieve test)"
+          },
+          {
+            "name": "D10, D30, D60",
+            "unit": "mm",
+            "description": "Particle diameters at 10/30/60% passing, from grain-size curve. Needed for Cu, Cc (USCS clean coarse soils).",
+            "group": "Gradation feed (from sieve test)"
+          },
+          {
+            "name": "is_organic / organic_LL_ratio",
+            "description": "Organic flag: ratio (oven-dried LL / not-dried LL) < 0.75 => organic (OL/OH); supports D2487 organic split",
+            "group": "Gradation feed / organic"
+          },
+          {
+            "name": "spec_max_LL, spec_max_PI, spec_min_PI",
+            "unit": "%",
+            "description": "Configurable PROJECT-specification limits (e.g. base/subbase PI<=6, LL<=25). Drive the pass/fail flag.",
+            "group": "Specification limits"
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "w_i (water content per trial)",
+            "formula": "w_i = (m_wet_plus_container - m_dry_plus_container) / (m_dry_plus_container - m_container) x 100",
+            "unit": "%",
+            "description": "Mass of pore water divided by mass of oven-dry soil, x100. Applied to every LL and PL trial."
+          },
+          {
+            "name": "LL (Method A, multipoint via flow curve)",
+            "formula": "Fit flow line w = a + b*log10(N) by least squares (w arithmetic, N log). LL = a + b*log10(25) = w at N=25 blows. >=3 trials, N in 15-35.",
+            "unit": "%",
+            "description": "Liquid limit = water content at 25 blows read from the best-fit flow line. Report to nearest whole number."
+          },
+          {
+            "name": "LL (Method B, one-point)",
+            "formula": "LL = w_N * (N/25)^0.121  ==  LL = k * w_N , with k(N): 20=0.974, 21=0.979, 22=0.985, 23=0.990, 24=0.995, 25=1.000, 26=1.005, 27=1.009, 28=1.014, 29=1.018, 30=1.022 (k at N=20 cited as 0.973-0.974 across sources)",
+            "unit": "%",
+            "description": "Single trial with N in 20-30; average of two specimens at same blow count recommended. Report to nearest whole number."
+          },
+          {
+            "name": "Flow Index FI",
+            "formula": "FI = (w1 - w2) / log10(N2/N1)  = -slope b of the flow line (water content change per one log-cycle of blows)",
+            "unit": "% per log-cycle",
+            "description": "Slope of the flow curve; measures how rapidly consistency changes with blow count."
+          },
+          {
+            "name": "PL (Plastic Limit)",
+            "formula": "PL = average of w_j over PL trials (threads rolled to 3.2 mm dia until crumbling). Two trials should agree closely.",
+            "unit": "%",
+            "description": "Report to nearest whole number."
+          },
+          {
+            "name": "PI (Plasticity Index)",
+            "formula": "PI = LL - PL",
+            "unit": "%",
+            "description": "If PL >= LL, or LL or PL cannot be determined, report soil as NP (Nonplastic) and PI is not reported as a number. Report to nearest whole number."
+          },
+          {
+            "name": "Toughness Index Tw",
+            "formula": "Tw = PI / FI",
+            "unit": "dimensionless",
+            "description": "Optional consistency descriptor."
+          },
+          {
+            "name": "Liquidity Index LI",
+            "formula": "LI = (w_natural - PL) / PI",
+            "unit": "dimensionless",
+            "description": "In-situ state: LI<0 brittle/semisolid; 0-1 plastic; >1 near liquid. Requires natural water content."
+          },
+          {
+            "name": "Consistency Index Ic",
+            "formula": "Ic = (LL - w_natural) / PI  = 1 - LI",
+            "unit": "dimensionless",
+            "description": "Stiffness indicator; Ic>1 stiff/hard, Ic<0 liquid state."
+          },
+          {
+            "name": "USCS Activity A",
+            "formula": "A = PI / (% clay-size < 0.002 mm)",
+            "unit": "dimensionless",
+            "description": "Optional (needs hydrometer clay %): A<0.75 inactive, 0.75-1.25 normal, >1.25 active."
+          },
+          {
+            "name": "A-line / U-line position",
+            "formula": "A-line: PI_A = 0.73*(LL - 20). U-line: PI_U = 0.9*(LL - 8). Soil is on/above A-line if PI >= PI_A.",
+            "unit": "% (PI)",
+            "description": "A-line separates clays (C, on/above) from silts/organics (M/O, below). U-line is the empirical upper bound (data above it should be rechecked)."
+          },
+          {
+            "name": "USCS group symbol & name (ASTM D2487)",
+            "formula": "IF fines(<No.200) >= 50% => FINE-GRAINED: if LL>=50 -> H (high), else L (low). Inorganic: C if PI>=4 AND on/above A-line (CL or CH); M if PI<4 OR below A-line (ML or MH). CL-ML dual zone when 4<=PI<=7 AND on/above A-line. Organic (LL_ratio<0.75): OL (LL<50) / OH (LL>=50). Pt for peat. | ELSE COARSE-GRAINED: gravel if %gravel(retained No.4) > %sand, else sand. Clean (fines<5%): well-graded if Cu>=4(gravel)/6(sand) AND 1<=Cc<=3 -> GW/SW, else GP/SP. With fines>12%: GM/SM if below A-line or PI<4; GC/SC if on/above A-line & PI>=7; GC-GM/SC-SM in CL-ML zone. Fines 5-12% => DUAL symbol e.g. SP-SM, SW-SC, GP-GC.",
+            "description": "Full decision tree combining the plasticity chart with gradation. Outputs symbol (e.g. CL, SC, GP-GM) + group name (e.g. 'Lean clay', 'Clayey sand', 'Poorly graded gravel with silt')."
+          },
+          {
+            "name": "AASHTO group (M145)",
+            "formula": "Granular if fines(No.200)<=35%: A-1-a, A-1-b, A-3, A-2-4/5/6/7 per sieve+PI. Silt-clay if fines>35%: A-4/A-5 (silt: A-4 if LL<=40, A-5 if LL>40, PI<=10); A-6/A-7 (clay: A-6 if LL<=40, A-7 if LL>40, PI>=11). A-7-5 if PI <= LL-30; A-7-6 if PI > LL-30.",
+            "description": "Highway subgrade classification. Output group code + subgrade rating (excellent/good to fair/poor)."
+          },
+          {
+            "name": "AASHTO Group Index GI",
+            "formula": "GI = (F - 35)*[0.2 + 0.005*(LL - 40)] + 0.01*(F - 15)*(PI - 10), where F = % passing No.200. For A-2-6/A-2-7 use ONLY partial PI term: GI = 0.01*(F - 15)*(PI - 10). Round to nearest whole number; if negative report 0.",
+            "description": "Reported in parentheses, e.g. A-6(9). GI=0 => good subgrade; GI>=20 => very poor."
+          },
+          {
+            "name": "Specification PASS/FAIL flag",
+            "formula": "PASS if (LL <= spec_max_LL) AND (PI <= spec_max_PI) AND (PI >= spec_min_PI) for all defined limits; else FAIL. Limits are project-configurable (test itself has no intrinsic pass/fail).",
+            "description": "Only the project spec defines acceptance; e.g. base/subbase commonly PI<=6 & LL<=25 (ASTM D1241 / agency dependent)."
+          }
+        ],
+        "curves": [
+          {
+            "name": "Flow Curve (Liquid Limit determination)",
+            "xAxis": "Number of blows N (count)",
+            "yAxis": "Water content w (%)",
+            "scale": "X-axis LOGARITHMIC (log10), typically 10-100 blows; Y-axis ARITHMETIC. Best-fit straight 'flow line' through >=3 trial points; LL read at N=25 (vertical reference line at 25 blows).",
+            "notes": "Only drawn for Method A (multipoint). The line's slope is the Flow Index FI. LL = w at N=25. Points should bracket 25 with N in 15-35."
+          },
+          {
+            "name": "Plasticity Chart (USCS / Casagrande)",
+            "xAxis": "Liquid Limit LL (%), 0 to 100",
+            "yAxis": "Plasticity Index PI (%), 0 to 60",
+            "scale": "Both axes ARITHMETIC. Fixed reference lines: A-line PI=0.73(LL-20) (kinks: horizontal PI=4 for LL<25.5); U-line PI=0.9(LL-8); vertical LL=50 boundary; CL-ML hatched zone (PI 4-7 on A-line). Plot the (LL,PI) point and shade zones CL/CH/ML/MH/OL/OH.",
+            "notes": "The load-bearing classification chart for fine-grained soils. Point above A-line & LL<50 => CL; above & LL>=50 => CH; below A-line LL<50 => ML/OL; below & LL>=50 => MH/OH; PI 4-7 + above A-line => CL-ML."
+          },
+          {
+            "name": "AASHTO classification chart (optional)",
+            "xAxis": "Liquid Limit LL (%)",
+            "yAxis": "Plasticity Index PI (%)",
+            "scale": "Arithmetic. Zones for A-4/A-5/A-6/A-7 with the PI=LL-30 boundary line separating A-7-5 from A-7-6.",
+            "notes": "Companion graphic when reporting AASHTO group; not required by D4318 but standard in lab reports."
+          }
+        ],
+        "acceptanceCriteria": "THREE DISTINCT LAYERS — do not conflate. (1) TEST-VALIDITY (internal, from ASTM D4318): Multipoint LL needs >=3 trials with N in 15-35 bracketing 25 (groups ~25-35, 20-30, 15-25); groove must close over 13 mm by flow not slippage; flow line must be a straight least-squares fit. One-point LL: single (or duplicate) trial with N in 20-30. PL: mean of >=2 trials that agree (threads at exactly 3.2 mm crumbling). Casagrande drop height 10.0 +/- 0.2 mm, hard rubber base. (2) PROJECT-SPECIFICATION LIMITS — this is where real pass/fail lives, and it is CONFIGURABLE per job/agency, NOT defined by the test: e.g. road base/subbase aggregate commonly capped at PI <= 6 and LL <= 25 (ASTM D1241; Saudi MOT/MOMRAH and other agencies set their own caps); structural fill / select material specs set their own LL & PI maxima. The calc module must store spec_max_LL, spec_max_PI, spec_min_PI as editable fields and flag PASS/FAIL against them. (3) PRECISION (D4318 published statements): single-operator and multilaboratory standard deviations are tabulated in the standard for LL and PI — use to set acceptable repeat-test tolerance. REPORTING RULES: LL, PL, PI reported as whole numbers; report NP (Nonplastic) when PL >= LL or when LL or PL cannot be determined; always report prep method (wet vs dry) since dry prep can reduce LL/PI.",
+        "geosystemFeatures": "GEOSYSTEM CL-Suite 5 (Classification Suite) handles Atterberg + classification as follows. STANDARDS: ASTM D4318, AASHTO T89 & T90, plus Australian AS 1289.3.x; natural moisture per ASTM D2216. INPUT/DATA ENTRY: raw moisture-content data (container/wet/dry masses) and blow counts entered per trial; supports BOTH multipoint and one-point liquid limits; separate date/technician/remarks fields (shared with the sieve & hydrometer entry screens since gradation feeds classification). COMPUTED PROPERTIES: LL, PL, PI, Liquidity Index, and natural water content auto-calculated from the raw data. CLASSIFICATION ENGINES (automatic): USCS (ASTM D2487), AASHTO M145 / ASTM D3282, USDA textural, Burmister, AS 1726, plus downloadable State-DOT variants. CURVES/PLOTS: produces the flow curve for LL, the USCS plasticity chart, and a USDA textural-triangle report. REPORT/OUTPUT: Atterberg limits report with calculated indices and the classification symbol/name; exportable to PDF and XML. TAKEAWAYS FOR OUR BUILD: (a) treat gradation (No.200/No.40/No.10/No.4, Cu, Cc) as a shared input feeding classification; (b) offer multipoint AND one-point LL; (c) auto-derive Liquidity Index from natural moisture; (d) bundle multiple classification systems but default to USCS + AASHTO for KSA; (e) export PDF + a structured data format (XML/JSON).",
+        "reportSections": [
+          "Header: lab identity (Juhood Pro), project/client, sample & boring/depth ID, sampling & test dates, technician, reviewer/approver",
+          "Test methods & standards used (D4318 Method A/B, prep procedure wet/dry, D2487, M145)",
+          "Liquid Limit data table: per-trial blows N, container/wet/dry masses, computed water content",
+          "Flow curve plot (w vs log N) with fitted flow line, LL marked at N=25, Flow Index",
+          "Plastic Limit data table: per-trial masses & water contents, averaged PL",
+          "Results summary box: LL, PL, PI (whole numbers) or NP",
+          "Atterberg-derived indices: Flow Index, Liquidity Index, Consistency Index, Activity (if clay% available)",
+          "Plasticity chart with plotted (LL,PI) point, A-line and U-line, USCS zone shading",
+          "Gradation summary feeding classification: % passing No.4/10/40/200, Cu, Cc",
+          "USCS classification: group symbol + group name (ASTM D2487)",
+          "AASHTO classification: group + Group Index in parentheses + subgrade rating (M145)",
+          "Specification compliance: project limits vs measured LL/PI with PASS/FAIL flag",
+          "Remarks / observations (e.g. dry-prep note, organic content, atypical behavior)",
+          "Certification block: signatures, lab accreditation, QR/barcode for public verification, issue date"
+        ],
+        "sources": [
+          "https://www.geosystemsoftware.com/products/clsuite5/index.html",
+          "https://store.astm.org/standards/d4318",
+          "https://www.appliedtesting.com/standards/astm-d4318-liquid-limit-plastic-limit-and-plasticity-index-of-soils",
+          "https://ensayosdelaboratoriosuelos.wordpress.com/wp-content/uploads/2015/12/doe-023-astm-d-4318-05-standard-test-methods-for-liquid-limit-plastic-limit-and-plastic-index-of-soils-1.pdf",
+          "https://www.appliedtesting.com/standards/astm-d2487-classification-of-soils-for-engineering-purposes-unified-soil-classification-system",
+          "https://www.txdot.gov/manuals/brg/geo_lrfd/chapter-4-/soil-and-bedrock-logging-/unified-soil-classification-system--astm-d2487-.html",
+          "https://www.researchgate.net/figure/Plasticity-chart-adapted-from-ASDM-D2487-The-A-line-PI-073LL-20-separates_fig3_359313240",
+          "https://www.appliedtesting.com/standards/aashto-m145-classification-of-soils-and-soil-aggregate-mixtures",
+          "https://www.transcalc.com/aashtom145soilclassify",
+          "https://en.wikipedia.org/wiki/AASHTO_Soil_Classification_System",
+          "https://www.aboutcivil.org/aashto-soil-classification-system"
+        ]
+      },
+      {
+        "test": "Moisture (Water) Content of Soil and Rock by Mass — ASTM D2216. Determines the ratio (as a percentage) of the mass of \"pore\"/free water in a material to the mass of the oven-dry solid particles. A representative moist specimen is weighed in a tared container, oven-dried at 110±5°C to constant mass, cooled (desiccator/lid), and re-weighed; the mass lost is the water mass. Two reporting tiers: Method A (water content to nearest 1%) and Method B (water content to nearest 0.1%). It is an index/measurement method (no intrinsic pass/fail), and is the building block consumed by nearly every other geotechnical test (Proctor, Atterberg, CBR, consolidation, density/unit-weight). For the Juhood Pro app this is a high-frequency, multi-row calc module: a technician enters several container determinations per sample and the app computes w% per determination plus the average. Implementation note: the calc module must be reusable/embeddable inside other test modules (e.g., Proctor compaction points, Atterberg LL/PL trials) since each of those needs a D2216 moisture computation per point.",
+        "standards": [
+          "ASTM D2216-19 (and prior -05/-10) Standard Test Methods for Laboratory Determination of Water (Moisture) Content of Soil and Rock by Mass — primary method",
+          "ASTM D4959 — Water content by direct heating (alternative/field, for reference only)",
+          "ASTM D4643 — Water content by microwave oven (alternative/rapid, for reference only)",
+          "ASTM E145 — Specification for the drying oven (forced-draft) referenced by D2216 §6.1",
+          "ASTM D4753 — Specification/evaluation of balances (Class GP1/GP2) referenced by D2216 §6.2",
+          "ASTM D6026 — Guide on significant digits / reporting geotechnical data (referenced by §12.1.2)",
+          "ASTM D4220 — Practice for preserving and transporting soil samples (referenced by §7.1)",
+          "ASTM D2487/D2488 — USCS classification group symbol (referenced as a reporting item)",
+          "AASHTO T 265 — Equivalent water-content method (laboratory determination of moisture content of soils)"
+        ],
+        "inputFields": [
+          {
+            "name": "Project / Job No.",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Project or job reference for the sample"
+          },
+          {
+            "name": "Boring / Test Pit No.",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Boring or test-pit ID (§12.1.1)"
+          },
+          {
+            "name": "Sample No.",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Sample number (§12.1.1)"
+          },
+          {
+            "name": "Depth / Elevation",
+            "unit": "m",
+            "group": "Sample identification",
+            "description": "Depth or elevation of the sample"
+          },
+          {
+            "name": "Date sampled",
+            "unit": "date",
+            "group": "Sample identification",
+            "description": "Sampling date (water content should be done as soon as practicable, §7.2)"
+          },
+          {
+            "name": "Date tested",
+            "unit": "date",
+            "group": "Sample identification",
+            "description": "Test date"
+          },
+          {
+            "name": "Technician",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Operator who performed the determination"
+          },
+          {
+            "name": "Sample description / soil type",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Visual description; note if layered/multiple material types (§12.1.4)"
+          },
+          {
+            "name": "USCS classification group symbol",
+            "unit": "text",
+            "group": "Sample identification",
+            "description": "Optional USCS symbol per D2487/D2488 (reporting item)"
+          },
+          {
+            "name": "Max particle size (100% passing)",
+            "unit": "mm / sieve",
+            "group": "Specimen setup",
+            "description": "Governs minimum specimen mass per Table 1 (§8.2). Drives validity check."
+          },
+          {
+            "name": "Method (A or B)",
+            "unit": "enum A/B",
+            "group": "Specimen setup",
+            "description": "A = report w to nearest 1%; B = report w to nearest 0.1% (§1.7). Sets rounding + minimum mass column."
+          },
+          {
+            "name": "Drying temperature",
+            "unit": "°C",
+            "group": "Specimen setup",
+            "description": "Default 110±5°C; must be entered/flagged if different (§10.4, §12.1.5)"
+          },
+          {
+            "name": "Container (tin/can) No.",
+            "unit": "text",
+            "group": "Per-determination measurement",
+            "description": "Unique numbered container per determination (§10.1, Note 5). One row per determination."
+          },
+          {
+            "name": "Mass of container (tare), Mc",
+            "unit": "g",
+            "group": "Per-determination measurement",
+            "description": "Mass of clean dry container (and lid if used) (§10.1)"
+          },
+          {
+            "name": "Mass of container + wet specimen, Mcws",
+            "unit": "g",
+            "group": "Per-determination measurement",
+            "description": "Container + moist material, weighed before drying (§10.3)"
+          },
+          {
+            "name": "Mass of container + dry specimen, Mcds",
+            "unit": "g",
+            "group": "Per-determination measurement",
+            "description": "Container + oven-dried material after constant mass + cooling (§10.5). Symbol Mcs in §11.1 text."
+          },
+          {
+            "name": "Balance readability used",
+            "unit": "g",
+            "group": "Per-determination measurement",
+            "description": "Must satisfy §6.2: 0.01 g (Class GP1) for specimen ≤200 g; 0.1 g (Class GP2) for >200 g. Used for QC validation, not in the formula."
+          },
+          {
+            "name": "Material excluded (size & amount)",
+            "unit": "text/g",
+            "group": "QC / flags",
+            "description": "Note any oversize particle or material discarded from the specimen (§8.4, §12.1.6)"
+          },
+          {
+            "name": "Constant-mass confirmed",
+            "unit": "boolean",
+            "group": "QC / flags",
+            "description": "Confirmation that drying reached constant mass (successive mass change <~0.1% over >1 h, or overnight 12–16 h) (§10.4, Note 7)"
+          }
+        ],
+        "computedOutputs": [
+          {
+            "name": "Mass of water (per determination), Mw",
+            "formula": "Mw = Mcws - Mcds",
+            "unit": "g",
+            "description": "Mass of pore/free water lost on drying (§11.1)"
+          },
+          {
+            "name": "Mass of dry solids (per determination), Ms",
+            "formula": "Ms = Mcds - Mc",
+            "unit": "g",
+            "description": "Mass of oven-dry solid particles (§11.1)"
+          },
+          {
+            "name": "Water content (per determination), w",
+            "formula": "w = [(Mcws - Mcds) / (Mcds - Mc)] x 100 = (Mw / Ms) x 100",
+            "unit": "%",
+            "description": "Primary result. Round to nearest 1% (Method A) or 0.1% (Method B) per §1.7/§12.1.2."
+          },
+          {
+            "name": "Average water content, w_avg",
+            "formula": "w_avg = (1/n) * Σ w_i  for i = 1..n determinations",
+            "unit": "%",
+            "description": "Reported average over the n (typically 2–3) replicate determinations on the sample; apply Method A/B rounding to the average."
+          },
+          {
+            "name": "Dry specimen mass for partner test (optional)",
+            "formula": "Ms = M_total / (1 + w/100)",
+            "unit": "g",
+            "description": "Convenience output: back-calculate oven-dry mass from a known moist total mass and w (used when this module feeds Proctor/CBR/density modules)."
+          },
+          {
+            "name": "Minimum specimen mass required (validity)",
+            "formula": "lookup(Table 1; max_particle_size; Method) -> required_min_mass",
+            "unit": "g",
+            "description": "Required minimum moist specimen mass from §8.2 Table 1, by max particle size and chosen Method; compare to actual (Mcws - Mc)."
+          },
+          {
+            "name": "Specimen mass adequacy check",
+            "formula": "(Mcws - Mc) >= required_min_mass  ? PASS : FLAG(§8.3)",
+            "unit": "boolean",
+            "description": "Flags determinations below the §8.2 minimum; non-blocking but must be noted on the data sheet (§12.1.3)."
+          },
+          {
+            "name": "Balance adequacy check",
+            "formula": "readability <= (0.01 if (Mcws-Mc) <= 200 else 0.1)",
+            "unit": "boolean",
+            "description": "Validates balance readability per §6.2 (GP1/GP2)."
+          },
+          {
+            "name": "Replicate spread (QC)",
+            "formula": "Δw = max(w_i) - min(w_i)",
+            "unit": "%",
+            "description": "Internal QC indicator of agreement between replicate determinations (not an ASTM-specified limit)."
+          }
+        ],
+        "curves": [
+          {
+            "name": "None — scalar result (N/A)",
+            "xAxis": "N/A",
+            "yAxis": "N/A",
+            "scale": "N/A",
+            "notes": "ASTM D2216 produces a scalar water content (%) per determination plus an average; there is no plotted curve in the test itself. (When water content feeds a Proctor test, the curve belongs to D698/D1557 — dry density vs moisture — not to D2216.) An app may optionally show a small bar/scatter of replicate w_i values vs determination number purely as a QC visual, but this is not a standard-required curve."
+          }
+        ],
+        "reportSections": [
+          "Header / lab identity — Juhood Pro Ltd branding (navy #01122C + gold #C9A24B), logo, slogan «جودة نختبرها.. وثقة نبني عليها», jpro.sa, +966 55 929 9897, Dammam; standard reference 'ASTM D2216'",
+          "Sample identification — project/job no., boring/test-pit, sample no., depth, date sampled, date tested, technician, soil description, USCS symbol (§12.1.1)",
+          "Test conditions — Method (A/B), drying temperature (note if ≠110±5°C, §12.1.5), oven type, drying duration / constant-mass confirmation",
+          "Determination data table (one row per container) — Container No., Mc (g), Mcws (g), Mcds (g), Mw (g), Ms (g), w (%) — with Method A/B rounding",
+          "Result summary — average water content w_avg (%), replicate spread",
+          "QC / deviations notes — specimen below §8.2 minimum mass (§12.1.3), layered/multi-material specimen (§12.1.4), excluded oversize material size & amount (§12.1.6), any non-conformance to mass/balance/temperature requirements (§12.2)",
+          "Certification block — reviewed/approved by (Eng. Hamza Abu Turki / authorized signatory), signature, date, and QR/barcode linking to the public verification page (Juhood Pro requirement)"
+        ],
+        "acceptanceCriteria": "ASTM D2216 is a measurement/index method and defines NO intrinsic pass/fail or numeric acceptance threshold for water content itself. What it specifies are method-validity / QC criteria the app should enforce and flag: (1) Minimum specimen mass per §8.2 Table 1, by max particle size and chosen Method — e.g. 2 mm/No.10: 20 g (both methods); 4.75 mm/No.4: 100 g (B) / 20 g (A); 9.5 mm/3/8 in: 500 g (B) / 50 g (A); 19.0 mm/3/4 in: 2.5 kg (B) / 250 g (A); 37.5 mm/1½ in: 10 kg (B) / 1 kg (A); 75.0 mm/3 in: 50 kg (B) / 5 kg (A); intact rock min 500 g (§8.5). Specimens below minimum are allowed with discretion but MUST be noted (§8.3, §12.1.3). (2) Balance readability per §6.2: 0.01 g (Class GP1) for specimen ≤200 g, 0.1 g (Class GP2) for >200 g. (3) Oven 110±5°C (§6.1, §10.4); any other temperature must be noted (§12.1.5). (4) Constant mass = successive mass change <~0.1% over drying periods >1 h apart; typically overnight 12–16 h, ~4 h for sands in a forced-draft oven (Note 7). (5) Significant-digit reporting: nearest 1% (Method A) or 0.1% (Method B) (§1.7, §12.1.2). (6) No precision/bias statement exists in the standard (§13): 'test data on precision is not presented' and 'bias cannot be determined' — so no ASTM repeatability/reproducibility limits to enforce; replicate agreement is an internal lab-QC matter only. Project-level pass/fail (e.g., field moisture vs OMC for compaction acceptance, or moisture limits in a material spec) comes from the GOVERNING SPEC or the PARTNER TEST (e.g., D698/D1557 + project specification), NOT from D2216.",
+        "geosystemFeatures": "GEOSYSTEM CL-Suite 5 (Classification Suite) does not expose a standalone D2216 'Moisture Content' module with its own input tabs/curve/report in the public product page; instead it states that 'natural moisture contents are calculated via ASTM D2216' as an embedded computation that feeds its classification and Proctor workflows. This confirms the architectural pattern for Juhood Pro: moisture content is a shared, embedded calc consumed by other tests rather than a heavyweight standalone report. The CL-Suite/LabSuite/Enterprise product family structures the broader soil-lab test set as: Sieve & Hydrometer particle-size (ASTM D6913, D7928, D1140; AASHTO T27, T88, T311); Atterberg Limits (ASTM D4318; AASHTO T89/T90); Soil Classification — USCS (D2487), AASHTO M145, USDA, Burmister, AS 1726; Proctor compaction (LabSuite/Enterprise); Triaxial/Direct Shear/Unconfined Compression (Enterprise); Consolidation (CONS4 module); CBR (CBR4 module); R-value (RV3 module). Notable Proctor detail: GEOSYSTEM relabels the Proctor (CT216) abscissa to read 'Water adjustment' instead of 'Water content' — a UI/labeling nuance worth noting for the Proctor module, and a reminder that the moisture value computed here is the input that drives that compaction curve. Takeaway for implementation: build D2216 as a reusable per-determination moisture engine (Mc/Mcws/Mcds -> w%, average) that other Juhood Pro modules call, plus a light standalone report for as-received/natural moisture jobs.",
+        "sources": [
+          "https://www.geosystemsoftware.com/products/clsuite5/index.html — GEOSYSTEM CL-Suite 5 product structure; 'natural moisture contents are calculated via ASTM D2216'; Proctor abscissa note",
+          "ASTM D2216 full standard text (D2216-05/-10), extracted from PDF: https://fenix.ciencias.ulisboa.pt/downloadFile/844562369085584/D2216%20Laboratory%20Determination%20of%20Water%20Content.pdf — §6 apparatus, §8.2 Table 1, §10 procedure, §11.1 formula, §12 report, §13 precision",
+          "https://store.astm.org/d2216-19.html — current edition D2216-19 reference (Method A/B, scope)",
+          "https://matestlabs.com/test-standards/astm-d2216/ — apparatus and procedure summary",
+          "https://www.aldoa.com/blog/astm-d2216-moisture-content-test-procedure-formula-and-reporting-guide — formula and recorded-data summary (M/D/P notation)",
+          "https://www.appliedtesting.com/standards/astm-d2216-laboratory-determination-of-water-moisture-content-of-soil-and-rock-by-mass — scope/overview",
+          "Howard, A.K. (1989), 'Minimum Test Specimen Mass for Moisture Content Determination,' Geotechnical Testing Journal, ASTM, Vol.12 No.1 — basis for §8.2 Table 1 values"
+        ]
+      }
+    ],
+    "labWorkflow": null,
+    "missingFeatures": null,
+    "benchmark": null
+  }
+}
