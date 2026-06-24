@@ -123,3 +123,18 @@ v1→v4 admin system + unified app + Plate Load Test + Proctor Test. These are *
 3. CR/commercial data for invoices + ZATCA (VAT no., etc.).
 4. Any existing test data samples per test (to validate calculations).
 5. Concrete/asphalt test scope for phase 2.
+
+---
+
+## 10. Benchmark-driven additions (from `benchmark/benchmark.md` — research phase)
+Full research in `_spec_source/benchmark/` (`benchmark.md` master + `geosystem-research.json` 6 tests + `benchmark-supplement.md`). Key things to BUILD beyond the original ask:
+- **USCS (ASTM D2487) + AASHTO (M145) auto-classification** shared module (feeds Atterberg/sieve/Proctor/study).
+- **Multi-standard per test** (ASTM/BS/AASHTO/SBC) + **spec-envelope overlays** + pass/fail coloring.
+- **Consolidated geotechnical study (دراسة تربة)** report = multiple tests + bearing capacity + foundation recommendations (Hamza's «الدراسة»).
+- **Data hierarchy** project → borehole/location → sample → test → result/report (gINT/OpenGround pattern); extends current requests+samples+tests.
+- **SBC 303 (KSA):** compacted-fill chain (MDD/OMC → field density → **min RC% acceptance**) must be prominent; add flags/handling for **expansive, collapsible, sabkha** soils; cite SBC in reports.
+- **ZATCA Phase 2 e-invoicing:** invoices = UBL 2.1 XML + cryptographic stamp + UUID + QR + API clearance/reporting + 5-yr retention. Model the fields now; integrate in Phase 6 (needs ZATCA onboarding creds from Hamza).
+- **ISO 17025 readiness:** equipment + **calibration register** linked to results; method (standard+version) version-controlled & linked to each result; optional measurement uncertainty; competency/authorization via RBAC.
+- **GEOSYSTEM adoptions per test:** one-point LL/Proctor, omit-points, CBR zero/linearity correction + CBR@95%MDD + swell-time, AASHTO T224 rock correction, field-density project rollups/stats, concrete break-list + machine import + ACI 214/301/308 stats.
+- **Bilingual AR/EN reports + Hijri/Greg dates + SAR.**
+- Future modules (same framework): consolidation, shear/triaxial, R-value, LBR, **asphalt** (Marshall/extraction), boring logs/cross-sections.
