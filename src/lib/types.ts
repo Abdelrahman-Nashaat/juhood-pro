@@ -12,6 +12,11 @@ export type Borehole = Database["public"]["Tables"]["boreholes"]["Row"];
 export type ServiceRequest = Database["public"]["Tables"]["service_requests"]["Row"];
 export type Sample = Database["public"]["Tables"]["samples"]["Row"];
 export type Test = Database["public"]["Tables"]["tests"]["Row"];
+export type Equipment = Database["public"]["Tables"]["equipment"]["Row"];
+export type Calibration = Database["public"]["Tables"]["calibrations"]["Row"];
+export type TestEquipment = Database["public"]["Tables"]["test_equipment"]["Row"];
+export type TestLink = Database["public"]["Tables"]["test_links"]["Row"];
+export type CompanySettings = Database["public"]["Tables"]["company_settings"]["Row"];
 
 // ===== Financials =====
 export type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
@@ -33,6 +38,14 @@ export type RequestPriority = Database["public"]["Enums"]["request_priority"];
 export type SampleType = Database["public"]["Enums"]["sample_type"];
 export type SampleStatus = Database["public"]["Enums"]["sample_status"];
 export type TestStatus = Database["public"]["Enums"]["test_status"];
+
+// `test_key` is free text in the DB; this is the app-side closed set of built modules.
+export type TestKey =
+  | "moisture" | "proctor" | "sieve" | "atterberg"
+  | "field_density" | "cbr" | "plate_load" | "chemical";
+
+// Trust tier for any computed value (see the Formula Trust Model). Only Tier A may be certified.
+export type TrustTier = "A" | "B" | "C";
 export type InvoiceStatus = Database["public"]["Enums"]["invoice_status"];
 export type InstallmentStatus = Database["public"]["Enums"]["installment_status"];
 export type PaymentMethod = Database["public"]["Enums"]["payment_method"];
@@ -42,7 +55,7 @@ export type PermissionKey =
   | "requests.create" | "requests.edit" | "requests.delete"
   | "tests.enter" | "tests.review"
   | "reports.create" | "reports.edit" | "reports.delete" | "reports.approve"
-  | "clients.manage" | "projects.manage"
+  | "clients.manage" | "projects.manage" | "equipment.manage"
   | "finance.view" | "finance.manage"
   | "employees.manage" | "audit.view";
 
@@ -114,6 +127,28 @@ export const TEST_STATUS_AR: Record<TestStatus, string> = {
   rejected: "مرفوض",
 };
 
+export const TEST_KEY_AR: Record<TestKey, string> = {
+  moisture: "محتوى الرطوبة",
+  proctor: "اختبار الدك (بروكتور)",
+  sieve: "التحليل المنخلي (التدرّج الحبيبي)",
+  atterberg: "حدود أتربرغ",
+  field_density: "الكثافة الحقلية",
+  cbr: "نسبة تحمّل كاليفورنيا (CBR)",
+  plate_load: "اختبار تحميل الصفيحة",
+  chemical: "التحليل الكيميائي",
+};
+
+export const TEST_KEY_EN: Record<TestKey, string> = {
+  moisture: "Moisture Content",
+  proctor: "Proctor Compaction",
+  sieve: "Sieve Analysis",
+  atterberg: "Atterberg Limits",
+  field_density: "Field Density",
+  cbr: "California Bearing Ratio",
+  plate_load: "Plate Load Test",
+  chemical: "Chemical Analysis",
+};
+
 export const INVOICE_STATUS_AR: Record<InvoiceStatus, string> = {
   draft: "مسودة",
   issued: "صادرة",
@@ -177,4 +212,13 @@ export const CERTIFICATE_STATUS_TONE: Record<CertificateStatus, BadgeTone> = {
   valid: "success",
   revoked: "danger",
   superseded: "neutral",
+};
+
+export const TEST_STATUS_TONE: Record<TestStatus, BadgeTone> = {
+  pending: "neutral",
+  in_progress: "warning",
+  completed: "info",
+  reviewed: "gold",
+  approved: "success",
+  rejected: "danger",
 };

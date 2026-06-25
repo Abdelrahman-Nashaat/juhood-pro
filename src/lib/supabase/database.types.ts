@@ -139,6 +139,66 @@ export type Database = {
           },
         ]
       }
+      calibrations: {
+        Row: {
+          attachment_url: string | null
+          calibrated_at: string
+          calibrated_by: string | null
+          certificate_no: string | null
+          created_at: string
+          created_by: string
+          due_at: string | null
+          equipment_id: string
+          id: string
+          notes: string | null
+          result: string
+          updated_at: string
+        }
+        Insert: {
+          attachment_url?: string | null
+          calibrated_at: string
+          calibrated_by?: string | null
+          certificate_no?: string | null
+          created_at?: string
+          created_by?: string
+          due_at?: string | null
+          equipment_id: string
+          id?: string
+          notes?: string | null
+          result?: string
+          updated_at?: string
+        }
+        Update: {
+          attachment_url?: string | null
+          calibrated_at?: string
+          calibrated_by?: string | null
+          certificate_no?: string | null
+          created_at?: string
+          created_by?: string
+          due_at?: string | null
+          equipment_id?: string
+          id?: string
+          notes?: string | null
+          result?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calibrations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calibrations_equipment_id_fkey"
+            columns: ["equipment_id"]
+            isOneToOne: false
+            referencedRelation: "equipment"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificate_scans: {
         Row: {
           cert_number: string | null
@@ -371,6 +431,68 @@ export type Database = {
           },
         ]
       }
+      company_settings: {
+        Row: {
+          accreditation_no: string | null
+          address: string | null
+          cr_number: string | null
+          email: string | null
+          id: boolean
+          logo_url: string | null
+          name_ar: string
+          name_en: string | null
+          phone: string | null
+          report_footer_ar: string | null
+          slogan_ar: string | null
+          updated_at: string
+          updated_by: string | null
+          vat_number: string | null
+          website: string | null
+        }
+        Insert: {
+          accreditation_no?: string | null
+          address?: string | null
+          cr_number?: string | null
+          email?: string | null
+          id?: boolean
+          logo_url?: string | null
+          name_ar?: string
+          name_en?: string | null
+          phone?: string | null
+          report_footer_ar?: string | null
+          slogan_ar?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+          website?: string | null
+        }
+        Update: {
+          accreditation_no?: string | null
+          address?: string | null
+          cr_number?: string | null
+          email?: string | null
+          id?: boolean
+          logo_url?: string | null
+          name_ar?: string
+          name_en?: string | null
+          phone?: string | null
+          report_footer_ar?: string | null
+          slogan_ar?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vat_number?: string | null
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       counters: {
         Row: {
           scope: string
@@ -475,6 +597,71 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "employees_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipment: {
+        Row: {
+          category: string
+          code: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          id: string
+          location: string | null
+          manufacturer: string | null
+          model: string | null
+          name_ar: string
+          name_en: string | null
+          notes: string | null
+          requires_calibration: boolean
+          serial_no: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          code?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          location?: string | null
+          manufacturer?: string | null
+          model?: string | null
+          name_ar: string
+          name_en?: string | null
+          notes?: string | null
+          requires_calibration?: boolean
+          serial_no?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          code?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          location?: string | null
+          manufacturer?: string | null
+          model?: string | null
+          name_ar?: string
+          name_en?: string | null
+          notes?: string | null
+          requires_calibration?: boolean
+          serial_no?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipment_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "employees"
@@ -1164,6 +1351,88 @@ export type Database = {
           },
         ]
       }
+      test_equipment: {
+        Row: {
+          calibration_id: string | null
+          created_at: string
+          equipment_id: string
+          test_id: string
+        }
+        Insert: {
+          calibration_id?: string | null
+          created_at?: string
+          equipment_id: string
+          test_id: string
+        }
+        Update: {
+          calibration_id?: string | null
+          created_at?: string
+          equipment_id?: string
+          test_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_equipment_calibration_id_fkey"
+            columns: ["calibration_id"]
+            isOneToOne: false
+            referencedRelation: "calibrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "test_equipment_equipment_id_fkey"
+            columns: ["equipment_id"]
+            isOneToOne: false
+            referencedRelation: "equipment"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "test_equipment_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      test_links: {
+        Row: {
+          created_at: string
+          id: string
+          relation: string
+          source_test_id: string
+          test_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          relation: string
+          source_test_id: string
+          test_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          relation?: string
+          source_test_id?: string
+          test_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_links_source_test_id_fkey"
+            columns: ["source_test_id"]
+            isOneToOne: false
+            referencedRelation: "tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "test_links_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tests: {
         Row: {
           approved_at: string | null
@@ -1306,6 +1575,10 @@ export type Database = {
       current_employee_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
+      }
+      equipment_calibration_ok: {
+        Args: { p_equipment_id: string; p_on?: string }
+        Returns: boolean
       }
       gen_installments: {
         Args: {
@@ -1666,3 +1939,4 @@ export const Constants = {
     },
   },
 } as const
+

@@ -1,0 +1,16 @@
+import type { TestKey } from "@/lib/types";
+import type { TestDefinition } from "./types";
+import { moistureDefinition } from "./moisture";
+
+// Built modules only — a test_key absent here is not yet implemented/verified.
+// Definitions are type-erased into the registry (their concrete raw type is recovered
+// by parsing with `def.schema` before calling `def.calc`).
+export const TEST_REGISTRY: Partial<Record<TestKey, TestDefinition>> = {
+  moisture: moistureDefinition as unknown as TestDefinition,
+};
+
+export function getTestDefinition(key: string): TestDefinition | undefined {
+  return TEST_REGISTRY[key as TestKey];
+}
+
+export const BUILT_TEST_KEYS = Object.keys(TEST_REGISTRY) as TestKey[];

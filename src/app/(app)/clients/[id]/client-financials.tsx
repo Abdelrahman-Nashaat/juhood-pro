@@ -322,10 +322,13 @@ function PaymentDialog({
   const [method, setMethod] = React.useState<PaymentMethod>("bank_transfer");
   const [reference, setReference] = React.useState("");
 
-  React.useEffect(() => {
+  // When the dialog is (re)opened for a specific invoice, reflect it without an effect
+  // (react.dev "you might not need an effect" — adjust state during render on prop change).
+  const [syncedDefault, setSyncedDefault] = React.useState(defaultInvoiceId);
+  if (defaultInvoiceId !== syncedDefault) {
+    setSyncedDefault(defaultInvoiceId);
     if (defaultInvoiceId) setInvoiceId(defaultInvoiceId);
-    else if (invoices.length === 1) setInvoiceId(invoices[0].id);
-  }, [defaultInvoiceId, invoices]);
+  }
 
   function submit() {
     start(async () => {
