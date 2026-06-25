@@ -1,0 +1,160 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { ResultsGrid } from "@/components/tests/results-grid";
+import { ValidityGates } from "@/components/tests/validity-gates";
+import { runTestCalc } from "@/lib/tests/run";
+import { saveTestResultAction } from "@/lib/actions/tests";
+import type { StandardOption } from "@/lib/tests/types";
+
+type Row = { container_id: string; m_c: string; m_cws: string; m_cs: string };
+type Raw = {
+  method?: "A" | "B";
+  oven_temp_c?: number;
+  max_particle_size_mm?: number | null;
+  determinations?: { container_id?: string; m_c?: number; m_cws?: number; m_cs?: number }[];
+};
+
+const EMPTY: Row = { container_id: "", m_c: "", m_cws: "", m_cs: "" };
+const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
+const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
+
+function buildRaw(method: "A" | "B", oven: string, maxSize: string, rows: Row[]): Raw {
+  const determinations = rows
+    .map((r) => ({ container_id: r.container_id, m_c: num(r.m_c), m_cws: num(r.m_cws), m_cs: num(r.m_cs) }))
+    .filter((d) => d.m_c !== undefined && d.m_cws !== undefined && d.m_cs !== undefined);
+  return {
+    method,
+    oven_temp_c: num(oven) ?? 110,
+    max_particle_size_mm: maxSize.trim() === "" ? null : num(maxSize) ?? null,
+    determinations,
+  };
+}
+
+export function MoistureCalculator({
+  testId, standard, standards, initialRaw, readOnly,
+}: {
+  testId: string; standard: string; standards: StandardOption[]; initialRaw: Record<string, unknown>; readOnly: boolean;
+}) {
+  const router = useRouter();
+  const init = initialRaw as Raw;
+  const [std, setStd] = React.useState(standard);
+  const [method, setMethod] = React.useState<"A" | "B">(init.method ?? "B");
+  const [oven, setOven] = React.useState(numStr(init.oven_temp_c ?? 110));
+  const [maxSize, setMaxSize] = React.useState(numStr(init.max_particle_size_mm));
+  const [rows, setRows] = React.useState<Row[]>(
+    init.determinations?.length
+      ? init.determinations.map((d) => ({ container_id: d.container_id ?? "", m_c: numStr(d.m_c), m_cws: numStr(d.m_cws), m_cs: numStr(d.m_cs) }))
+      : [{ ...EMPTY }, { ...EMPTY }],
+  );
+  const [pending, start] = React.useTransition();
+
+  const raw = buildRaw(method, oven, maxSize, rows);
+  const run = runTestCalc("moisture", raw);
+  const result = run.ok ? run.result : null;
+  const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
+
+  const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  const addRow = () => setRows((rs) => [...rs, { ...EMPTY }]);
+  const removeRow = (i: number) => setRows((rs) => (rs.length > 1 ? rs.filter((_, idx) => idx !== i) : rs));
+
+  function save(finalize: boolean) {
+    start(async () => {
+      const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
+      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      else toast.error(res.error);
+    });
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader><CardTitle>إدخال البيانات — ASTM D2216</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="flex flex-col gap-1.5">
+              <Label>المواصفة والطريقة</Label>
+              <Select value={std} onValueChange={(v) => { setStd(v); setMethod(v.includes("(A)") ? "A" : "B"); }} disabled={readOnly}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="oven">حرارة الفرن (°م)</Label>
+              <Input id="oven" type="number" dir="ltr" value={oven} onChange={(e) => setOven(e.target.value)} disabled={readOnly} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="maxsize">أقصى حجم حبيبات (mm)</Label>
+              <Input id="maxsize" type="number" dir="ltr" value={maxSize} onChange={(e) => setMaxSize(e.target.value)} placeholder="اختياري" disabled={readOnly} />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th className="p-2 text-start font-medium">الوعاء</th>
+                  <th className="p-2 text-start font-medium">وزن الوعاء M_c (g)</th>
+                  <th className="p-2 text-start font-medium">وعاء+رطب M_cws (g)</th>
+                  <th className="p-2 text-start font-medium">وعاء+جاف M_cs (g)</th>
+                  <th className="p-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} className="border-b border-border/50">
+                    <td className="p-1.5"><Input value={r.container_id} onChange={(e) => setRow(i, { container_id: e.target.value })} placeholder={`#${i + 1}`} disabled={readOnly} /></td>
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_c} onChange={(e) => setRow(i, { m_c: e.target.value })} disabled={readOnly} /></td>
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cws} onChange={(e) => setRow(i, { m_cws: e.target.value })} disabled={readOnly} /></td>
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cs} onChange={(e) => setRow(i, { m_cs: e.target.value })} disabled={readOnly} /></td>
+                    <td className="p-1.5 text-center">
+                      {!readOnly && rows.length > 1 && (
+                        <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {!readOnly && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={addRow}><Plus className="h-4 w-4" /> إضافة قراءة</Button>
+              <div className="ms-auto flex gap-2">
+                <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
+                <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>النتائج</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {result ? (
+            <>
+              <ResultsGrid fields={result.fields} />
+              <ValidityGates gates={result.gates} />
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">أدخل قراءة واحدة صحيحة على الأقل (الأوزان الثلاثة) لعرض النتائج.</p>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}

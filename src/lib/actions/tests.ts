@@ -1,0 +1,133 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import { getTestDefinition } from "@/lib/tests/registry";
+import { runTestCalc } from "@/lib/tests/run";
+import type { Json } from "@/lib/supabase/database.types";
+import type { ActionResult } from "./clients";
+
+/** Create an empty test of a given type, attached to a sample and/or request. */
+export async function createTestAction(input: {
+  test_key: string;
+  standard?: string;
+  sample_id?: string | null;
+  request_id?: string | null;
+  assigned_to?: string | null;
+}): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية إدخال الاختبارات." };
+  const def = getTestDefinition(input.test_key);
+  if (!def) return { ok: false, error: "نوع اختبار غير مدعوم بعد." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tests")
+    .insert({
+      test_key: input.test_key,
+      standard: input.standard ?? def.defaultStandard,
+      sample_id: input.sample_id || null,
+      request_id: input.request_id || null,
+      assigned_to: input.assigned_to || null,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/tests");
+  if (input.request_id) revalidatePath(`/requests/${input.request_id}`);
+  return { ok: true, id: data.id };
+}
+
+/**
+ * Save raw inputs and AUTHORITATIVELY recompute `computed` server-side (never trust a
+ * client-sent computed blob). Blocking validity errors keep the test in_progress.
+ */
+export async function saveTestResultAction(input: {
+  testId: string;
+  standard?: string | null;
+  raw_inputs: unknown;
+  performed_date?: string | null;
+  remarks?: string | null;
+  finalize?: boolean;
+  equipment?: { equipment_id: string; calibration_id?: string | null }[];
+}): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية إدخال نتائج الاختبارات." };
+
+  const supabase = await createClient();
+  const { data: test, error: tErr } = await supabase
+    .from("tests")
+    .select("id, test_key, status")
+    .eq("id", input.testId)
+    .single();
+  if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
+  if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديله — أنشئ اختبارًا جديدًا." };
+
+  // Authoritative recompute from raw_inputs.
+  const run = runTestCalc(test.test_key, input.raw_inputs);
+  if (!run.ok) return { ok: false, error: run.error };
+  const blocking = run.result.gates.filter((g) => g.severity === "error" && !g.passed);
+  const status = input.finalize && blocking.length === 0 ? "completed" : "in_progress";
+
+  const { error } = await supabase
+    .from("tests")
+    .update({
+      standard: input.standard ?? null,
+      raw_inputs: input.raw_inputs as Json,
+      computed: run.result.summary as Json,
+      passed: run.result.passed,
+      remarks: input.remarks ?? null,
+      performed_by: ctx.employee.id,
+      performed_date: input.performed_date ?? null,
+      status,
+    })
+    .eq("id", input.testId);
+  if (error) return { ok: false, error: error.message };
+
+  // Replace equipment links (traceability feeding the calibration gate).
+  if (input.equipment) {
+    await supabase.from("test_equipment").delete().eq("test_id", input.testId);
+    if (input.equipment.length) {
+      await supabase.from("test_equipment").insert(
+        input.equipment.map((e) => ({
+          test_id: input.testId,
+          equipment_id: e.equipment_id,
+          calibration_id: e.calibration_id ?? null,
+        })),
+      );
+    }
+  }
+
+  revalidatePath(`/tests/${input.testId}`);
+  revalidatePath("/tests");
+  return { ok: true, id: input.testId };
+}
+
+/** Engineer/manager review: approve (→ certifiable) or reject (back for rework). */
+export async function reviewTestAction(
+  testId: string,
+  decision: "approve" | "reject",
+  remarks?: string,
+): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.review")) return { ok: false, error: "ليست لديك صلاحية مراجعة واعتماد الاختبارات." };
+  if (decision === "reject" && !remarks?.trim()) return { ok: false, error: "سبب الرفض مطلوب." };
+
+  const supabase = await createClient();
+  const now = new Date().toISOString();
+  const patch =
+    decision === "approve"
+      ? { status: "approved" as const, reviewed_by: ctx.employee.id, reviewed_at: now, approved_by: ctx.employee.id, approved_at: now }
+      : { status: "rejected" as const, reviewed_by: ctx.employee.id, reviewed_at: now, remarks: remarks?.trim() ?? null };
+
+  const { error } = await supabase.from("tests").update(patch).eq("id", testId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/tests/${testId}`);
+  revalidatePath("/tests");
+  return { ok: true, id: testId };
+}
