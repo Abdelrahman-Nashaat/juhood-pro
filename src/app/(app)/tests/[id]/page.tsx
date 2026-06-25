@@ -10,6 +10,7 @@ import {
 import { getTestDefinition } from "@/lib/tests/registry";
 import { formatDate } from "@/lib/utils";
 import { MoistureCalculator } from "./moisture-calculator";
+import { ProctorCalculator } from "./proctor-calculator";
 import { ReviewActions } from "./review-actions";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -67,8 +68,16 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
         </Card>
 
         <div className="space-y-5 lg:col-span-2">
-          {test.test_key === "moisture" && def ? (
+          {def && test.test_key === "moisture" ? (
             <MoistureCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "proctor" ? (
+            <ProctorCalculator
               testId={test.id}
               standard={test.standard ?? def.defaultStandard}
               standards={def.standards}
