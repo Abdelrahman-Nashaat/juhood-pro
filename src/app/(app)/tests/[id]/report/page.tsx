@@ -1,0 +1,176 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { runTestCalc } from "@/lib/tests/run";
+import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
+import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
+import { PrintButton } from "./print-button";
+import { TestReportChart } from "./report-chart";
+
+export const dynamic = "force-dynamic";
+
+export default async function TestReportPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await createClient();
+
+  const { data: test } = await supabase
+    .from("tests")
+    .select("*, samples(code, sample_type, description), service_requests(serial, title, client_id, project_id)")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!test) notFound();
+
+  const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;
+  const req = (test as typeof test & { service_requests: { serial: string | null; title: string | null; client_id: string; project_id: string | null } | null }).service_requests;
+
+  const [{ data: company }, { data: client }, { data: project }, { data: actors }, { data: cert }] = await Promise.all([
+    supabase.from("company_settings").select("*").maybeSingle(),
+    req?.client_id ? supabase.from("clients").select("name_ar, name_en").eq("id", req.client_id).maybeSingle() : Promise.resolve({ data: null }),
+    req?.project_id ? supabase.from("projects").select("name_ar").eq("id", req.project_id).maybeSingle() : Promise.resolve({ data: null }),
+    (() => {
+      const ids = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
+      return ids.length ? supabase.from("employees").select("id, full_name, role").in("id", ids) : Promise.resolve({ data: [] as { id: string; full_name: string; role: AppRole }[] });
+    })(),
+    supabase.from("certificates").select("cert_number, status").eq("subject_type", "test").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+
+  const co = (company ?? {}) as Partial<CompanySettings>;
+  const actor = (uid: string | null) => actors?.find((a) => a.id === uid) ?? null;
+  const run = runTestCalc(test.test_key, test.raw_inputs);
+  const result = run.ok ? run.result : null;
+
+  const validCert = cert?.cert_number ?? null;
+  const qr = validCert ? await qrDataUrl(validCert, 132) : null;
+
+  const sig = (uid: string | null, fallbackRole: string) => {
+    const a = actor(uid);
+    return { name: a?.full_name ?? "— / pending", role: a ? ROLE_LABELS_AR[a.role] : fallbackRole };
+  };
+  const signatories = [
+    { title: "الفني المنفّذ", ...sig(test.performed_by, "فني") },
+    { title: "المهندس المراجع", ...sig(test.reviewed_by, "مهندس") },
+    { title: "مدير الجودة", ...sig(test.approved_by, "مدير الجودة") },
+  ];
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between print:hidden">
+        <Link href={`/tests/${id}`} className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
+          <ArrowRight className="h-4 w-4" /> رجوع للاختبار
+        </Link>
+        <PrintButton />
+      </div>
+
+      <div id="test-report" className="mx-auto max-w-[800px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b-2 border-navy pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-gold/70 font-display text-base font-bold text-gold">JP</div>
+            <div>
+              <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
+              <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
+            </div>
+          </div>
+          <div className="text-end text-[11px] text-muted-foreground">
+            <p>{co.phone ?? "+966 55 929 9897"}</p>
+            <p dir="ltr">{co.website ?? "jpro.sa"}</p>
+            <p>{co.address ?? "الدمام، السعودية"}</p>
+          </div>
+        </div>
+
+        {/* Title */}
+        <div className="mt-5 text-center">
+          <h1 className="font-display text-xl font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
+          <p className="text-xs text-muted-foreground" dir="ltr">{TEST_KEY_EN[test.test_key as TestKey] ?? ""} · {test.standard ?? ""}</p>
+          {test.status !== "approved" && <p className="mt-1 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
+        </div>
+
+        {/* Meta grid */}
+        <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+          <Meta label="العميل" value={(client as { name_ar?: string } | null)?.name_ar} />
+          <Meta label="المشروع" value={(project as { name_ar?: string } | null)?.name_ar} />
+          <Meta label="رقم الطلب" value={req?.serial} />
+          <Meta label="رمز العينة" value={sample?.code} />
+          <Meta label="تاريخ التنفيذ" value={test.performed_date ? formatDate(test.performed_date) : null} />
+          <Meta label="المواصفة" value={test.standard} />
+        </dl>
+
+        {/* Results */}
+        <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">النتائج</h2>
+        {result ? (
+          <table className="mt-3 w-full border-collapse text-sm">
+            <tbody>
+              {result.fields.map((f) => (
+                <tr key={f.key} className="border-b border-border/60">
+                  <td className="py-1.5 text-muted-foreground">{f.labelAr}{f.trust === "B" && <span className="ms-2 rounded bg-orange-100 px-1 py-0.5 text-[9px] text-orange-700">{TIER_B_LABEL_AR}</span>}</td>
+                  <td className="py-1.5 text-end font-semibold text-navy">{f.value ?? "—"}{f.value != null && f.unit ? ` ${f.unit}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">لا توجد نتائج محسوبة.</p>
+        )}
+        {result?.passed != null && (
+          <p className={`mt-3 inline-block rounded px-2 py-1 text-sm font-semibold ${result.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+            {result.passed ? "مطابق للمواصفة المطلوبة ✓" : "غير مطابق للمواصفة المطلوبة ✗"}
+          </p>
+        )}
+
+        {/* Chart */}
+        {result && (
+          <div className="mt-5">
+            <TestReportChart testKey={test.test_key} summary={result.summary as Record<string, unknown>} />
+          </div>
+        )}
+
+        {test.remarks && (
+          <p className="mt-4 rounded bg-muted p-3 text-sm leading-7 text-navy"><span className="font-semibold">ملاحظات:</span> {test.remarks}</p>
+        )}
+
+        {/* Signatures */}
+        <div className="mt-8 grid grid-cols-3 gap-4">
+          {signatories.map((s) => (
+            <div key={s.title} className="text-center">
+              <div className="mb-1 h-10 border-b border-dashed border-navy/40" />
+              <p className="text-xs font-semibold text-navy">{s.name}</p>
+              <p className="text-[10px] text-muted-foreground">{s.title}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Footer */}
+        <div className="mt-6 flex items-end justify-between border-t border-border pt-4">
+          <div className="text-[11px] text-muted-foreground">
+            <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
+            {validCert ? (
+              <p dir="ltr" className="mt-1 font-mono">{verifyUrl(validCert)}</p>
+            ) : (
+              <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
+            )}
+          </div>
+          {qr && (
+            <div className="text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr} alt="QR" width={96} height={96} />
+              <p className="mt-1 font-mono text-[9px] text-muted-foreground">{validCert}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Meta({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="flex justify-between border-b border-border/40 pb-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium text-navy">{value ?? "—"}</dd>
+    </div>
+  );
+}

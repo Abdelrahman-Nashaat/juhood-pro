@@ -91,7 +91,9 @@ select {
     background: #fff !important;
   }
   #certificate,
-  #certificate * {
+  #certificate *,
+  #test-report,
+  #test-report * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

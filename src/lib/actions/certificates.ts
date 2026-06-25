@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { runTestCalc } from "@/lib/tests/run";
+import { certifiedFields } from "@/lib/tests/trust";
+import { getTestDefinition } from "@/lib/tests/registry";
+import { TEST_KEY_AR, type TestKey } from "@/lib/types";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -68,6 +72,85 @@ export async function issueCertificateForRequestAction(
   const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
   revalidatePath("/certificates");
   revalidatePath(`/requests/${requestId}`);
+  if (cert?.id) revalidatePath(`/certificates/${cert.id}`);
+  return { ok: true, id: cert?.id };
+}
+
+/**
+ * Issue an official certificate for an APPROVED test. Recomputes results from raw_inputs
+ * (never trusts the stored computed blob), includes ONLY Tier-A certified fields, and
+ * enforces the calibration gate: any linked instrument lacking valid in-date calibration
+ * blocks issuance.
+ */
+export async function issueCertificateForTestAction(testId: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("reports.approve"))
+    return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
+
+  const supabase = await createClient();
+  const { data: test, error: tErr } = await supabase
+    .from("tests")
+    .select(
+      "id, test_key, standard, status, raw_inputs, performed_date, samples(code), service_requests(client_id, project_id, serial)",
+    )
+    .eq("id", testId)
+    .single();
+  if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
+  if (test.status !== "approved") return { ok: false, error: "يجب اعتماد الاختبار قبل إصدار الشهادة." };
+
+  // Calibration gate — every linked instrument that requires calibration must be in-date.
+  const { data: links } = await supabase
+    .from("test_equipment")
+    .select("equipment_id, equipment:equipment_id(name_ar, requires_calibration)")
+    .eq("test_id", testId);
+  for (const l of links ?? []) {
+    const eq = (l as { equipment: { name_ar: string; requires_calibration: boolean } | null }).equipment;
+    if (eq?.requires_calibration) {
+      const { data: ok } = await supabase.rpc("equipment_calibration_ok", {
+        p_equipment_id: l.equipment_id,
+        p_on: test.performed_date ?? undefined,
+      });
+      if (ok === false)
+        return { ok: false, error: `لا يمكن إصدار الشهادة: الجهاز «${eq.name_ar}» بلا معايرة سارية. حدّث سجل المعايرة أولًا.` };
+    }
+  }
+
+  // Authoritative recompute; certify only Tier-A fields.
+  const run = runTestCalc(test.test_key, test.raw_inputs);
+  if (!run.ok) return { ok: false, error: run.error };
+  const certified = certifiedFields(run.result);
+
+  const def = getTestDefinition(test.test_key);
+  const sample = (test as typeof test & { samples: { code: string } | null }).samples;
+  const req = (test as typeof test & { service_requests: { client_id: string; project_id: string | null; serial: string | null } | null }).service_requests;
+
+  const snapshot = {
+    test_type: TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key,
+    test_key: test.test_key,
+    standard: test.standard ?? null,
+    sample_code: sample?.code ?? null,
+    results: certified.map((f) => ({ label: f.labelAr, value: f.value, unit: f.unit ?? null })),
+    passed: run.result.passed,
+    summary: `نتائج اختبار ${def?.labelAr ?? test.test_key} المعتمدة وفق ${test.standard ?? "المواصفة المعتمدة"}، صادرة عن شركة جهود برو المحدودة.`,
+  };
+
+  const { data, error } = await supabase.rpc("issue_certificate", {
+    p_subject_type: "test",
+    p_subject_id: test.id,
+    p_subject_serial: sample?.code ?? req?.serial ?? null,
+    p_title: `شهادة اعتماد نتائج ${TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}`,
+    p_client_id: req?.client_id ?? null,
+    p_project_id: req?.project_id ?? null,
+    p_snapshot: snapshot,
+  } as IssueArgs);
+  if (error) {
+    if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
+    return { ok: false, error: error.message };
+  }
+  const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
+  revalidatePath(`/tests/${testId}`);
+  revalidatePath("/certificates");
   if (cert?.id) revalidatePath(`/certificates/${cert.id}`);
   return { ok: true, id: cert?.id };
 }

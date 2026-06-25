@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-  TEST_KEY_AR, TEST_STATUS_AR, TEST_STATUS_TONE, SAMPLE_TYPE_AR, type TestKey, type SampleType,
+  TEST_KEY_AR, TEST_STATUS_AR, TEST_STATUS_TONE, SAMPLE_TYPE_AR,
+  CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE, type TestKey, type SampleType,
 } from "@/lib/types";
 import { getTestDefinition } from "@/lib/tests/registry";
 import { formatDate } from "@/lib/utils";
@@ -14,6 +17,7 @@ import { ProctorCalculator } from "./proctor-calculator";
 import { SieveCalculator } from "./sieve-calculator";
 import { AtterbergCalculator } from "./atterberg-calculator";
 import { ReviewActions } from "./review-actions";
+import { IssueTestCertButton } from "./issue-test-cert-button";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,6 +43,16 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
     ? await supabase.from("employees").select("id, full_name").in("id", actorIds)
     : { data: [] as { id: string; full_name: string }[] };
   const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;
+
+  const canApprove = ctx?.can("reports.approve") ?? false;
+  const { data: cert } = await supabase
+    .from("certificates")
+    .select("id, cert_number, status, issued_at")
+    .eq("subject_type", "test")
+    .eq("subject_id", id)
+    .order("issued_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   const editable = canEnter && test.status !== "approved";
   const reviewable = canReview && (test.status === "completed" || test.status === "reviewed");
@@ -114,9 +128,30 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
 
           {test.status === "approved" && (
             <Card className="border-success/30 bg-success/5">
-              <CardContent className="p-4 text-sm text-navy">
-                الاختبار <span className="font-semibold">معتمد</span> من {nameOf(test.approved_by) ?? "المراجع"}
-                {test.approved_at ? ` بتاريخ ${formatDate(test.approved_at)}` : ""}. تقرير الطباعة وإصدار شهادة التحقق ضمن الإضافات القادمة لهذه الوحدة.
+              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-navy">
+                  الاختبار <span className="font-semibold">معتمد</span>
+                  {nameOf(test.approved_by) ? ` من ${nameOf(test.approved_by)}` : ""}
+                  {test.approved_at ? ` بتاريخ ${formatDate(test.approved_at)}` : ""}.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" asChild>
+                    <Link href={`/tests/${test.id}/report`}>عرض / طباعة التقرير</Link>
+                  </Button>
+                  {cert ? (
+                    <>
+                      <Button variant="outline" asChild>
+                        <Link href={`/certificates/${cert.id}`} className="font-mono">{cert.cert_number}</Link>
+                      </Button>
+                      <Badge tone={CERTIFICATE_STATUS_TONE[cert.status]}>{CERTIFICATE_STATUS_AR[cert.status]}</Badge>
+                      {canApprove && cert.status !== "valid" && <IssueTestCertButton testId={test.id} reissue />}
+                    </>
+                  ) : canApprove ? (
+                    <IssueTestCertButton testId={test.id} />
+                  ) : (
+                    <Badge tone="neutral">يتطلب صلاحية الاعتماد لإصدار الشهادة</Badge>
+                  )}
+                </div>
               </CardContent>
             </Card>
           )}
