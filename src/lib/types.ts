@@ -214,6 +214,22 @@ export const CERTIFICATE_STATUS_TONE: Record<CertificateStatus, BadgeTone> = {
   superseded: "neutral",
 };
 
+export const EQUIPMENT_CATEGORY_AR: Record<string, string> = {
+  balance: "ميزان",
+  oven: "فرن تجفيف",
+  proving_ring: "حلقة تحميل (Proving Ring)",
+  sieve_set: "مجموعة مناخل",
+  compaction_mold: "قالب دك",
+  load_frame: "إطار تحميل",
+  sand_cone: "مخروط رملي",
+  nuclear_gauge: "جهاز نووي",
+  ph_meter: "جهاز pH",
+  cbr_apparatus: "جهاز CBR",
+  casagrande: "جهاز كازاجراندي",
+  titration: "أدوات معايرة كيميائية",
+  other: "أخرى",
+};
+
 export const TEST_STATUS_TONE: Record<TestStatus, BadgeTone> = {
   pending: "neutral",
   in_progress: "warning",
