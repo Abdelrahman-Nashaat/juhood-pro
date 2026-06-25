@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/utils";
 import { MoistureCalculator } from "./moisture-calculator";
 import { ProctorCalculator } from "./proctor-calculator";
 import { SieveCalculator } from "./sieve-calculator";
+import { AtterbergCalculator } from "./atterberg-calculator";
 import { ReviewActions } from "./review-actions";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,6 +88,14 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             />
           ) : def && test.test_key === "sieve" ? (
             <SieveCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "atterberg" ? (
+            <AtterbergCalculator
               testId={test.id}
               standard={test.standard ?? def.defaultStandard}
               standards={def.standards}
