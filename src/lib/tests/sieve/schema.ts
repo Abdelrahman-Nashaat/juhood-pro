@@ -1,0 +1,18 @@
+import { z } from "zod";
+
+// One sieve in the nest (pan = opening 0).
+export const SieveRowSchema = z.object({
+  label: z.string().optional().default(""),       // e.g. "No.4", "Pan"
+  opening_mm: z.number().nonnegative(),           // sieve opening in mm (pan = 0)
+  mass_retained_g: z.number().nonnegative(),
+});
+
+export const SieveRawSchema = z.object({
+  mode: z.enum(["soil", "aggregate"]).default("soil"),
+  standard: z.string().default("ASTM D6913"),
+  total_mass_g: z.number().positive().nullable().optional(), // if null → sum of retentions
+  sieves: z.array(SieveRowSchema).min(2, "أدخل منخلين على الأقل"),
+});
+
+export type SieveRaw = z.infer<typeof SieveRawSchema>;
+export type SieveRow = z.infer<typeof SieveRowSchema>;
