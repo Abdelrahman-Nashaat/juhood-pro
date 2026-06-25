@@ -17,14 +17,16 @@ to verify the remaining domains (completed agents return cached).
 | Domain | Standard | Tier | Known-answer | Notes |
 |---|---|---|---|---|
 | **moisture** | ASTM D2216 | **A** (formula) | w(50,250,200)=33.3% ✓ | Formula primary-source verified (D2216-98 full text) + 3 cross-checks. Exact **-19 clause numbers** need the paywalled -19 PDF (formula unchanged). |
-| proctor | ASTM D698/D1557, D4718 | ⏳ pending | — | workflow cut off — resume after reset |
-| sieve | ASTM D6913/C136/D7928 | ⏳ pending | — | resume |
-| atterberg | ASTM D4318 | ⏳ pending | — | resume |
-| classification | ASTM D2487 / AASHTO M145 | ⏳ pending | — | resume |
-| field_density | ASTM D1556/D6938 | ⏳ pending | — | resume |
-| cbr | ASTM D1883 | ⏳ pending | — | resume |
-| plate_load | ASTM D1194/D1196, BS1377-9, IS1888 | ⏳ pending | — | resume |
-| chemical | C1580/D4327/D4972/D2974, ACI318/SBC | ⏳ pending | — | resume |
+| **proctor** | ASTM D698/D1557, D4718; AASHTO T99/T180 | **A — built** | ρt=2.038, ρd=1.831; MDD_corr 2.047; OMC_corr 10.2%; E≈592 ✓ | Verified vs WSDOT/WAQTC FOP worked examples; **8/8 golden tests**. `needsStandardPdf`: only exact ASTM D4718 *notation* + ASTM rounding *wording* (the math is confirmed). |
+| sieve | ASTM D6913/C136/D7928, D2487 | research done | in raw file | research captured in `workflow-verification-raw.json` → build pending |
+| atterberg | ASTM D4318 | research done | in raw file | research captured (no PDF gap) → build pending |
+| classification | ASTM D2487 / AASHTO M145 | research done | in raw file | research captured → build pending |
+| field_density | ASTM D1556/D6938 | ⏳ pending | — | research cut off → **resume workflow after 9:40am Cairo** |
+| cbr | ASTM D1883 | ⏳ pending | — | resume after 9:40am Cairo |
+| plate_load | ASTM D1194/D1196, BS1377-9, IS1888 | ⏳ pending | — | resume after 9:40am Cairo |
+| chemical | C1580/D4327/D4972/D2974, ACI318/SBC | ⏳ pending | — | resume after 9:40am Cairo |
+
+> **Raw research** for proctor/sieve/atterberg/classification (formulas + citations + worked known-answers) is persisted at `_spec_source/benchmark/workflow-verification-raw.json` (workflow `wf_767be53d-be7`). The adversarial-verify pass was cut off by the session limit; each built module is independently gated by its golden test against the cited worked example.
 
 ---
 
@@ -78,3 +80,26 @@ M_c = 50.00 g, M_cws = 250.00 g, M_cs = 200.00 g
 
 ### Tier rationale
 Formula = **Tier A**: identical across the primary -98 text and three independent reputable references, and the known-answer is self-verifying arithmetic. **Caveat (does not affect certification of `w`):** the *current edition is -19* and exact **clause numbers** above are from -98 (may be renumbered); the equation, mass table, temperature, and rounding rules are unchanged across editions per the cross-checks. If a future audit needs -19 clause numbers verbatim, obtain the -19 PDF.
+
+---
+
+## 2. Proctor Compaction — ASTM D698/D1557, AASHTO T99/T180, D4718 — **Tier A** (built, `src/lib/tests/proctor`)
+
+**Verified formulas** (g/cm³ units, ρw=1; primary sources WSDOT Materials Manual M46-01 + WAQTC IPD-02 FOP, worked examples reproduced to the digit):
+```
+ρt  = (M_mold+soil − M_mold) / V_mold              wet density
+w   = (M_cws − M_cs)/(M_cs − M_c) × 100            water content (per point, D2216)
+ρd  = ρt / (1 + w/100)                             dry density
+MDD,OMC = vertex of quadratic least-squares fit of (w, ρd): OMC = −b/2a, MDD = c − b²/4a   (a<0, OMC within tested range)
+ρ_zav = Gs/(1 + w·Gs/100)        saturation lines: ρd = Gs/(1 + w·Gs/(100·S))
+E   = N_layers·N_blows·W_hammer·h_drop / V_mold    (T99≈592, T180≈2693 kN·m/m³)
+D4718 oversize:  MDD_corr = 100/(Pf/ρf + Pc/k),  k = ρw·Gsb ;  OMC_corr = (w_f·Pf + w_c·Pc)/100
+RC  = 100 · ρd,field / MDD                          relative compaction
+```
+**Known answers (golden tests, 8/8):** M=1928 g, V=946 cm³, w=11.3% → ρt=2.038, ρd=1.831 g/cm³. Oversize ρf=1.880, Pc=27, Gsb=2.697, w_f=13.2, w_c=2.1 → MDD_corr=2.047 g/cm³ (≈2047.5 kg/m³ ≈ source 2048), OMC_corr=10.2%. Standard effort E≈591 kN·m/m³. Quadratic vertex recovery exact.
+
+**Citations:** WSDOT M46-01 FOP for AASHTO T99/T180 <https://wsdot.wa.gov/publications/manuals/fulltext/m46-01/t99.pdf> · WAQTC IPD-02 <https://www.waqtc.org/wp-content/uploads/2024/10/IPD-02-AASHTO-T-99-and-T-180-Moisture-Density-Relations-of-Soils.pdf> · ZAV/saturation: Das, *Principles of Geotechnical Engineering*; D4718: AASHTO T224 / WAQTC Annex A.
+
+**Decisions vs prototype:** OMC oversize uses the **verified D4718 weighted form** `(w_f·Pf + w_c·Pc)/100`, NOT the prototype's simplified `OMC·(100−Pc)/100` (confirmed against WAQTC worked example = 10.2%). Quadratic-LSQ peak is the computational implementation of the standard's "smooth-curve peak"; if `a≥0` or OMC falls outside the tested range, the engine flags it and the value is **Tier B (estimate)**, excluded from certification.
+
+**`needsStandardPdf` (does not affect the math):** exact ASTM D4718 printed variable notation and the exact ASTM D698/D1557 rounding-clause wording are behind the paywall; the harmonic-mean correction and FOP rounding (nearest 1 kg/m³ / 0.1%) are industry-standard and reproduce the worked examples exactly.
