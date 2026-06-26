@@ -1,0 +1,533 @@
+===== PAGE 34 =====
+MATERIALS
+SBC 304 2007 3/5 
+SECTION 3.6 
+ADMIXTURE
+3.6.1 Admixtures to be used in concrete sh all be subject to prior approval by the 
+engineer.
+3.6.2   An admixture shall be shown capable of maintaining essentially the same 
+composition and performance throughout th e work as the product used in 
+establishing concrete proportions in accordance with 5.2. 
+3.6.3 Calcium chloride or admixtures containing chloride from other than impurities 
+from admixture ingredients shall not be us ed in prestressed concrete, in concrete 
+containing embedded aluminum, or in concrete cast against stay-in-place 
+galvanized steel forms. See Section 4.3.2 and 4.4.1. 
+3.6.4 Air-entraining admixtures shall conform to "Specifi cation for Air-Entraining 
+Admixtures for Concrete" (ASTM C 260). 
+3.6.5   Water-reducing admixtures, retarding admi xtures, accelerating admixtures, water-
+reducing and retarding admixtures, a nd water-reducing and accelerating 
+admixtures shall conform to "Specification for Chemical Admixtures for Concrete" 
+(ASTM C 494) or "Specification for Chem ical Admixtures for Use in Producing 
+Flowing Concrete" (ASTM C 1017). 
+3.6.6   Fly ash or other pozzolans used as admixt ures shall conform to "Specification for 
+Fly Ash and Raw or Calcined Natural Pozzo lan for Use as a Mineral Admixture in 
+Portland Cement Concrete" (ASTM C 618).
+3.6.7 Ground granulated blast-furnace slag used  as an admixture shall conform to 
+"Specification for Ground Granulated Blast- Furnace Slag for Use in Concrete and 
+Mortars" (ASTM C 989).
+3.6.8 Admixtures used in concrete containing ASTM C 845 expansive cements shall be 
+compatible with the cement and produce no deleterious effects. 
+3.6.9   Silica fume used as an admixture shall conform to ASTM C 1240. 
+SECTION 3.7 
+STORAGE OF MATERIALS 
+3.7.1   Cementitious materials and aggregates shall be stored in such manner as to prevent 
+deterioration or intrusion of foreign matter. 
+3.7.2 Any material that has deteriorated or has been contaminated shall not be used for 
+concrete.
+SECTION 3.8 
+REFERENCED STANDARDS 
+3.8.1 The following Standards of the American Society for Testing and Materials are 
+declared to be part of SBC 304 as if fully set forth herein: 
+===== PAGE 35 =====
+MATERIALS
+SBC 304 2007 3/6 
+A 36/ 
+A 36M-00a 
+Standard Specification for Carbon Structural Steel 
+A 53/ 
+A 53M-99b 
+Standard Specification for Pipe, Steel, Black and Hot-Dipped, 
+Zinc-Coated, Welded and Seamless 
+A 82-97a Standard Specification for Steel Wire, Plain, for Concrete 
+Reinforcement 
+A 108-99 Standard Specification for Steel Bars, Carbon, Cold-Finished, 
+Standard Quality 
+A 184/ 
+A 184M-96 
+Standard Specification for Fabricated Deformed Steel Bar Mats 
+for Concrete Reinforcement 
+A 185-97 Standard Specification for Steel Welded Wire Fabric, Plain, 
+for Concrete Reinforcement 
+A 242/ 
+A 242M-00a 
+Standard Specification for High-Strength Low-Alloy Structural 
+Steel
+A 307-97 Standard Specification fo r Carbon Steel Bolts and Studs, 
+60,000 psi Tensile Strength 
+A 416/ 
+A 416M-99 
+Standard Specification for Steel Strand, Uncoated Seven-Wire 
+for Prestressed Concrete 
+A 421/ 
+A 421 M-98a 
+Standard Specification for Uncoated
+Stress-Relieved Steel Wire for Prestressed Concrete 
+A 496-97a Standard Specification for St eel Wire, Deformed, for Concrete 
+Reinforcement 
+A 497-99 Standard Specification fo r Steel Welded Wire Fabric, 
+Deformed, for Concrete Reinforcement 
+A 500-99 Standard Specification for Cold-Formed Welded and Seamless 
+Carbon Steel Structural Tubing in Rounds and Shapes 
+A 501-99 Standard Specification for Hot-Formed Welded and Seamless 
+Carbon Steel Structural Tubing 
+A 572/ 
+A 572M-00 
+Standard Specification fo r High-Strength Low-Alloy 
+Columbium-Vanadium Structural Steel 
+A 588/ 
+A 588M-00 
+Standard Specification fo r High-Strength Low-Alloy 
+Structural Steel with 50 ksi (345 MPa) Minimum Yield Point 
+to 4 in. (100 mm) Thick 
+A 615/ 
+A 615M-00 
+Standard Specification for Deformed and Plain Billet-Steel 
+Bars for Concrete Reinforcement 
+A 706/ 
+A 706M-00 
+Standard Specification for Lo w-Alloy Steel Deformed and 
+Plain Bars for Concrete Reinforcement 
+A 722/ 
+A 722M-98 
+Standard Specification for Unco ated High-Strength Steel Bars 
+for Prestressing Concrete 
+A 767/ 
+A 767M-00b 
+Standard Specification for Zinc-Coated (Galvanized) Steel 
+Bars for Concrete Reinforcement 
+A 775/ Standard Specification for Epoxy-Coated Steel Reinforcing 
+===== PAGE 36 =====
+MATERIALS
+SBC 304 2007 3/7 
+A 775M-00 Bars 
+A 884/ 
+A 884M-99 
+Standard Specification for Epoxy-Coated Steel Wire and 
+Welded Wire Fabric for Reinforcement 
+A 934/ 
+A 934M-00 
+Standard Specification for Epoxy-Coated Prefabricated Steel 
+Reinforcing Bars 
+C 31/ 
+C 31 M-98 
+Standard Practice for Making and Curing Concrete Test  
+Specimens  in  the Field 
+C 33-99a Standard   Specification for Concrete Aggregates 
+C 39/ 
+C 39M-99 
+Standard Test Method for Compressive Strength of Cylindrical 
+Concrete Specimens 
+C 42/ 
+C 42M-99 
+Standard Test Method for Obtaining and Testing Drilled Cores 
+and Sawed Beams of Concrete 
+C 94/ 
+C 94M-00 
+Standard  Specification of  Ready-Mixed Concrete 
+C109/
+C 109M-99 
+Standard Test Method for Comp ress Strength of Hydraulic  
+Cement  Mortars (Using  50-mm Cube Specimens) 
+C 144-99 Standard Specification for Aggregate for Masonry Mortar 
+C 150-99a Standard Specification for Portland Cement 
+C 172-99 Standard Practice for Sampling Freshly-Mixed Concrete 
+C 192/ 
+C 192M-98 
+Standard Practice for Making and Curing Concrete Test  
+Specimens in the Laboratory 
+C 260-00 Standard Specification for Air-Entraining Admixtures for 
+Concrete
+C 330-99 Standard Specification fo r Lightweight Aggregates for 
+Structural Concrete 
+C 494/ 
+C 494M-99a 
+Standard  Specification for Chemical Admixtures for Concrete 
+C 496-96 Standard Test Method fo r Splitting Tensile Strength of 
+Cylindrical Concrete Specimens 
+C567-99a Standard Test Method for De nsity of Structural Lightweight 
+Concrete
+C 595-00 Standard  Specification for Blended  Hydraulic Cements 
+C 618-99 Standard Specification for Coal  Fly Ash and Raw or Calcined  
+Natural  Pozzolan for Use as a Mineral Admixture in Concrete 
+C 685-98a Standard Specification fo r Concrete Made by Volumetric 
+Batching and Continuous Mixing 
+C 845-96 Standard Specification for Expansive Hydraulic Cement 
+C 989-99 Standard Specification fo r Ground Granulated Blast-Furnace 
+Slag for Use in Concrete and Mortars 
+C 1017/ Standard Specification for Chemical Admixtures for Use in 
+===== PAGE 37 =====
+MATERIALS
+SBC 304 2007 3/8 
+C 1017M-98 Producing Flowing Concrete 
+C 1218/ 
+C 1218M-99 
+Standard Test Method for Wate r-Soluble Chloride in Mortar 
+and Concrete 
+C 1240-00 Standard Specification for Us e of Silica Fume as a Mineral 
+Admixture in Hydraulic Cement Concrete, Mortar, and Grout 
+3.8.2 "Structural Welding Code-Reinforcing Steel" (ANSI/AWS D1.4-98) of the 
+American Welding Society is declared to be part of SBC 304 as if fully set forth 
+herein.
+3.8.3   "Specification for Unbonded Single Strand Tendons (ACI 423.6-01) and 
+Commentary (423.6R-01)" is declared to be  part of SBC 304 as if fully set forth 
+herein.
+3.8.4 Articles 9.21.7.2 and 9.21.7.3 of Division I and Article 10. 3.2.3 of Division II of 
+AASHTO "Standard Specification for Highw ay Bridges" (AASHTO 16th Edition, 
+1996) are declared to be a part of SBC 304 as if fully set forth herein. 
+3.8.5 "Evaluating the Performance of Post-Inst alled Mechanical Anchors in Concrete 
+(ACI 355.2-01)" is declared to be part of SBC 304 as if fully set forth herein, for 
+the purpose cited in Appendix D. 
+3.8.6 "Structural Welding Code-Steel (AWS  D 1.1:2000)" of the American Welding 
+Society is declared to be part of SBC 304 as if fully set forth herein. 
+3.8.7      "Acceptance Criteria for Moment Frames Based on Structural Testing (ACI T1.1-
+01)," is declared to be part of SBC 304 as if fully set forth herein. 
+===== PAGE 38 =====
+DURABILITY REQUIREMENTS
+SBC 304 2007 4/1 
+C H A P T E R  4  
+DURABILITY REQUIREMENTS
+SECTION 4.0 
+NOTATION  
+cf� = specified compressive strength of concrete, MPa 
+'
+crf = required average compressive strength, MPa 
+SECTION 4.1 
+WATER-CEMENTITIOUS MATERIALS RATIO 
+4.1.1 The water-cementitious materials ratios specified in Tables 4.3.1 and 4.4.2 shall be 
+calculated using the weight of cemen t meeting ASTM C 150, C 595M or C 845 
+plus the weight of fly ash or other po zzolans meeting ASTM C 618, slag meeting 
+ASTM C 989 and silica fume meeting ASTM C 1240, if any. 
+SECTION 4.2 
+FREEZING AND THAWING EXPOSURE 
+ Not applicable in the Kingdom. 
+SECTION 4.3 
+SULFATE EXPOSURES 
+4.3.1 Concrete to be exposed to sulfate-bear ing groundwater or soils shall conform to 
+the requirements of Table 4.3.1 or shall be concrete prepared with a cement that 
+provides sulfate resistance and that has a maximum water-cementitious materials 
+ratio, minimum cementitious materials content and minimum compressive strength 
+from Table 4.3.1. 
+TABLE 4.3.1 – REQUIREMENTS FOR CONCRETE EXPOSED TO SULFATE-BEARING 
+SOILS OR WATER
+Sulfate 
+exposure
+Water soluble 
+sulfate (SO4)
+in soil, 
+percent by 
+weight 
+Sulfate (SO4) in 
+water, ppm 
+Cement
+type 
+Maximum 
+water-
+cementitious 
+materials 
+ratio, by 
+weight 
+Minimum
+cementitious 
+materials 
+content,
+kg/m3
+Minimum 
+cf� , MPa 
+Negligible 0.00 �SO4<0.10 0 �SO4<150 � � � �
+Moderate 0.10 �SO4<0.20 150 �SO4<1500 II 0.50 330 28 
+Severe+ 0.20 �SO4�2.00 1500 �SO4�10,000 V 0.45 350 30 
+Very 
+severe+ SO4>2.00 SO 4>10,000 V plus 
+pozzolan++ 0.45 350 30 
++ If sulfate ions are associated with magnesium ions, supplementary protection, such as application of a barrier coating, is 
+required.
+++Pozzolan that conforms to relevant AS TM standards or that is shown to im prove the sulfate resistance by service 
+records should only be used. 
+===== PAGE 39 =====
+DURABILITY REQUIREMENTS
+SBC 304 2007 4/2 
+SECTION 4.4 
+CORROSION PROTECTION OF REINFORCEMENT 
+4.4.1   For corrosion protection of reinforcement in concrete, maximum water-soluble 
+chloride ion concentrations in hardened  concrete at ages from 28 to 42 days 
+contributed from the concrete ingred ients including water, aggregates, 
+cementitious materials, and admixtures shal l not exceed the limits of Table 4.4.1.  
+When testing is performed to determine the water-soluble chloride ion content, test 
+procedures shall conform to ASTM C 1218. 
+4.4.2 If concrete with reinforcement will be exposed to chlorides from soil, groundwater, 
+seawater, or spray from these sources , requirements of Table 4.4.2 for water-
+cementitious materials ratio, cementitious materials content, cement type and 
+concrete strength, and the minimum cover over reinforcing steel requirements of 
+7.7 shall be satisfied.  See 18.16 for unbonded tendons.
+4.4.3 For the permanently submerged, tidal, splash and spray zones of marine structures, 
+the requirements for very severe exposure in Table 4.4.2 shall be satisfied. 
+4.4.4   For concrete structures near to or on the coast and expos ed to airborne salt but not 
+in direct contact with seawater, the requirements for severe exposure in Table 4.4.2 
+shall be satisfied.
+4.4.5 For superstructures in coastal areas and not  directly exposed to airborne salt, the 
+requirements for moderate exposure in Table 4.4.2 shall be satisfied. 
+TABLE 4.4.1 – MAXIMUM CHLORIDE ION CONTENT FOR CORROSION 
+PROTECTION OF REINFORCEMENT
+Type of member Maximum water-soluble chloride ion (cl-)
+in concrete, percent by weight of cement* 
+Prestressed concrete 0.06 
+Reinforced concrete exposed to chloride in service 0.15 
+Reinforced concrete that will be dry or protected 
+from moisture in service 1.00
+Other reinforced concrete construction 0.30 
+* Determined according to ASTM C 1218. 
+===== PAGE 40 =====
+DURABILITY REQUIREMENTS
+SBC 304 2007 4/3 
+SECTION 4.5 
+SULFATE PLUS CHLORIDE EXPOSURES 
+4.5.1 If concrete is exposed to both chloride s and sulfates, the lowest applicable 
+maximum water-cementitious materials ratio and highest minimum cementitious 
+materials content of Tables 4.3.1 and 4.4.2 shall be selected.  The corresponding 
+highest cf�  shall be the governing value for quality control purposes.  The cement 
+type shall be the one required by Table 4.4.2.
+SECTION 4.6 
+SABKHA EXPOSURES 
+4.6.1 Concrete structures exposed to sabkha shall meet the re quirements for very severe 
+exposure in Table 4.4.2, except that the water-cementitious materials ratio shall not 
+be more than 0.35. In addition, the exposed surfaces shall be protected by 
+appropriate means, such as tanking or epoxy-based coating. 
+SECTION 4.7 
+SALT WEATHERING 
+4.7.1 Concrete structures amenable to salt w eathering shall be protected by applying an 
+appropriate barrier coating.
+TABLE 4.4.2 – 
+REQUIREMENTS FOR CONCRETE EXPOSED TO  
+CHLORIDE-BEARING SOIL AND WATER
+Chloride
+exposure 
+Water soluble 
+chloride (cl-) in 
+soil, percent by 
+weight 
+Water soluble 
+chloride (cl-) in 
+water, ppm 
+Cement
+type 
+Maximum
+water-
+cementitious 
+materials 
+ratio
+Minimum
+cementitious 
+materials 
+content, 
+kg/m3
+Minimum
+cf� , MPa 
+Negligible Upto 0.05 Up to 500 � � � �
+Moderate 0.05 to 0.1 500 to 2,000 � 0.50 330 28 
+Severe 0.1 to 0.5 2,000 to 10,000 I 0.45 350 30 
+Very 
+severe More than 0.5 More than 10,000 I + 
+pozzolan+ 0.40 370 35 
++Pozzolan that conforms to relevant standards shall only be used. 
+===== PAGE 41 =====
+
+===== PAGE 42 =====
+CONCRETE QUALITY, MIXING AND PLACING 
+SBC 304 2007 5/1 
+C H A P T E R  5
+CONCRETE QUALITY, MIXING AND PLACING 
+SECTION 5.0 
+NOTATION 
+cf� = specified compressive strength of concrete, MPa
+'
+crf = required average compressive strength of concrete used as the basis 
+for selection of concrete proportions, MPa
+ctf = average splitting tensile strength of lightweight aggregate concrete, 
+MPa
+s = standard deviation, MPa
+SECTION 5.1 
+GENERAL
+5.1.1 Concrete shall be proportioned to provide an average compressive strength as 
+prescribed in Section 5.3.2 and shall satisf y the durability criteria of Chapter 4. 
+Concrete shall be produced  to minimize the freque ncy of strengths below cf� , as
+prescribed in Section 5.6.3.3. For concrete  designed and constructed in accordance 
+with the code, cf� shall not be less than 20 MPa (cylinder standard). 
+5.1.2 Requirements for cf� shall be based on tests of 150 x 300 mm cylinders made and 
+tested as prescribed in Section 5.6.3. 
+5.1.3 Unless otherwise specified, cf� shall be based on 28-day te sts. If other than 28 
+days, test age for cf�  shall be as indicated in design drawings or specifications. 
+5.1.4   Where design criteria in Section 9.5.2.3, 11.2, and 12.2.4 provide for use of a 
+splitting tensile strength value of concre te, laboratory tests shall be made in 
+accordance with "Specification for Light weight Aggregates for Structural 
+Concrete" (ASTM C 330) to establish value of ctf corresponding to specified value 
+of cf� .
+5.1.5   Splitting tensile strength tests shall not be used as a basis for field acceptance of 
+concrete.
+SECTION 5.2 
+SELECTION OF CONCRETE PROPORTIONS 
+5.2.1 Proportions of materials for concrete shall be established to provide: 
+(a) Workability and consistency to permit c oncrete to be worked readily into 
+forms and around reinforcement under conditions of placement to be 
+employed, without segregation or excessive bleeding; 
+(b) Resistance to special exposures as required by Chapter 4; 
+(c) Conformance with strength test requirements of 5.6. 
+===== PAGE 43 =====
+CONCRETE QUALITY, MIXING AND PLACING 
+SBC 304 2007 5/2 
+5.2.2 Where different materials are to be used  for different portions of proposed work, 
+each combination shall be evaluated. 
+5.2.3   Concrete proportions shall be establis hed in accordance with Seciton 5.3 or, 
+alternatively, 5.4, and shall meet applicable requirements of Chapter 4. 
+SECTION 5.3 
+PROPORTIONING ON THE BASIS OF FIELD EXPERIENCE OR  
+TRIAL MIXTURES OR BOTH 
+5.3.1 Standard deviation 
+5.3.1.1 Where a concrete production facility has test  records, a standard deviation shall be 
+established. Test records from which a standard deviation is calculated: 
+(a) Shall represent materials, quality control procedures, and conditions 
+similar to those expected and changes in materials and proportions within 
+the test records shall not have been more restricted than those for 
+proposed work; 
+(b) Shall represent concrete produced to meet a specified strength or 
+strengths
+cf�  within 7 MPa of that specified for proposed work; 
+(c) Shall consist of at least 30 consecu tive tests or two groups of consecutive 
+tests totaling at least 30 tests as defined in Section 5.6.2.3 (spanning over 
+a period of  not less than 45 days), except as provided in Section  5.3.1.2. 
+5.3.1.2   Where a concrete production facility does not have test records meeting 
+requirements of 5.3.1.1, but does have a record based on 15 to 29 consecutive tests, 
+a standard deviation shall be established as the product of the calculated standard 
+deviation and modification factor of Ta ble Section 5.3.1.2. To be acceptable, test 
+record shall meet requirements (a) and (b) of Section  5.3.1.1, and represent only a 
+single record of consecutive tests that sp an a period of not less than 45 calendar 
+days.
+TABLE 5.3.1.2 
+MODIFICATION FACTOR FOR STANDARD DEVIATION 
+WHEN LESS THAN 30 TESTS ARE AVAILABLE 
+No. of tests* Modification factor for standard 
+deviation†
+Less than 15 Use table 5.3.2.2 
+15 1.16 
+20 1.08 
+25 1.03 
+30 or more 1.00 
+* Interpolate for intermediate numbers of tests. 
+ † Modified standard deviation to be used to determine required average strength '
+crf
+from 5.3.2.1. 
+5.3.2   Required average strength 
+5.3.2.1 Required average compressive strength '
+crf  used as the basis for selection of 
+concrete proportions shall be determined from Ta ble 5.3.2.1 using the standard 
+deviation calculated in accordance with Section 5.3.1.1 or 5.3.1.2. 
+===== PAGE 44 =====
+CONCRETE QUALITY, MIXING AND PLACING 
+SBC 304 2007 5/3 
+TABLE 5.3.2.1 
+REQUIRED AVERAGE COMPRESSIVE STRENGTH WHEN DATA ARE 
+AVAILABLE TO ESTABLISH A STANDARD DEVIATION 
+5.3.2.2   When a concrete production facility does not  have field strength test records for 
+calculation of standard deviation meeting requirements of Section 5.3.1.1 or 5.3.1.2, 
+required average strength '
+crf shall be determined from Table 5.3.2.2 and 
+documentation of average strength shall be in accordance with requirements of 5.3.3. 
+TABLE 5.3.2.2 
+REQUIRED AVERAGE COMPRESSIVE STRENGTH WHEN  
+DATA ARE NOT AVAILABLE TO ESTABLISH A  
+STANDARD DEVIATION 
+Specified compressive 
+strength, cf� , MPa 
+Required average compressive 
+strength, '
+crf , MPa
+20 to 35 5.8' �cf
+Over 35 0.510.1 ' �cf
+5.3.3   Documentation of average strength. Documentation that proposed concrete 
+proportions will produce an av erage compressive strength equal to or greater than 
+required average compressive strength (see 5. 3.2) shall consist of a field strength 
+test record, several strength test records, or trial mixtures. 
+5.3.3.1   When test records are used to demonstrat e that proposed concre te proportions will 
+produce the required average strength '
+crf  (see 5.3.2), such records shall represent 
+materials and conditions similar to t hose expected. Changes in materials, 
+conditions, and proportions w ithin the test re cords shall not have been more 
+restricted than those for proposed work . For the purpose of documenting average 
+strength potential, test records consis ting of less than 30 but not less than 10 
+consecutive tests are acceptable provided test records encompass a period of  time 
+not less  than 45 days. Required concrete proportions shall be permitted to be 
+established by interpolation between the strengths and pr oportions of two or more 
+test records, each of which meets other requirements of this section.
+5.3.3.2   When an acceptable record of field test results is not available, concrete proportions 
+established from trial mixtures meeting the following restrictions shall be 
+permitted: 
+Specified compressive 
+strength, cf�, MPa
+Required average compressive 
+strength, '
+crf , MPa 
+cf� � 35 
+Use the larger value computed from Eq. (5-1) and (5-2) 
+sff ccr 34.1'' ��    (5-1) 
+45.333.2'' ��� sff ccr (5-2)
+Over 35 
+Use the larger value computed from Eq. (5-1) and (5-3) 
+sff ccr 34.1'' ��   (5-1)
+sff ccr 33.290.0 '' ��     (5-3)
+===== PAGE 45 =====
+CONCRETE QUALITY, MIXING AND PLACING 
+SBC 304 2007 5/4 
+(a) Combination of materials shall be those for proposed work; 
+(b) Trial mixtures having proportions  and consistencies required for 
+proposed work shall be made usi ng at least three different water-
+cementitious materials ratios or cementiti ous materials contents that will 
+produce a range of strengths encomp assing the required average strength
+'
+crf ;
+(c) Trial mixtures shall be designed to produce a slump within ± 20 mm of 
+maximum permitted, and for air-entrain ed concrete, within ± 0.5 percent 
+of maximum allowable air content; 
+(d) For each water-cementitious materials ratio or cementitious materials 
+content, at least three test cylinders  for each test age shall be made and 
+cured in accordance with "Method of Making and Curing Concrete Test 
+Specimens in the Laboratory" (ASTM C 192). Cylinders shall be tested at 
+28 days or at test age designated for determination of cf�.
+(e) From results of cylinder tests a curve shall be plotted showing the 
+relationship between water-cementitious materials ratio or cementitious 
+materials content and compressive strength at designated test age; 
+(f) Maximum water-cementitious materials ratio or minimum cementitious 
+materials content for concrete to be used in proposed work shall be that 
+shown by the curve to produce the av erage strength required by 5.3.2, 
+unless a lower water-cementitious materials ratio or higher strength is 
+required by Chapter 4. 
+SECTION 5.4 
+PROPORTIONING WITHOUT FIELD EXPERIENCE  
+OR TRIAL MIXTURES 
+5.4.1 If data required by 5.3 are not available,  concrete proportions shall be based upon 
+other experience or information, if appr oved by the registered design professional. 
+The required average compressive strength '
+crf of concrete produced with 
+materials similar to those proposed for use shall be at least 8.5 MPa greater than 
+the specified compressive strength cf� . This alternative shall not be used for 
+specified compressive strengths greater than 35 MPa. 
+5.4.2 Concrete proportioned by this section shall conform to the durability requirements 
+of Chapter 4 and to compressive strength test criteria of 5.6. 
+SECTION 5.5 
+AVERAGE STRENGTH REDUCTION 
+ As data become available during construction, it shall be permitted to reduce the 
+amount by which '
+crf must exceed the specified value of cf� , provided: 
+(a) Thirty or more test results are av ailable and average of test results 
+exceeds that required by Section 5.3.2.1, using a standard deviation 
+calculated in accordance with Section 5.3.1.1; or 
+(b) Fifteen to 29 test results are available and average of test results exceeds 
+that required by Section 5.3.2.1 using a standard deviation calculated in 
