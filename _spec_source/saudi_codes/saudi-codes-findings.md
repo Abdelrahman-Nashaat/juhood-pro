@@ -69,8 +69,18 @@ Many Dammam/Eastern-Province projects are governed by **Saudi Aramco** standards
 → If Juhood serves Aramco work, the chemical module should optionally cite/branch to SAES-Q-001
   methods (AASHTO T290/T291). Deferred pending Hamza's confirmation of which projects need it.
 
-## D. Not completed (session limit hit during the workflow)
-- SASO mandated test methods vs ASTM/AASHTO acceptance — **not researched** (defer).
-- GAC (Saudi Accreditation Center) ISO/IEC 17025 lab-accreditation requirements — **not researched** (defer).
+## D. Lab accreditation (KSA) — confirmed via main-loop search
+- Accreditation body: **Saudi Accreditation Center (SAC)** (a.k.a. GCC Accreditation Center / GAC,
+  `gac.org.sa`), standard **ISO/IEC 17025:2017**. Core requirements: competent/qualified staff,
+  **calibrated equipment**, **validated test methods**, impartiality, consistent operation.
+- **Alignment:** the system already supports the traceability side of this — equipment + calibration
+  register, the certificate-issuance **calibration gate**, audit log on every write, immutable
+  certificate snapshots + public verification, and primary-source method citations per test. Formal
+  accreditation is an operational/business process Hamza pursues with SAC; the software is a help, not
+  a substitute.
+
+## E. Not completed (session limit hit during the workflow)
+- SASO mandated test methods vs ASTM/AASHTO acceptance — **not researched** (defer; ASTM/AASHTO are
+  the de-facto methods the app cites, and SBC/SAES reference them, so low risk).
 - Arabic-mandatory / MOMRA report-acceptance / ZATCA scope — **not researched** (defer; ZATCA already Phase 6).
-- The adversarial **verify** + **synthesis** stages did not run → SBC 303 values above are unverified leads.
+- The adversarial **verify** + **synthesis** stages did not run → all SBC 303 values above are unverified leads.
