@@ -24,6 +24,11 @@ type VerifyResult = {
   content_hash?: string;
   revoked_at?: string | null;
   revoke_reason?: string | null;
+  test_type?: string | null;
+  standard?: string | null;
+  sample_code?: string | null;
+  results?: { label: string; value: string | number | null; unit?: string | null }[] | null;
+  passed?: boolean | null;
 };
 
 export default async function VerifyResultPage({ params }: { params: Promise<{ code: string }> }) {
@@ -105,6 +110,39 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
           <Field label="المعايير المرجعية" value={result.standards.join(" · ")} />
         )}
       </dl>
+
+      {/* Certified test results (Tier-A only) — what this certificate attests. */}
+      {result.results && result.results.length > 0 && (
+        <div className="mt-6 text-start">
+          <h2 className="mb-2 border-b border-border pb-1 font-display text-sm font-bold text-navy">
+            النتائج المعتمدة{result.test_type ? ` — ${result.test_type}` : ""}
+          </h2>
+          <table className="w-full border-collapse text-sm">
+            <tbody>
+              {result.results.map((r, i) => (
+                <tr key={i} className="border-b border-border/60">
+                  <td className="py-1.5 text-muted-foreground">{r.label}</td>
+                  <td className="py-1.5 text-end font-semibold text-navy">
+                    {r.value ?? "—"}{r.value != null && r.unit ? ` ${r.unit}` : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {(result.standard || result.sample_code) && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              {result.standard ? `وفق ${result.standard}` : ""}
+              {result.standard && result.sample_code ? " · " : ""}
+              {result.sample_code ? `العينة ${result.sample_code}` : ""}
+            </p>
+          )}
+          {result.passed != null && (
+            <span className={`mt-2 inline-block rounded px-2 py-1 text-xs font-semibold ${result.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+              {result.passed ? "مطابق للمواصفة المطلوبة ✓" : "غير مطابق للمواصفة المطلوبة ✗"}
+            </span>
+          )}
+        </div>
+      )}
 
       {result.summary && (
         <p className="mt-5 rounded-lg bg-muted p-3 text-start text-sm leading-7 text-navy">{result.summary}</p>

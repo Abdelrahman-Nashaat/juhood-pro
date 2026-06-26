@@ -6,6 +6,8 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { runTestCalc } from "@/lib/tests/run";
 import { certifiedFields } from "@/lib/tests/trust";
 import { getTestDefinition } from "@/lib/tests/registry";
+import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
+import { calibrationStatus } from "@/lib/equipment";
 import { TEST_KEY_AR, type TestKey } from "@/lib/types";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
@@ -99,21 +101,30 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
   if (test.status !== "approved") return { ok: false, error: "يجب اعتماد الاختبار قبل إصدار الشهادة." };
 
-  // Calibration gate — every linked instrument that requires calibration must be in-date.
+  // Calibration gate (HARD) — every REQUIRED instrument category for this test type must be
+  // satisfied by a linked instrument with valid in-date calibration. Missing category or an
+  // overdue/uncalibrated instrument blocks issuance. This makes "the calibration gate holds".
   const { data: links } = await supabase
     .from("test_equipment")
-    .select("equipment_id, equipment:equipment_id(name_ar, requires_calibration)")
+    .select("equipment_id, equipment:equipment_id(category, requires_calibration, calibrations(due_at, calibrated_at))")
     .eq("test_id", testId);
-  for (const l of links ?? []) {
-    const eq = (l as { equipment: { name_ar: string; requires_calibration: boolean } | null }).equipment;
-    if (eq?.requires_calibration) {
-      const { data: ok } = await supabase.rpc("equipment_calibration_ok", {
-        p_equipment_id: l.equipment_id,
-        p_on: test.performed_date ?? undefined,
-      });
-      if (ok === false)
-        return { ok: false, error: `لا يمكن إصدار الشهادة: الجهاز «${eq.name_ar}» بلا معايرة سارية. حدّث سجل المعايرة أولًا.` };
-    }
+  const linked: LinkedInstrument[] = (links ?? []).map((l) => {
+    const eq = (l as {
+      equipment: { category: string; requires_calibration: boolean; calibrations: { due_at: string | null; calibrated_at: string }[] } | null;
+    }).equipment;
+    const latest = (eq?.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
+    return {
+      equipment_id: l.equipment_id,
+      category: eq?.category ?? "other",
+      cal_status: calibrationStatus(eq?.requires_calibration ?? false, latest?.due_at),
+    };
+  });
+  const gate = evaluateEquipmentGate(test.test_key as TestKey, linked);
+  if (gate.blocked) {
+    return {
+      ok: false,
+      error: `لا يمكن إصدار الشهادة — بوابة المعايرة (ISO 17025): ${gate.reasons.join("؛ ")}. اربط الأجهزة المعايرة المطلوبة من صفحة الاختبار ثم أعد المحاولة.`,
+    };
   }
 
   // Authoritative recompute; certify only Tier-A fields.

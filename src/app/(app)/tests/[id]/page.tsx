@@ -22,6 +22,8 @@ import { PlateLoadCalculator } from "./plate-load-calculator";
 import { ChemicalCalculator } from "./chemical-calculator";
 import { ReviewActions } from "./review-actions";
 import { IssueTestCertButton } from "./issue-test-cert-button";
+import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
+import { calibrationStatus } from "@/lib/equipment";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,6 +63,27 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const editable = canEnter && test.status !== "approved";
   const reviewable = canReview && (test.status === "completed" || test.status === "reviewed");
 
+  // Equipment register + this test's linked instruments (ISO 17025 traceability + calibration gate).
+  const { data: eqRows } = await supabase
+    .from("equipment")
+    .select("id, code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at)")
+    .is("deleted_at", null)
+    .order("code");
+  const equipmentOptions: EquipmentOption[] = (eqRows ?? []).map((e) => {
+    const cals = ((e as typeof e & { calibrations: { calibrated_at: string; due_at: string | null }[] }).calibrations ?? [])
+      .slice()
+      .sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1));
+    return {
+      id: e.id, code: e.code ?? "—", name_ar: e.name_ar, category: e.category,
+      cal_status: calibrationStatus(e.requires_calibration, cals[0]?.due_at),
+    };
+  });
+  const { data: linkedRows } = await supabase
+    .from("test_equipment")
+    .select("equipment_id")
+    .eq("test_id", id);
+  const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
+
   // Proctor references (for the cross-test MDD snapshot in field density / CBR).
   const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
   const proctorRefs = needsProctorRef
@@ -91,7 +114,12 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
         backHref="/tests"
         backLabel="كل الاختبارات"
       >
-        <Badge tone={TEST_STATUS_TONE[test.status]}>{TEST_STATUS_AR[test.status]}</Badge>
+        <div className="flex items-center gap-2">
+          <Badge tone={TEST_STATUS_TONE[test.status]}>{TEST_STATUS_AR[test.status]}</Badge>
+          <a href={`/tests/${id}/export`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">
+            تصدير Excel
+          </a>
+        </div>
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -181,6 +209,16 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
                 وحدة «{TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}» قيد الإعداد — تُضاف بعد التحقق المستقل من معادلاتها وفق المعايير القياسية.
               </CardContent>
             </Card>
+          )}
+
+          {def && (
+            <TestEquipmentCard
+              testId={test.id}
+              testKey={test.test_key as TestKey}
+              equipment={equipmentOptions}
+              linkedIds={linkedEquipmentIds}
+              readOnly={!editable}
+            />
           )}
 
           {reviewable && <ReviewActions testId={test.id} />}

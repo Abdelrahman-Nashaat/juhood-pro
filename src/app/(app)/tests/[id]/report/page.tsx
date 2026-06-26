@@ -4,7 +4,8 @@ import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
-import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
+import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
+import { calibrationStatus, CAL_STATUS_AR } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
 import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
@@ -38,6 +39,17 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
     supabase.from("certificates").select("cert_number, status").eq("subject_type", "test").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
+  const { data: eqLinks } = await supabase
+    .from("test_equipment")
+    .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))")
+    .eq("test_id", id);
+  const equipmentUsed = (eqLinks ?? []).map((l) => {
+    const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null }).equipment;
+    if (!eq) return null;
+    const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
+    return { code: eq.code, name_ar: eq.name_ar, category: eq.category, status: calibrationStatus(eq.requires_calibration, latest?.due_at), due_at: latest?.due_at ?? null };
+  }).filter((x): x is NonNullable<typeof x> => x !== null);
+
   const co = (company ?? {}) as Partial<CompanySettings>;
   const actor = (uid: string | null) => actors?.find((a) => a.id === uid) ?? null;
   const run = runTestCalc(test.test_key, test.raw_inputs);
@@ -62,7 +74,15 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         <Link href={`/tests/${id}`} className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
           <ArrowRight className="h-4 w-4" /> رجوع للاختبار
         </Link>
-        <PrintButton />
+        <div className="flex items-center gap-2">
+          <a
+            href={`/tests/${id}/export`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted"
+          >
+            تصدير Excel
+          </a>
+          <PrintButton />
+        </div>
       </div>
 
       <div id="test-report" className="mx-auto max-w-[800px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
@@ -130,6 +150,33 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
 
         {test.remarks && (
           <p className="mt-4 rounded bg-muted p-3 text-sm leading-7 text-navy"><span className="font-semibold">ملاحظات:</span> {test.remarks}</p>
+        )}
+
+        {/* Equipment used (ISO 17025 traceability) */}
+        {equipmentUsed.length > 0 && (
+          <>
+            <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">الأجهزة المستخدمة ومعايرتها</h2>
+            <table className="mt-3 w-full border-collapse text-xs">
+              <thead>
+                <tr className="text-muted-foreground">
+                  <th className="py-1 text-start font-medium">الكود</th>
+                  <th className="py-1 text-start font-medium">الجهاز</th>
+                  <th className="py-1 text-start font-medium">الفئة</th>
+                  <th className="py-1 text-start font-medium">المعايرة</th>
+                </tr>
+              </thead>
+              <tbody>
+                {equipmentUsed.map((e) => (
+                  <tr key={e.code} className="border-b border-border/50">
+                    <td className="py-1 font-mono">{e.code}</td>
+                    <td className="py-1 text-navy">{e.name_ar}</td>
+                    <td className="py-1">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</td>
+                    <td className="py-1">{CAL_STATUS_AR[e.status]}{e.due_at ? ` — حتى ${formatDate(e.due_at)}` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
 
         {/* Signatures */}

@@ -118,6 +118,57 @@ export async function saveTestResultAction(input: {
   return { ok: true, id: input.testId };
 }
 
+/**
+ * Set which calibrated instruments were used for a test (ISO 17025 traceability). Replaces
+ * the test_equipment rows and, for each instrument, snapshots the calibration valid at the
+ * test date (or the latest) for the report. Feeds the certificate-issuance calibration gate.
+ */
+export async function setTestEquipmentAction(
+  testId: string,
+  equipmentIds: string[],
+): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية ربط أجهزة الاختبار." };
+
+  const supabase = await createClient();
+  const { data: test } = await supabase
+    .from("tests")
+    .select("id, status, performed_date")
+    .eq("id", testId)
+    .single();
+  if (!test) return { ok: false, error: "تعذّر العثور على الاختبار." };
+  if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديل أجهزته." };
+
+  const ids = Array.from(new Set(equipmentIds.filter(Boolean)));
+  // Resolve, per instrument, the calibration covering the test date (else the latest) for the snapshot.
+  const onDate = test.performed_date ?? new Date().toISOString().slice(0, 10);
+  let calByEquipment: Record<string, string | null> = {};
+  if (ids.length) {
+    const { data: cals } = await supabase
+      .from("calibrations")
+      .select("id, equipment_id, calibrated_at, due_at")
+      .in("equipment_id", ids)
+      .order("calibrated_at", { ascending: false });
+    calByEquipment = ids.reduce<Record<string, string | null>>((acc, eqId) => {
+      const eqCals = (cals ?? []).filter((c) => c.equipment_id === eqId);
+      const covering = eqCals.find((c) => c.calibrated_at <= onDate && (!c.due_at || c.due_at >= onDate));
+      acc[eqId] = (covering ?? eqCals[0])?.id ?? null;
+      return acc;
+    }, {});
+  }
+
+  await supabase.from("test_equipment").delete().eq("test_id", testId);
+  if (ids.length) {
+    const { error } = await supabase.from("test_equipment").insert(
+      ids.map((equipment_id) => ({ test_id: testId, equipment_id, calibration_id: calByEquipment[equipment_id] ?? null })),
+    );
+    if (error) return { ok: false, error: error.message };
+  }
+  revalidatePath(`/tests/${testId}`);
+  return { ok: true, id: testId };
+}
+
 /** Engineer/manager review: approve (→ certifiable) or reject (back for rework). */
 export async function reviewTestAction(
   testId: string,
