@@ -1,0 +1,42 @@
+import { describe, it, expect } from "vitest";
+import { calcFieldDensity } from "./calc";
+import { FieldDensityRawSchema } from "./schema";
+import { trustViolations } from "../trust";
+
+describe("Field density (ASTM D1556 sand cone) — known answer", () => {
+  // Construct V=1000 cm³ (1500 g sand in hole at ρ_sand=1.5), wet soil 2118 g, w=9.1%
+  // → ρt=2.118, ρd=1.941; with MDD=1.978 → RC=98.1% (matches worked example)
+  const r = calcFieldDensity(FieldDensityRawSchema.parse({
+    method: "sand_cone",
+    sand_density_g_cm3: 1.5,
+    cone_sand_mass_g: 500,
+    sand_before_g: 2500,
+    sand_after_g: 500, // used = 2000; in-hole = 2000 − 500 = 1500 g → V = 1000 cm³
+    wet_soil_mass_g: 2118,
+    w_percent: 9.1,
+    mdd_ref: 1.978,
+    required_rc_percent: 95,
+  }));
+
+  it("hole volume = 1000 cm³", () => {
+    expect(r.summary.volume_cm3).toBe(1000);
+  });
+  it("wet density 2.118, dry density 1.941 g/cm³", () => {
+    expect(r.summary.wet_density).toBe(2.118);
+    expect(r.summary.dry_density).toBe(1.941);
+  });
+  it("relative compaction = 98.1% and passes the 95% requirement", () => {
+    expect(r.summary.rc).toBe(98.1);
+    expect(r.passed).toBe(true);
+  });
+  it("certified outputs satisfy the trust invariant", () => {
+    expect(trustViolations(r)).toEqual([]);
+  });
+  it("flags an invalid sand-cone reading", () => {
+    const bad = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "sand_cone", sand_density_g_cm3: 1.5, cone_sand_mass_g: 500,
+      sand_before_g: 700, sand_after_g: 500, wet_soil_mass_g: 2118, w_percent: 9.1, // in-hole = -300
+    }));
+    expect(bad.gates.some((g) => g.severity === "error")).toBe(true);
+  });
+});

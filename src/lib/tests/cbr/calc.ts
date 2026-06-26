@@ -1,0 +1,62 @@
+import { roundTo } from "../num";
+import type { CalcResult, ComputedField, ValidityGate } from "../types";
+import type { CbrRaw } from "./schema";
+
+const CITE_CBR = "stress=load/piston_area (1935 mm²); CBR=corrected_stress/standard_stress×100 (1000 psi @0.1in, 1500 psi @0.2in) — ASTM D1883 §9.2 / AASHTO T193 (worked example 45.0%/40.0%).";
+const CITE_SWELL = "Swell% = ΔL/H₀×100, H₀=116.43 mm — AASHTO T193 §8.4 Eq.(1).";
+
+const STD_STRESS_01 = 6.894757; // 1000 psi in MPa
+const STD_STRESS_02 = 10.342136; // 1500 psi in MPa
+
+/** Stress (MPa) at a target corrected penetration by linear interpolation. */
+function stressAt(pts: { p: number; s: number }[], target: number): number | null {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if (target >= a.p && target <= b.p && b.p > a.p) return a.s + ((b.s - a.s) * (target - a.p)) / (b.p - a.p);
+  }
+  return null;
+}
+
+export function calcCbr(raw: CbrRaw): CalcResult {
+  const gates: ValidityGate[] = [];
+  const area = raw.piston_area_mm2;
+  // corrected penetration (mm) vs piston stress (MPa)
+  const pts = raw.points
+    .map((p) => ({ p: p.penetration_mm - raw.zero_offset_mm, s: (p.load_kN * 1000) / area }))
+    .filter((x) => x.p >= -1e-9)
+    .sort((a, b) => a.p - b.p);
+
+  const s01 = stressAt(pts, 2.54);
+  const s02 = stressAt(pts, 5.08);
+  const cbr01 = s01 == null ? null : (s01 / STD_STRESS_01) * 100;
+  const cbr02 = s02 == null ? null : (s02 / STD_STRESS_02) * 100;
+
+  if (cbr01 == null) gates.push({ id: "pen01", labelAr: "لا تغطي القراءات اختراق 2.54 مم (0.1 بوصة)", severity: "error", passed: false });
+  const governing: number | null = cbr01;
+  if (cbr01 != null && cbr02 != null && cbr02 > cbr01) {
+    gates.push({ id: "rerun", labelAr: "CBR عند 0.2 بوصة أكبر من 0.1 بوصة — يجب إعادة الاختبار؛ لا يُعتمد 0.2 إلا بتأكيد إعادة الاختبار", severity: "warning", passed: false });
+  }
+
+  // Swell
+  let swell: number | null = null;
+  if (raw.soaked && raw.swell_change_mm != null) swell = (raw.swell_change_mm / raw.specimen_height_mm) * 100;
+
+  const fields: ComputedField[] = [
+    { key: "cbr_0_1", labelAr: "CBR عند 0.1 بوصة (2.54 مم)", value: cbr01 == null ? null : roundTo(cbr01, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },
+    { key: "cbr_0_2", labelAr: "CBR عند 0.2 بوصة (5.08 مم)", value: cbr02 == null ? null : roundTo(cbr02, 1), unit: "%", trust: "A", citation: CITE_CBR },
+    { key: "cbr", labelAr: "CBR المعتمد", value: governing == null ? null : roundTo(governing, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },
+  ];
+  if (swell != null) fields.push({ key: "swell", labelAr: "الانتفاخ (Swell)", value: roundTo(swell, 2), unit: "%", trust: "A", citation: CITE_SWELL, certified: true });
+
+  const summary = {
+    standard: raw.standard, piston_area_mm2: area, zero_offset_mm: raw.zero_offset_mm,
+    cbr_0_1: cbr01 == null ? null : roundTo(cbr01, 1),
+    cbr_0_2: cbr02 == null ? null : roundTo(cbr02, 1),
+    cbr: governing == null ? null : roundTo(governing, 1),
+    swell: swell == null ? null : roundTo(swell, 2),
+    curve: pts.map((x) => ({ penetration_mm: roundTo(x.p, 3), stress_mpa: roundTo(x.s, 4) })),
+    citations: { cbr: CITE_CBR, swell: CITE_SWELL },
+  };
+
+  return { fields, summary, gates, passed: null };
+}

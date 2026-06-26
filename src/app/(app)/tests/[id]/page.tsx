@@ -16,6 +16,10 @@ import { MoistureCalculator } from "./moisture-calculator";
 import { ProctorCalculator } from "./proctor-calculator";
 import { SieveCalculator } from "./sieve-calculator";
 import { AtterbergCalculator } from "./atterberg-calculator";
+import { FieldDensityCalculator } from "./field-density-calculator";
+import { CbrCalculator } from "./cbr-calculator";
+import { PlateLoadCalculator } from "./plate-load-calculator";
+import { ChemicalCalculator } from "./chemical-calculator";
 import { ReviewActions } from "./review-actions";
 import { IssueTestCertButton } from "./issue-test-cert-button";
 
@@ -56,6 +60,28 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
 
   const editable = canEnter && test.status !== "approved";
   const reviewable = canReview && (test.status === "completed" || test.status === "reviewed");
+
+  // Proctor references (for the cross-test MDD snapshot in field density / CBR).
+  const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
+  const proctorRefs = needsProctorRef
+    ? (
+        (await supabase
+          .from("tests")
+          .select("id, computed, samples(code)")
+          .eq("test_key", "proctor")
+          .in("status", ["completed", "reviewed", "approved"])
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(50)).data ?? []
+      )
+        .map((t) => {
+          const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null };
+          const code = (t as typeof t & { samples: { code: string } | null }).samples?.code;
+          const mdd = c.mdd_corrected ?? c.mdd;
+          return mdd ? { id: t.id, label: code ?? t.id.slice(0, 8), mdd } : null;
+        })
+        .filter((x): x is { id: string; label: string; mdd: number } => x !== null)
+    : [];
 
   return (
     <div>
@@ -110,6 +136,39 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             />
           ) : def && test.test_key === "atterberg" ? (
             <AtterbergCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "field_density" ? (
+            <FieldDensityCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+              proctorRefs={proctorRefs}
+            />
+          ) : def && test.test_key === "cbr" ? (
+            <CbrCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "plate_load" ? (
+            <PlateLoadCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "chemical" ? (
+            <ChemicalCalculator
               testId={test.id}
               standard={test.standard ?? def.defaultStandard}
               standards={def.standards}

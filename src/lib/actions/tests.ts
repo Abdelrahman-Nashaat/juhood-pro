@@ -53,6 +53,7 @@ export async function saveTestResultAction(input: {
   remarks?: string | null;
   finalize?: boolean;
   equipment?: { equipment_id: string; calibration_id?: string | null }[];
+  links?: { source_test_id: string; relation: string }[];
 }): Promise<ActionResult> {
   const ctx = await getEmployeeContext();
   if (!ctx) return { ok: false, error: "غير مصرح." };
@@ -87,6 +88,16 @@ export async function saveTestResultAction(input: {
     })
     .eq("id", input.testId);
   if (error) return { ok: false, error: error.message };
+
+  // Replace cross-test provenance links (the frozen values live in raw_inputs.references).
+  if (input.links) {
+    await supabase.from("test_links").delete().eq("test_id", input.testId);
+    if (input.links.length) {
+      await supabase.from("test_links").insert(
+        input.links.map((l) => ({ test_id: input.testId, source_test_id: l.source_test_id, relation: l.relation })),
+      );
+    }
+  }
 
   // Replace equipment links (traceability feeding the calibration gate).
   if (input.equipment) {

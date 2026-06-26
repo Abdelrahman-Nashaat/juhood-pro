@@ -1,18 +1,17 @@
 {
   "summary": "Independently verify the calc formulas for all 8 Juhood Pro test modules + USCS/AASHTO classification against primary engineering sources, with worked known-answer examples and Tier A/B/C trust ratings",
-  "agentCount": 14,
+  "agentCount": 18,
   "logs": [
     "Verifying calc formulas for 8 test modules + classification against primary sources",
-    "[research:cbr] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[research:plate_load] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[research:chemical] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[verify:moisture] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[verify:sieve] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[verify:proctor] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[verify:atterberg] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[verify:classification] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "[research:field_density] failed: You've hit your session limit · resets 9:40am (Africa/Cairo)",
-    "Done. Overall Tier-A domains: none. Need standard PDF: moisture, proctor, sieve, classification."
+    "[verify:proctor] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:sieve] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:atterberg] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:classification] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:cbr] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:field_density] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:plate_load] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "[verify:chemical] failed: You've hit your session limit · resets 2:20am (Africa/Cairo)",
+    "Done. Overall Tier-A domains: moisture. Need standard PDF: moisture, proctor, sieve, classification, field_density, cbr, plate_load, chemical."
   ],
   "result": [
     {
@@ -86,7 +85,30 @@
         "needsStandardPdf": true,
         "notes": "VERIFICATION STATUS: The water content equation, the specimen-mass-vs-particle-size table, the oven temperature (110 +/- 5 deg C), the balance readability rules, and the 1%/0.1% reporting rules are quoted directly from the FULL PRIMARY TEXT of ASTM D2216-98 (university-hosted PDF, fenix.ciencias.ulisboa.pt) and cross-checked against independent reputable sources (GeoEngineer.org, IIIT-H Virtual Labs, GlobalSpec/ANSI summaries of D2216-19). All sources agree.\\n\\nMETHOD A vs METHOD B MAPPING (load-bearing, confirmed): Method A = report water content to nearest 1% (coarser precision, SMALLER minimum specimen mass). Method B = report to nearest 0.1% (finer precision, LARGER minimum specimen mass). In the D2216-98 table the '+/-1%' column = Method A and the '+/-0.1%' column = Method B; the -19 edition formalizes these as named 'Method A'/'Method B' with identical mass values (e.g., 19.0 mm: A=250 g, B=2.5 kg — confirmed by the GlobalSpec D2216-19 summary).\\n\\nWHAT STILL NEEDS THE PAYWALLED -19 PDF (needsStandardPdf=true): (1) The current edition is D2216-19; I verified the full text of -98 only (the -19 PDF on Scribd/studylib was blocked/paywalled). Clause NUMBERS cited above are from -98 (Eq.1 = sec 11.1; specimen table = sec 8.2; reporting precision = sec 12.1.2; oven temp = sec 4.1/10.4; balance = sec 6.2) and may be renumbered in -19. (2) The exact per-row balance-readability column in the -19 specimen table (search indicates 0.1 g for >= 9.5 mm sizes and 0.01 g for smaller, consistent with -98 sec 6.2) should be confirmed against the -19 PDF. (3) Confirm no mass-value changes between -98 and -19 (none found in cross-checks; 19.0 mm row matches exactly).\\n\\nIMPLEMENTATION NOTE FOR THE APP: store the equation as w = (M_cws - M_cs)/(M_cs - M_c) * 100; compute M_w and M_s as intermediate displayed values; pick rounding by selected Method (A=>round to integer %, B=>round to 1 decimal %). Validate that the chosen specimen mass meets the sec 8.2 minimum for the sample's max particle size and selected method, and flag (sec 12.1.3) if it does not. EXCLUDED scope of the standard (note to user): does not cover water content by volume, and gypsum/high-organic/soluble-salt/contaminated soils need special drying temperatures (e.g., 60 deg C) or qualified definitions (sec 1.4-1.7).\""
       },
-      "verify": null
+      "verify": {
+        "domain": "moisture",
+        "verdicts": [
+          {
+            "name": "Water content w (%)",
+            "tier": "A",
+            "justification": "Eq. (1) in ASTM D2216-98 Sec. 11.1 reads exactly w = [(M_cws - M_cs)/(M_cs - M_c)] x 100 = (M_w/M_s) x 100, with M_w = M_cws - M_cs and M_s = M_cs - M_c. I read the full primary text (university-hosted -98 PDF, extracted to d2216_text.txt) and the variable definitions match line-for-line (M_cws=container+wet, M_cs=container+oven-dry, M_c=container). Two independent reputable references corroborate the same algebra: GeoEngineer.org w=(W2-W3)/(W3-W1)x100 and IIIT-H Virtual Labs w=(W2-W3)/(W3-W1)x100. No sign error, no unit mismatch (all masses in g, w in %). Oven 110+/-5 C confirmed (Sec 3.2.1, 4.1). Rounding (Sec 12.1.2) 'to the nearest 1% or 0.1% as appropriate' confirmed verbatim. Known-answer recheck passes (33.33% -> 33% / 33.3%)."
+          },
+          {
+            "name": "Minimum mass of moist test specimen vs maximum particle size (Method A=1%, Method B=0.1%)",
+            "tier": "A",
+            "justification": "Sec. 8.2 table in the -98 primary text matches the research exactly. The '+/-1%' column (=Method A, smaller mass): 2mm=20g, 4.75mm=20g(A footnote: not less than 20g), 9.5mm=50g, 19.0mm=250g, 37.5mm=1kg, 75.0mm=5kg. The '+/-0.1%' column (=Method B, larger mass): 20g, 100g, 500g, 2.5kg, 10kg, 50kg. The inverse relation (0.1% requires LARGER mass) is correct. Intact-rock 500g (Sec 8.5) confirmed. Sec 8.2.1 note (mass may need increasing for significant digits at 0.1%) confirmed. The -19 edition mapping (A=250g, B=2.5kg at 19.0mm; A reports 1%, B reports 0.1%) independently confirmed via GlobalSpec/WebSearch of D2216-19 Table 1. Minor caveat (does not lower tier): -98 clause numbers may be renumbered in -19 and the named 'Method A/B' terminology is formalized in -19 - the research already flags this accurately."
+          },
+          {
+            "name": "Balance readability requirement",
+            "tier": "A",
+            "justification": "ASTM D2216-98 Sec. 6.2 read verbatim from primary text: 'A Class GP1 balance of 0.01 g readability is required for specimens having a mass of up to 200 g (excluding mass of specimen container) and a Class GP2 balance of 0.1 g readability is required for specimens having a mass over 200 g. However, the balance used may be controlled by the number of significant digits needed (see 8.2.1 and 12.1.2).' This matches the research's selection rule and its caveat exactly. GP1/GP2 per D4753 confirmed."
+          }
+        ],
+        "knownAnswerRecheck": "Inputs: M_c=50.00 g, M_cws=250.00 g, M_cs=200.00 g. Step 1: M_w = M_cws - M_cs = 250.00 - 200.00 = 50.00 g. Step 2: M_s = M_cs - M_c = 200.00 - 50.00 = 150.00 g. Step 3: w = (M_w/M_s) x 100 = (50.00/150.00) x 100 = 33.3333...%. Rounding: Method A (nearest 1%) = 33%; Method B (nearest 0.1%) = 33.3%. Recomputed in Python: M_w=50.0, M_s=150.0, w=33.33333..., round->33 and 33.3. ALL claimed expected outputs are CORRECT to the stated rounding. No corrections needed.",
+        "overallTier": "A",
+        "corrections": "None. Every formula, table value, balance rule, oven temperature, and reporting-precision claim was verified against the full primary text of ASTM D2216-98 (extracted PDF) and the known-answer arithmetic recomputes exactly. Two non-blocking notes (already disclosed in the research): (1) cited clause numbers are from -98 and may be renumbered in the current -19 edition, though all values are unchanged (19.0 mm row confirmed identical via the GlobalSpec -19 summary); (2) the named 'Method A/Method B' labels are formalized in -19 - in -98 they appear as the '+/-1%' and '+/-0.1%' columns respectively, and the A=1%/smaller-mass, B=0.1%/larger-mass mapping is correct.",
+        "summary": "All three outputs verified against the full primary text of ASTM D2216-98 (university-hosted PDF, extracted locally) and cross-checked with independent reputable references (GeoEngineer.org, IIIT-H Virtual Labs) for the equation and a GlobalSpec D2216-19 summary for the specimen-mass table. The water content equation, the minimum-mass-vs-particle-size table (including the Method A=1%/Method B=0.1% mapping and the inverse mass relation), the GP1/GP2 balance readability rules, oven temperature (110+/-5 C), and reporting precision (Sec 12.1.2) all match the standard exactly. The worked example recomputes to M_w=50.00 g, M_s=150.00 g, w=33.333% -> 33% (Method A) / 33.3% (Method B), matching the claimed outputs. Overall tier A. Implementation guidance in the research (store equation, compute M_w/M_s intermediates, round by selected Method, validate specimen mass against Sec 8.2 minimum and flag per Sec 12.1.3) is sound and standards-compliant."
+      }
     },
     {
       "domain": "proctor",
@@ -804,28 +826,796 @@
       "domain": "field_density",
       "title": "Field (In-Place) Density + Relative Compaction",
       "standards": "ASTM D1556 (sand-cone) / D6938 (nuclear)",
-      "research": null,
+      "research": {
+        "domain": "field_density",
+        "standards": [
+          "ASTM D1556 / D1556M-15e1 (Standard Test Method for Density and Unit Weight of Soil in Place by Sand-Cone Method; withdrawn 2024, still the reference method)",
+          "ASTM D6938 (In-Place Density and Water Content of Soil by Nuclear Methods)",
+          "AASHTO T 191 (Sand-cone, equivalent to ASTM D1556)",
+          "ASTM D698 / D1557 (Standard / Modified Proctor for maximum dry density MDD)",
+          "Caltrans California Test 216 (Relative Compaction of Untreated and Treated Soils and Aggregates)"
+        ],
+        "outputs": [
+          {
+            "name": "Mass of sand used to fill test hole only (W_sand)",
+            "expression": "W_sand = (W1 - W2) - M_cone",
+            "variables": "W1 = mass of sand-cone apparatus filled with sand before the test [g or kg]; W2 = mass of apparatus + remaining sand after filling hole+cone+baseplate [g or kg]; M_cone = calibration mass of sand that fills the cone (funnel) + baseplate void, determined in calibration as M1 - M2 [g or kg]. (W1 - W2) is the total sand that left the apparatus = hole + cone + baseplate; subtracting M_cone leaves the sand in the hole only.",
+            "units": "grams (g) or kilograms (kg) — same mass unit throughout",
+            "rounding": "Carry full balance precision (balance sensitive to 0.1 g per IIT-K / lab practice; Caltrans scale sensitive to <=45.4 g for field pounds). No intermediate rounding; round only final reported density. ASTM D1556 exact reporting precision unconfirmed (needs standard PDF).",
+            "citations": [
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556), Calculation step 1-2",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              },
+              {
+                "source": "TheCEngineer worked example (field unit weight by sand cone)",
+                "url": "https://www.thecengineer.com/2020/04/field-unit-weight-of-compaction-by-sand.html"
+              }
+            ]
+          },
+          {
+            "name": "Volume of test hole (V_h)",
+            "expression": "V_h = W_sand / gamma_sand    (equivalently, Caltrans form: V_h = (W_s / SD) - V_cone, where the cone is subtracted as a VOLUME instead of as a mass)",
+            "variables": "W_sand = mass of sand that filled the hole only [g]; gamma_sand = SD = calibrated bulk (pour) density of the standard sand from the calibration step = M4 / V1 [g/cm^3]; M4 = mass of sand filling the calibration container of known volume V1; V_cone = calibration volume of the cone+baseplate [cm^3] (Caltrans uses 4720 cc). Note two equivalent conventions: ASTM/most labs subtract the cone+baseplate sand MASS first (M_cone) then divide by gamma_sand; Caltrans divides total hole+cone sand mass by SD then subtracts the cone VOLUME. Both give the hole volume.",
+            "units": "cm^3 (or m^3). If masses in g and gamma_sand in g/cm^3 -> V_h in cm^3. (1 cm^3 = 1e-6 m^3)",
+            "rounding": "Keep full precision; do not round before computing density.",
+            "citations": [
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556), Calculation step 3",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              },
+              {
+                "source": "Caltrans California Test 216, Part I Section G (Computation of Test Hole Volume): V = (Ws/SD) - 4720 g",
+                "url": "https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/californiatestmethods-ctm/ctm-216-feb2000-a11y.pdf"
+              },
+              {
+                "source": "IIT Kanpur, Density of Soil in Place by the Sand-Cone Method",
+                "url": "https://home.iitk.ac.in/~pkbd/Lab-DensitySandCone.html"
+              }
+            ]
+          },
+          {
+            "name": "Wet (moist/bulk) density / unit weight (rho_t, gamma_wet)",
+            "expression": "rho_t = W_sh / V_h      (unit weight: gamma_wet = rho_t * g, with g = 9.807 m/s^2 -> kN/m^3)",
+            "variables": "W_sh = mass of moist (as-excavated) soil removed from the test hole [g or kg]; V_h = volume of test hole [cm^3 or m^3]; rho_t = wet (total/bulk) density; g = gravitational acceleration 9.807 m/s^2 (only for converting density Mg/m^3 to unit weight kN/m^3: 1 Mg/m^3 -> 9.807 kN/m^3).",
+            "units": "g/cm^3 = Mg/m^3 (density); kN/m^3 or lb/ft^3 (unit weight). 1 g/cm^3 = 1000 kg/m^3 = 1 Mg/m^3 = 62.43 lb/ft^3.",
+            "rounding": "Report to ~3 significant figures (e.g., 2.24 g/cm^3). ASTM D1556 exact precision unconfirmed (needs standard PDF). Caltrans reports wet density to 0.01 g/cc.",
+            "citations": [
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556), Calculation step 4",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              },
+              {
+                "source": "Caltrans California Test 216, Part I (wet density = total sample weight / volume of test hole)",
+                "url": "https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/californiatestmethods-ctm/ctm-216-feb2000-a11y.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Water (moisture) content (w)",
+            "expression": "w = (M_wet - M_dry) / M_dry * 100",
+            "variables": "M_wet = mass of moist soil specimen (or container+wet minus container) [g]; M_dry = mass of oven-dry soil specimen (dried to constant mass, typically 110+-5 C) [g]; w = water content [% of dry mass]. Determined per ASTM D2216.",
+            "units": "percent (%) of dry soil mass",
+            "rounding": "Report to nearest 0.1% (standard ASTM D2216 practice).",
+            "citations": [
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556) data sheet, water content w%",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              },
+              {
+                "source": "TheCEngineer worked example: w = (M_wet - M_dry)/M_dry x 100",
+                "url": "https://www.thecengineer.com/2020/04/field-unit-weight-of-compaction-by-sand.html"
+              }
+            ]
+          },
+          {
+            "name": "Dry density / dry unit weight (rho_d, gamma_d)",
+            "expression": "rho_d = rho_t / (1 + w/100)      (equivalently rho_d = M_dry / V_h; gamma_d = gamma_wet / (1 + w/100))",
+            "variables": "rho_t = wet (bulk) density [g/cm^3 or Mg/m^3]; w = water content in PERCENT (hence /100 to convert to a fraction); rho_d = in-place dry density; M_dry = oven-dry mass of excavated soil [g]; V_h = volume of hole [cm^3].",
+            "units": "g/cm^3 = Mg/m^3 (density); kN/m^3 or lb/ft^3 (unit weight)",
+            "rounding": "Report to ~3 significant figures / nearest 0.01 g/cm^3 (or 0.1 lb/ft^3). ASTM D1556 exact reporting precision unconfirmed (needs standard PDF).",
+            "citations": [
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556), Calculation step 4: gamma_d = gamma_wet / (1 + w)",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              },
+              {
+                "source": "ScienceDirect / Das convention (dry density = moist density / (1 + w))",
+                "url": "https://www.sciencedirect.com/topics/earth-and-planetary-sciences/dry-density"
+              },
+              {
+                "source": "TheCEngineer worked example (dry unit weight from wet and w)",
+                "url": "https://www.thecengineer.com/2020/04/field-unit-weight-of-compaction-by-sand.html"
+              }
+            ]
+          },
+          {
+            "name": "Relative Compaction (RC, degree of compaction)",
+            "expression": "RC = (rho_d_field / MDD_proctor) * 100",
+            "variables": "rho_d_field = in-place dry density from sand-cone (or nuclear) test [g/cm^3 or lb/ft^3]; MDD_proctor = maximum dry density (gamma_d,max) from the laboratory Proctor compaction test on the SAME soil (ASTM D698 Standard or D1557 Modified) [same units as rho_d_field]; RC = relative compaction [%]. IMPORTANT: numerator and denominator must both be DRY densities (this is the dry-density-based RC). Caltrans CT 216 instead defines RC on WET densities (D1/D2 wet) - do not mix the two conventions.",
+            "units": "percent (%)",
+            "rounding": "Compute to nearest 0.1%; for reporting/specification compliance, round to whole number (>=0.5 rounds up) per Caltrans CT 216 Section F. Acceptance is typically RC >= 90% (Std Proctor) or >= 95% for structural fill/subgrade per project spec.",
+            "citations": [
+              {
+                "source": "Univ. of Alabama CE340 Lab Manual, Lab 6 Sand Cone: % Compaction = (gamma_d,field / gamma_d,max) x 100",
+                "url": "https://adhc.lib.ua.edu/ce340/?page_id=126"
+              },
+              {
+                "source": "Caltrans California Test 216, Section F (Computation of Relative Compaction; report to nearest 0.1%, then whole number)",
+                "url": "https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/californiatestmethods-ctm/ctm-216-feb2000-a11y.pdf"
+              },
+              {
+                "source": "Univ. of Mustansiriyah, Soil Lab Test 5 (ASTM D1556): R = (gamma_d,field / gamma_d,max,proctor) x 100",
+                "url": "https://uomustansiriyah.edu.iq/media/lectures/5/5_2021_06_05!08_55_43_AM.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Minimum required (target) dry density",
+            "expression": "rho_d_min = (RC_required / 100) * MDD_proctor",
+            "variables": "RC_required = specified minimum relative compaction [%] (e.g., 90, 95, 98 per project spec / Caltrans 'Spec 90', 'Spec 95'); MDD_proctor = laboratory maximum dry density [g/cm^3 or lb/ft^3]; rho_d_min = minimum field dry density that must be achieved to pass. Pass criterion: rho_d_field >= rho_d_min (equivalently RC >= RC_required).",
+            "units": "g/cm^3 = Mg/m^3 or lb/ft^3 (same as MDD)",
+            "rounding": "Same precision as the density (nearest 0.01 g/cm^3 or 0.1 lb/ft^3).",
+            "citations": [
+              {
+                "source": "Caltrans California Test 216, Figure 3/4 'Percent Relative Compaction Spec 90 / Spec 95' (specified minimum RC drives target density)",
+                "url": "https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/californiatestmethods-ctm/ctm-216-feb2000-a11y.pdf"
+              },
+              {
+                "source": "Univ. of Alabama CE340 Lab 6 (RC relates field dry density to MDD; rearranged for target)",
+                "url": "https://adhc.lib.ua.edu/ce340/?page_id=126"
+              }
+            ]
+          }
+        ],
+        "knownAnswer": {
+          "inputs": "PRIMARY golden example (sand cone, complete wet->dry chain), from TheCEngineer worked example, verified independently by my own arithmetic: Calibration -> sand density gamma_sand = 3562 g / 2650.719 cm^3 = 1.344 g/cm^3; cone+baseplate calibration mass M_cone = 1659 g. Field test -> apparatus before = 7980 g, apparatus after = 2514 g (so total sand out = 7980 - 2514 = 5466 g); moist soil removed W_sh = 6357 g; oven-dry soil M_dry = 6202 g. SECOND golden example (volume + wet density), from Caltrans CT 216 Figure 3 (government worked sheet): Wt sand used (A-B) = 13671 g, Sand Density SD = 1.506 g/cm^3, cone volume = 4720 cm^3. THIRD golden example (dry-density-based RC), from Univ. of Alabama CE340 Lab 6: field dry density = 121 lb/ft^3, MDD (Standard Proctor) = 125 lb/ft^3.",
+          "expectedOutputs": "TheCEngineer example: W_sand(hole) = (7980-2514) - 1659 = 3807 g; V_h = 3807 / 1.344 = 2832.59 cm^3; wet density rho_t = 6357 / 2832.59 = 2.24 g/cm^3; water content w = (6357-6202)/6202 x 100 = 2.50%; dry density rho_d = 2.24/(1+2.50/100) = 2.19 g/cm^3 (article prints 2.18 due to rounding w to 2.49% before dividing; rho_d via M_dry/V_h = 6202/2832.59 = 2.19 g/cm^3 confirms). | Caltrans Fig 3: V_h = (13671/1.506) - 4720 = 9078 - 4720 = 4358 cm^3 (matches printed value exactly); wet density = 2.06 g/cc (printed). | UAlabama: RC = (121/125) x 100 = 96.8% (rounds to 97% for spec reporting).",
+          "source": "TheCEngineer, Field Unit Weight of Compaction by Sand Cone Method, https://www.thecengineer.com/2020/04/field-unit-weight-of-compaction-by-sand.html (full wet->w->dry chain; all four computed values reproduced exactly). Caltrans California Test 216 Figure 3, https://dot.ca.gov/-/media/dot-media/programs/engineering/documents/californiatestmethods-ctm/ctm-216-feb2000-a11y.pdf (government primary source; V_h=4358 cm^3 and wet density 2.06 g/cc; my arithmetic 13671/1.506-4720=4358 matches). Univ. of Alabama CE340 Lab 6 Sand Cone, https://adhc.lib.ua.edu/ce340/?page_id=126 (121/125=96.8% dry-based RC)."
+        },
+        "needsStandardPdf": true,
+        "notes": "VERIFICATION STATUS: The full formula chain is cross-checked against >=2 independent reputable sources each: a university lab manual following ASTM D1556 (Univ. of Mustansiriyah), a government standard (Caltrans CT 216), a US university (Univ. of Alabama CE340), IIT Kanpur, and an independent worked example (TheCEngineer) whose every number I reproduced exactly with my own computation. Caltrans Figure 3's printed V_h (4358 cm^3) matches my hand calc exactly, giving high confidence in the volume formula.\\n\\nKEY ENGINEERING DISTINCTION TO WIRE CORRECTLY: There are TWO relative-compaction conventions. (1) DRY-density basis: RC = rho_d_field/MDD x 100 -- this is what the task asks for and what ASTM-style geotech practice / Proctor (ASTM D698, D1557) uses; use the UAlabama 121/125=96.8% golden number for this. (2) Caltrans CT 216 WET-density basis: RC = D1/D2 with D1,D2 = wet densities. DO NOT feed Caltrans's wet-density RC method into the dry-density RC formula; they are not interchangeable. Caltrans is cited only for the volume-of-hole formula, the wet-density worked value, and the rounding rule.\\n\\nWATER CONTENT CONVENTION: w must be entered in PERCENT in rho_d = rho_t/(1 + w/100). Some sources write rho_d = rho_t/(1+w) where w is already a decimal fraction -- mathematically identical. Code should standardize on w in percent with the /100.\\n\\nCONE SUBTRACTION CONVENTION: ASTM/most labs subtract the cone+baseplate sand MASS (M_cone) before dividing by sand density; Caltrans subtracts the cone VOLUME (4720 cc) after dividing. Both yield the hole volume; implement whichever matches the apparatus calibration data captured.\\n\\nNUCLEAR METHOD (ASTM D6938): gives wet density and water content directly via gauge counts (no sand/volume step); the SAME downstream equations apply -- rho_d = rho_t/(1+w/100) and RC = rho_d/MDD x 100. D6938 water content may need a correction/offset for some soils; gauge-specific calibration applies.\\n\\nWHAT REMAINS UNCONFIRMED (needsStandardPdf=true): Every route to the official ASTM D1556/D1556M and D6938 PDFs returned HTTP 403 (paywalled). Therefore the EXACT ASTM equation numbers/clause references and ASTM's own stated reporting precision / significant-figure rules for density and water content could NOT be confirmed from the primary standard text. The only firmly-cited rounding rule is Caltrans CT 216 (RC to nearest 0.1%, reported as whole number; >=0.5 rounds up). The formulas themselves are confirmed by multiple independent sources and are not in doubt; only the ASTM-internal numbering and precision wording need the paywalled PDF. Note also ASTM D1556 was officially WITHDRAWN in 2024 (no replacement issued at withdrawal) but remains the cited reference method in practice and specifications.\"}"
+      },
       "verify": null
     },
     {
       "domain": "cbr",
       "title": "California Bearing Ratio (CBR)",
       "standards": "ASTM D1883 / AASHTO T193",
-      "research": null,
+      "research": {
+        "domain": "cbr",
+        "standards": [
+          "ASTM D1883-99 (text fully read); current edition ASTM D1883-21",
+          "AASHTO T193-99 (2003) (text fully read); current edition AASHTO T193-22",
+          "IS 2720 (Part 16):1987 (cross-reference for SI standard loads only)"
+        ],
+        "outputs": [
+          {
+            "name": "Piston penetration stress",
+            "expression": "stress = applied_load / piston_area ; piston_area = 1935 mm^2 = 3.0 in^2 (piston dia = 49.63 mm = 1.954 in)",
+            "variables": "applied_load = force on penetration piston [N or lbf]; piston_area = bearing area of the standard penetration piston = 1935 mm^2 (3.0 in^2), fixed by the standard (D1883 5.7 / T193 4.7); stress in MPa if load in N and area in mm^2 (MPa = N/mm^2), or psi if load in lbf and area in in^2.",
+            "units": "MPa (= N/mm^2) or psi (= lbf/in^2)",
+            "rounding": "ASTM D1883 9.1: 'Calculate the penetration stress in pounds per square inch or megapascals.' No explicit sig-fig rule for the stress value itself in the -99 text; stresses are intermediate to the CBR ratio. Report load to within the load-device readability of <=10 lbf (44 N) (D1883 5.1).",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 5.7 (Penetration Piston) and 9.1 (Load-Penetration Curve)",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 4.7 (Penetration Piston: 'diameter of 49.63 +/- 0.13 mm (1.954 +/- 0.005 in.) area = 1935 mm2 (3 in.2)')",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              },
+              {
+                "source": "Gilson Co. (ASTM-based summary): piston 'surface area of 3in2 (1,935mm2)'",
+                "url": "https://www.globalgilson.com/blog/cbr-testing"
+              }
+            ]
+          },
+          {
+            "name": "Zero / seating correction of the stress-penetration curve (tangent shift)",
+            "expression": "If the stress-penetration (load-penetration) curve is concave-upward near the origin, shift the origin: extend the straight-line (maximum-slope) portion of the curve downward until it intersects the penetration (abscissa) axis at point P0. Define corrected penetration = measured_penetration - P0. All corrected stresses are read off the curve at the CORRECTED penetration values 0.1 in (2.54 mm) and 0.2 in (5.08 mm), i.e. at measured penetrations (P0 + 0.1 in) and (P0 + 0.2 in). If the curve is initially straight (not concave up), no correction (P0 = 0).",
+            "variables": "P0 = penetration-axis intercept of the extended straight-line portion [in or mm] = the zero/seating correction; corrected_stress_0.1 = stress on the curve at corrected penetration 0.1 in; corrected_stress_0.2 = stress at corrected penetration 0.2 in.",
+            "units": "penetration in in or mm; stress in psi or MPa",
+            "rounding": "Graphical construction; no numeric rounding specified. Note 7 of D1883: Fig 2 is only an example of the correction and does not imply 0.2 in is always larger than 0.1 in.",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 9.1: 'the stress-penetration curve may be concave upward initially ... the zero point shall be adjusted as shown in Fig. 2.'",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 10.1: 'correct the curve having concave upward shape near the origin by adjusting the location of the origin by extending the straightline portion of the stress-strain curve downward until it intersects the abscissa.'",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              }
+            ]
+          },
+          {
+            "name": "CBR at 0.1 in (2.54 mm) penetration",
+            "expression": "CBR_0.1 = corrected_stress_0.1 / 1000 psi * 100   (equivalently corrected_load_0.1 / 3000 lbf * 100, since 1000 psi * 3 in^2 = 3000 lbf; in SI: corrected_stress_0.1 / 6.9 MPa * 100)",
+            "variables": "corrected_stress_0.1 = zero-corrected piston stress at 0.1 in penetration [psi or MPa]; 1000 psi (6.9 MPa) = standard stress at 0.1 in for the reference crushed-stone material; corrected_load_0.1 = corrected piston load at 0.1 in [lbf]; 3000 lbf = standard load at 0.1 in. Result is dimensionless percent.",
+            "units": "percent (%)",
+            "rounding": "Report to nearest 0.1 CBR unit (per AASHTO re:source PSP CBR 189/190 instructions, citing T193-22 / D1883-21). The -99 standard text gives no explicit sig-fig rule.",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 9.2: 'dividing the corrected stresses by the standard stresses of 1000 psi (6.9 MPa) and 1500 psi (10.3 MPa) respectively, and multiplying by 100.'",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 10.2: 'dividing the corrected load values at 2.54 and 5.08 mm (0.10 and 0.20 in.) by the standard loads of 6.9 and 10.3 MPa (1000 and 1500 psi), respectively, and multiplying these ratios by 100.'",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              },
+              {
+                "source": "AASHTO re:source PSP, 'Soil CBR Samples 189/190' instructions: 'Report the CBR ... at 0.1 in. and at 0.2 in. of penetration to the nearest 0.1 CBR unit.' (cites T193-22 / D1883-21)",
+                "url": "https://aashtoresource.org/publicdocs/pspdatasheets/Instructions%20CBR%20189-190.pdf"
+              },
+              {
+                "source": "Gilson Co.: standard load 3000 lbf = 1000 psi x 3 in^2 at 0.1 in",
+                "url": "https://www.globalgilson.com/blog/cbr-testing"
+              }
+            ]
+          },
+          {
+            "name": "CBR at 0.2 in (5.08 mm) penetration",
+            "expression": "CBR_0.2 = corrected_stress_0.2 / 1500 psi * 100   (equivalently corrected_load_0.2 / 4500 lbf * 100, since 1500 psi * 3 in^2 = 4500 lbf; in SI: corrected_stress_0.2 / 10.3 MPa * 100)",
+            "variables": "corrected_stress_0.2 = zero-corrected piston stress at 0.2 in penetration [psi or MPa]; 1500 psi (10.3 MPa) = standard stress at 0.2 in; corrected_load_0.2 = corrected piston load at 0.2 in [lbf]; 4500 lbf = standard load at 0.2 in. Result is dimensionless percent.",
+            "units": "percent (%)",
+            "rounding": "Report to nearest 0.1 CBR unit (AASHTO re:source PSP CBR 189/190, T193-22/D1883-21).",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 9.2",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 10.2",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Governing CBR value and rerun rule",
+            "expression": "reported_CBR = CBR_0.1   IF   CBR_0.2 <= CBR_0.1 . IF CBR_0.2 > CBR_0.1 THEN the test SHALL be rerun (check test); IF the check test gives a similar result (CBR_0.2 still > CBR_0.1) THEN reported_CBR = CBR_0.2, else reported_CBR = CBR_0.1.",
+            "variables": "CBR_0.1, CBR_0.2 = bearing ratios at 0.1 in and 0.2 in penetration [%]. The reported CBR is normally CBR_0.1; CBR_0.2 only governs after a confirming rerun.",
+            "units": "percent (%)",
+            "rounding": "Same 0.1 CBR-unit reporting. Logic note (D1883 Note 7 / AASHTO Note): 0.2 in is not always greater than 0.1 in; the rerun rule only triggers when CBR_0.2 > CBR_0.1.",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 9.2: 'The bearing ratio reported for the soil is normally the one at 0.100 in. (2.54 mm) penetration. When the ratio at 0.200 in. (5.08 mm) penetration is greater, rerun the test. If the check test gives a similar result, use the bearing ratio at 0.200 in.'",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 10.2.1: 'The CBR is generally selected at 2.54 mm (0.10 in.) penetration. If the ratio at 5.08 mm (0.20 in.) penetration is greater, the test shall be rerun. If the check test gives a similar result, the ratio at 5.08 mm (0.20 in.) penetration shall be used.'",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Swell (percent of initial specimen height)",
+            "expression": "swell_percent = change_in_length_during_soaking / H0 * 100 ; AASHTO uses the fixed standardized specimen height H0 = 116.43 mm (4.584 in): swell_percent = dL_mm / 116.43 * 100 . ASTM states the same as a percentage of the initial height of the specimen (use the measured/standard initial specimen height).",
+            "variables": "change_in_length_during_soaking (dL) = final swell-dial reading minus initial reading over the 96 h soak [mm or in] (a decrease in height is negative); H0 = initial specimen height = 116.43 mm (4.584 in) in AASHTO [= mold height 177.80 mm - spacer disk height 61.37 mm; AASHTO Note 1].",
+            "units": "percent (%)",
+            "rounding": "Report specimen swell to nearest 0.01 percent of the initial specimen height (AASHTO re:source PSP CBR 189/190; T193-22/D1883-21). Swell dial gages read to 0.001 in (0.025 mm).",
+            "citations": [
+              {
+                "source": "AASHTO T193-99(2003), Sec 8.4, Eq (1): 'Percent swell = (Change in length in mm during soaking / 116.43 mm) x 100'; Note 1 gives 116.43 mm (4.584 in) = T99/T180 specimen thickness.",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              },
+              {
+                "source": "ASTM D1883-99, Sec 7.2.4 / 10.1.6: 'calculate the swell as a percentage of the initial height of the specimen'; report 'Swell (percentage of initial height).'",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO re:source PSP CBR 189/190: 'Report the specimen swell to the nearest 0.01 percent of the initial specimen height.'",
+                "url": "https://aashtoresource.org/publicdocs/pspdatasheets/Instructions%20CBR%20189-190.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Design CBR by CBR-vs-dry-density interpolation at target compaction",
+            "expression": "Plot CBR vs molded dry density (unit weight) for the (usually 3) specimens, then read the design CBR at the target dry density rho_target. Code form (linear interpolation between the two bracketing specimens a,b): CBR_design = CBR_a + (CBR_b - CBR_a) * (rho_target - rho_a) / (rho_b - rho_a) , where rho_target = (target_percent_compaction / 100) * rho_d_max (rho_d_max from the T99/T180 / D698/D1557 Proctor test). For a water-content range, instead select the LOWEST CBR within the specified water-content range having a dry unit weight between the specified minimum and that produced within the range.",
+            "variables": "CBR_a, CBR_b = CBR of the two specimens bracketing the target [%]; rho_a, rho_b = their molded dry densities [kg/m^3 or lb/ft^3]; rho_target = target dry density at desired percent compaction; rho_d_max = maximum dry density from the companion Proctor test; target_percent_compaction = required field compaction (e.g. 95%).",
+            "units": "CBR in percent (%); density in kg/m^3 or lb/ft^3",
+            "rounding": "Standard specifies a graphical determination (Fig 3 / Fig 4); the linear-interpolation form above is the code translation of that graphical read between adjacent points. Report CBR to nearest 0.1 CBR unit.",
+            "citations": [
+              {
+                "source": "ASTM D1883-99, Sec 9.3 (Design CBR for One Water Content, Fig 3) and 9.4 (Water Content Range, Fig 4): 'plot the CBR versus molded dry unit weight relation ... Determine the design CBR at the percentage of the maximum dry unit weight requested.'",
+                "url": "https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf"
+              },
+              {
+                "source": "AASHTO T193-99(2003), Sec 10.3-10.4: 'plot the CBR-Dry Density as Molded relation ... The design CBR may then be determined at the desired percentage of the maximum dry density.'",
+                "url": "https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+              }
+            ]
+          }
+        ],
+        "knownAnswer": {
+          "inputs": "Constructed from the standard's own defining constants (piston area = 3.0 in^2; standard stresses 1000 psi at 0.1 in and 1500 psi at 0.2 in => standard loads 3000 lbf and 4500 lbf). NORMAL case: zero-corrected piston load = 1350 lbf at 0.1 in penetration and 1800 lbf at 0.2 in penetration (curve straight from origin, so zero correction P0 = 0). Swell: 96 h change in height dL = +2.33 mm, AASHTO H0 = 116.43 mm. Companion Proctor: rho_d_max for interpolation example, two specimens at (rho_a=110.0 pcf, CBR_a=12.0) and (rho_b=118.0 pcf, CBR_b=18.0), target rho=115.0 pcf.",
+          "expectedOutputs": "Stress at 0.1 in = 1350/3 = 450.0 psi; Stress at 0.2 in = 1800/3 = 600.0 psi. CBR_0.1 = 450/1000*100 = 45.0% (= 1350/3000*100). CBR_0.2 = 600/1500*100 = 40.0% (= 1800/4500*100). Since CBR_0.2 (40.0) <= CBR_0.1 (45.0), the 0.1 in value governs: reported CBR = 45.0%. Swell = 2.33/116.43*100 = 2.00%. Interpolated design CBR at 115.0 pcf = 12.0 + (18.0-12.0)*(115-110)/(118-110) = 15.75 -> 15.8%. RERUN-CASE check (separate): if instead corrected load at 0.2 in = 2400 lbf, then CBR_0.2 = 2400/4500*100 = 53.3% > CBR_0.1 = 45.0% -> test SHALL be rerun; report 0.2 in (53.3%) only if a check test confirms, otherwise report 0.1 in (45.0%).",
+          "source": "Worked example DERIVED from the governing-standard constants (ASTM D1883-99 Sec 5.7 + 9.2 piston area 3 in^2 and standard stresses 1000/1500 psi; AASHTO T193-99 Sec 4.7 + 8.4 + 10.2 + Eq.1). Not copied from an external worked example; every value is reproducible from the cited clauses. Numeric arithmetic independently verified. URLs: https://kashanu.ac.ir/Files/Content/D%201883%20%E2%80%93%2099%20%20_RDE4ODM__pdf%20cbr.pdf and https://lauwtjunnji.weebly.com/uploads/1/0/1/7/10171621/aashto_t-193_standard_method_of_test_for_the_california_bearing_ratio.pdf"
+        },
+        "needsStandardPdf": true,
+        "notes": "PRIMARY SOURCES READ IN FULL: ASTM D1883-99 and AASHTO T193-99(2003) complete clause text were extracted from PDFs and read line-by-line; all formulas (piston area, zero/tangent-shift correction, CBR_0.1=corrected_stress/1000psi*100, CBR_0.2=corrected_stress/1500psi*100, governing/rerun rule, swell, CBR-vs-density interpolation) are quoted from those primary texts and cross-confirmed between ASTM and AASHTO, plus Gilson (piston 3 in^2 / standard loads 3000 & 4500 lbf) and IS 2720 (SI standard loads). \\n\\nKEY EQUIVALENCES: 0.1 in = 2.54 mm, 0.2 in = 5.08 mm; 1000 psi*3 in^2 = 3000 lbf; 1500 psi*3 in^2 = 4500 lbf. CAUTION on SI loads: 3000 lbf = 13.34 kN, but IS 2720 lists 1370 kgf = 13.44 kN and 2055 kgf = 20.06 kN at 2.5/5.0 mm. The governing standards here are ASTM/AASHTO, so ANCHOR on 1000/1500 psi (or 3000/4500 lbf); treat the IS kN figures only as a near-equivalent, NOT interchangeable to 4 sig figs. \\n\\nSWELL DENOMINATOR: AASHTO fixes H0 = 116.43 mm (4.584 in) = mold height 177.80 mm minus spacer disk 61.37 mm (T193 Note 1), giving the standardized compacted specimen height. ASTM phrases it generally as 'percentage of the initial height of the specimen' -- numerically the same for the standard specimen. \\n\\nROUNDING confirmed from AASHTO re:source Proficiency Sample Program 'Soil CBR 189/190' instructions (which cite the CURRENT editions T193-22 / D1883-21): CBR at 0.1 and 0.2 in -> nearest 0.1 CBR unit; swell -> nearest 0.01 percent of initial height; moisture -> nearest 0.1%; dry unit weight -> nearest 0.1 lb/ft^3. The -99 standard text itself gives no explicit CBR sig-fig rule. \\n\\nWORKED EXAMPLE: No public confidential-free external worked example with raw load numbers was retrievable (AASHTO PSP data sheets and the seismicconsolidation/IITGN PDFs were either confidential, binary-unparseable, or unreachable - ECONNREFUSED). The provided golden test is therefore DERIVED from the standard's own constants (honestly labeled as such, not attributed to an external worked example) and is fully reproducible; all arithmetic was independently verified in Python. The primary golden assertion uses the NORMAL case (0.1 in governs, reported CBR = 45.0%); a separate RERUN case demonstrates the >0.2in branch as a flag, not as a silently-reported value. \\n\\nneedsStandardPdf = TRUE because: (1) the editions in scope/current are ASTM D1883-21 and AASHTO T193-22, but only the -99/-99(2003) full texts were freely accessible -- need the paywalled -21/-22 PDFs to confirm whether later editions changed any wording, added an explicit CBR precision/rounding clause in the body, or altered the standard-stress table for >0.2in penetrations (Note 8 of D1883-99 gives 1900/2300/2600 psi at 0.3/0.4/0.5 in). (2) The exact figure numbers (Fig 2 correction geometry, Fig 3 CBR-vs-density) are referenced but not reproducible from text alone. The core formulas in scope are fully confirmed and are NOT expected to have changed.\"}"
+      },
       "verify": null
     },
     {
       "domain": "plate_load",
       "title": "Plate Load Test (PLT)",
       "standards": "ASTM D1194 / D1196; BS 1377-9; IS 1888; Terzaghi & Peck (1948) and Terzaghi (1955) scale corrections",
-      "research": null,
+      "research": {
+        "domain": "plate_load",
+        "standards": [
+          "ASTM D1194-94 (Standard Test Method for Bearing Capacity of Soil for Static Load and Spread Footings; withdrawn 2003, still cited in practice)",
+          "ASTM D1196 / D1196M (Repetitive/Static Plate Load Tests of Soils for Pavement Design)",
+          "BS 1377-9:1990 (In-situ tests, plate loading test)",
+          "IS 1888:1982 (Method of Load Test on Soils)",
+          "Terzaghi & Peck (1948), Soil Mechanics in Engineering Practice",
+          "Terzaghi (1955), 'Evaluation of Coefficients of Subgrade Reaction', Geotechnique 5(4):297-326",
+          "AASHTO T222 (Nonrepetitive Static Plate Load Test)"
+        ],
+        "outputs": [
+          {
+            "name": "Applied pressure (plate contact pressure)",
+            "expression": "q = P / A,  where P = N_div * RF (proving ring) and A = pi * (D_p/2)^2",
+            "variables": "q = applied (gross) pressure on plate (kN/m^2 = kPa); P = total load on plate (kN); A = loaded plate area (m^2); N_div = proving-ring/load-cell dial reading (divisions); RF = ring calibration factor (kN/division, from calibration certificate); D_p = plate diameter (m). For a square plate of side B_p, A = B_p^2.",
+            "units": "q in kN/m^2 (kPa); P in kN; A in m^2; D_p or B_p in m",
+            "rounding": "Report q to the nearest 1 kN/m^2 (3 significant figures typical). Exact significant-figure rule is specified in the governing standard's reporting clause (needs PDF to confirm).",
+            "citations": [
+              {
+                "source": "IS 1888:1982 Method of Load Test on Soils (k = p/s; pressure = load/plate area) - bbapl.in summary",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              },
+              {
+                "source": "Plate Load Test Lab Manual, IIT Gandhinagar (load/area definition)",
+                "url": "https://research.iitgn.ac.in/stl/wp/wp-content/uploads/2022/07/Plate-Load-Test-Lab-Manual.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Mean (average) settlement",
+            "expression": "s = (1/n) * sum_{i=1..n} ( (G_i - G_i0) * P_gauge )",
+            "variables": "s = mean settlement at a load stage (mm); n = number of dial gauges (>= 2, typically 3-4 symmetrically placed); G_i = current reading of gauge i (divisions); G_i0 = initial (seating) reading of gauge i (divisions); P_gauge = gauge least count / precision (mm per division, e.g. 0.01 mm/div).",
+            "units": "s in mm; gauge readings dimensionless (div); P_gauge in mm/div",
+            "rounding": "Report mean settlement to 0.01 mm (2 decimal places). Per-stage settlement read only after stabilization (rate <= 0.02 mm/hr per IS 1888, or per ASTM/BS criterion).",
+            "citations": [
+              {
+                "source": "IS 1888:1982 - settlement averaged over dial gauges; stabilization 0.02 mm/hr - bbapl.in",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              },
+              {
+                "source": "Plate Load Test Lab Manual, IIT Gandhinagar",
+                "url": "https://research.iitgn.ac.in/stl/wp/wp-content/uploads/2022/07/Plate-Load-Test-Lab-Manual.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Modulus of subgrade reaction (Ks) at reference settlement",
+            "expression": "Ks = q_ref / s_ref,  with s_ref = 1.25 mm (= 0.00125 m). Code: Ks = q_ref / (s_ref_mm/1000)",
+            "variables": "Ks = modulus/coefficient of subgrade reaction (kN/m^3); q_ref = applied pressure corresponding to the reference settlement read from the q-s curve (kN/m^2); s_ref = reference settlement, conventionally 1.25 mm (0.00125 m). Some references evaluate Ks at the design/working settlement instead; the 1.25 mm value is the common pavement/raft convention. If the curve does not reach s_ref, q_ref is obtained by interpolation/extrapolation on the q-s curve.",
+            "units": "Ks in kN/m^3; q_ref in kN/m^2; s_ref in m (convert mm to m by /1000)",
+            "rounding": "Report Ks to 3 significant figures (commonly nearest 1000 kN/m^3, or in MN/m^3 to 1 decimal). Exact rule per standard reporting clause (needs PDF).",
+            "citations": [
+              {
+                "source": "IS 1888:1982 - k = p/s, reference settlement 1.25 mm - bbapl.in / WebSearch summary",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              },
+              {
+                "source": "Structville - Modulus of Subgrade Reaction of Soils (k = p/s definition, plate basis)",
+                "url": "https://structville.com/2020/07/modulus-of-subgrade-reaction-of-soils.html"
+              }
+            ]
+          },
+          {
+            "name": "Ultimate bearing capacity of plate - graphical (double tangent)",
+            "expression": "q_ult = pressure at the intersection of the initial (elastic) tangent and the final (failure) tangent drawn on the q vs s plot (natural scale).",
+            "variables": "q_ult = ultimate bearing pressure of the plate (kN/m^2); the q-s curve is plotted with pressure on x-axis and settlement on y-axis; two straight lines are fitted to the initial near-linear segment and the final steep segment; their intersection abscissa is q_ult.",
+            "units": "q_ult in kN/m^2 (kPa)",
+            "rounding": "Read to nearest 5-10 kN/m^2 (graphical precision). Report 3 significant figures.",
+            "citations": [
+              {
+                "source": "Structville - How to Determine the Bearing Capacity of Soils from Plate Load Test (double tangent: intersection of initial and final tangents)",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              },
+              {
+                "source": "IS 1888:1982 procedure summary - double tangent / inflection - bbapl.in",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              }
+            ]
+          },
+          {
+            "name": "Ultimate bearing capacity of plate - graphical (log-log method)",
+            "expression": "Plot log(q) vs log(s). The curve approximates two straight lines; q_ult is the pressure at their intersection (break point). In IS 1888 practice the failure pressure corresponds to the point where the tangent makes ~45 degrees with the settlement axis.",
+            "variables": "q_ult = ultimate bearing pressure (kN/m^2); both axes logarithmic; break point = change of slope between the two linear segments.",
+            "units": "q_ult in kN/m^2 (kPa)",
+            "rounding": "Graphical; report 3 significant figures.",
+            "citations": [
+              {
+                "source": "IS 1888:1982 - log-log plot, 45-degree tangent / break point - bbapl.in",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              },
+              {
+                "source": "TheConstructor - Plate Load Test (logarithmic plot, break point = ultimate load)",
+                "url": "https://theconstructor.org/geotechnical/plate-load-test-bearing-capacity-calculation-soil/13321/"
+              }
+            ]
+          },
+          {
+            "name": "Ultimate bearing capacity - settlement-based criterion",
+            "expression": "q_ult = pressure at a settlement criterion. Two criteria in use: (a) s = 0.1 * D_p (one-tenth of plate diameter/width) - ASTM/general; (b) s = (1/5) * B_p (one-fifth of plate width = 0.2*B_p) - IS 1888 practice. Use the criterion mandated by the selected standard.",
+            "variables": "q_ult = ultimate bearing pressure (kN/m^2); D_p = plate diameter (mm or m); B_p = plate width (mm or m); s = settlement defining failure (same units as D_p/B_p).",
+            "units": "q_ult in kN/m^2; settlement and plate dimension in consistent length units",
+            "rounding": "Report 3 significant figures.",
+            "citations": [
+              {
+                "source": "TheConstructor - ultimate load corresponds to settlement of 1/5 of plate width",
+                "url": "https://theconstructor.org/geotechnical/plate-load-test-bearing-capacity-calculation-soil/13321/"
+              },
+              {
+                "source": "Structville - settlement criterion (permissible settlement check) and 0.1*plate-dimension discussion",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              }
+            ]
+          },
+          {
+            "name": "Safe / allowable bearing capacity",
+            "expression": "q_safe = q_ult / FS,  FS typically 2.0 to 3.0 (IS 1888 commonly 2.5-3.0)",
+            "variables": "q_safe = safe (allowable) bearing pressure (kN/m^2); q_ult = ultimate bearing pressure of plate/foundation (kN/m^2); FS = factor of safety (dimensionless), typically 2.0-3.0.",
+            "units": "q_safe and q_ult in kN/m^2; FS dimensionless",
+            "rounding": "Report 3 significant figures. Settlement criterion must also be checked; design value = lesser of shear-controlled (q_ult/FS) and settlement-controlled pressure.",
+            "citations": [
+              {
+                "source": "TheConstructor - safe bearing capacity = ultimate / factor of safety; FS 2 to 3",
+                "url": "https://theconstructor.org/geotechnical/plate-load-test-bearing-capacity-calculation-soil/13321/"
+              },
+              {
+                "source": "IS 1888:1982 - SBC = q_ult/FS, FS 2.5-3.0 - bbapl.in",
+                "url": "https://www.bbapl.in/blog/plate-load-test-in-geotechnical-engineering-is-1888-procedure-results-and-foundation-design/"
+              }
+            ]
+          },
+          {
+            "name": "Ultimate bearing capacity scale relation - cohesionless (sand)",
+            "expression": "q_ult,foundation = q_ult,plate * (B_f / B_p)",
+            "variables": "q_ult,foundation = ultimate bearing capacity of full foundation (kN/m^2); q_ult,plate = ultimate bearing capacity from plate test (kN/m^2); B_f = foundation width (m); B_p = plate width/diameter (m). Plate test UNDER-estimates UBC of dense sand because UBC grows with footing width.",
+            "units": "pressures in kN/m^2; B_f, B_p in m",
+            "rounding": "3 significant figures.",
+            "citations": [
+              {
+                "source": "Structville - q_ult,footing = q_ult,plate * Bf/Bp (sand)",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              },
+              {
+                "source": "EngineeringCivil / IS 1888 - granular UBC scales with width",
+                "url": "https://www.engineeringcivil.com/plate-load-test.html"
+              }
+            ]
+          },
+          {
+            "name": "Ultimate bearing capacity scale relation - cohesive (clay)",
+            "expression": "q_ult,foundation = q_ult,plate  (independent of footing size)",
+            "variables": "q_ult,foundation = ultimate bearing capacity of full foundation (kN/m^2); q_ult,plate = ultimate bearing capacity from plate test (kN/m^2). For clay, UBC is essentially independent of footing width.",
+            "units": "kN/m^2",
+            "rounding": "3 significant figures.",
+            "citations": [
+              {
+                "source": "Structville - cohesive UBC applies directly without scaling",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              },
+              {
+                "source": "EngineeringCivil - clay ultimate pressure for large foundation same as test plate",
+                "url": "https://www.engineeringcivil.com/plate-load-test.html"
+              }
+            ]
+          },
+          {
+            "name": "Settlement scale correction - cohesionless (sand)",
+            "expression": "PRIMARY (IS 1888 / general form): S_f = S_p * [ B_f*(B_p + 0.3) / ( B_p*(B_f + 0.3) ) ]^2  (B in metres, 0.3 m = 1 ft).  SPECIAL CASE (Terzaghi & Peck 1948, valid for standard 0.305 m plate): S_f = S_p * [ 2*B_f / (B_f + B_p) ]^2. NOTE: the two forms are NOT generally equal; they coincide only when B_p ~ 0.305 m.",
+            "variables": "S_f = settlement of full foundation at the same contact pressure (mm); S_p = measured settlement of the test plate (mm); B_f = foundation width (m); B_p = plate width/diameter (m); 0.3 = 0.3 m (constant from 1 ft plate).",
+            "units": "S_f, S_p in mm; B_f, B_p in m",
+            "rounding": "Report S_f to 0.1 mm (1 decimal). Choose ONE expression and keep the golden number consistent with it.",
+            "citations": [
+              {
+                "source": "Structville - cohesionless settlement Sf = Sp[2Bf/(Bf+Bp)]^2 and the Bp+0.3 general form",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              },
+              {
+                "source": "Testbook - worked plate load test using Sf = Sp[Bf(Bp+0.3)/(Bp(Bf+0.3))]^2",
+                "url": "https://testbook.com/question-answer/in-a-plate-load-test-on-sandy-soil-the-test-plate--602f8dd6e5964f2dea8139ac"
+              }
+            ]
+          },
+          {
+            "name": "Settlement scale correction - cohesive (clay)",
+            "expression": "S_f = S_p * (B_f / B_p)",
+            "variables": "S_f = settlement of full foundation at the same contact pressure (mm); S_p = measured plate settlement (mm); B_f = foundation width (m); B_p = plate width/diameter (m). Linear (inverse of clay subgrade-modulus relation).",
+            "units": "S_f, S_p in mm; B_f, B_p in m (ratio dimensionless)",
+            "rounding": "Report S_f to 0.1 mm.",
+            "citations": [
+              {
+                "source": "Structville - cohesive settlement Sf = Sp*(Bf/Bp)",
+                "url": "https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+              },
+              {
+                "source": "WebSearch summary (Terzaghi & Peck 1948) - clays Sf/Sp = Bf/Bp",
+                "url": "https://seismicconsolidation.com/wp-content/uploads/2020/02/6._Bearing_Capacity_from_other_methods.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Subgrade-modulus scale correction - cohesionless (granular), Terzaghi 1955",
+            "expression": "Ks_foundation = Ks_plate * [ (B_f + B_p) / (2*B_f) ]^2.  Square-footing standard-plate form: Ks_f = Ks1 * [ (B + 0.305) / (2*B) ]^2 (B in m, plate = 0.305 m). This is the reciprocal of the sand settlement relation.",
+            "variables": "Ks_foundation (Ks_f) = subgrade modulus for full foundation (kN/m^3); Ks_plate (Ks1) = subgrade modulus from standard plate test, 0.305 m square (kN/m^3); B_f or B = foundation width / least dimension (m); B_p = plate width (m); 0.305 = 0.305 m plate. Rectangular correction: Ks_f,rect = Ks_f*(1 + 0.5*B/L)/1.5.",
+            "units": "Ks in kN/m^3; B_f, B_p, B, L in m",
+            "rounding": "Report 3 significant figures.",
+            "citations": [
+              {
+                "source": "Structville - Terzaghi (1955) granular: ksf = ks[(B+0.305)/2B]^2; rectangular factor (1+0.5B/L)/1.5",
+                "url": "https://structville.com/2020/07/modulus-of-subgrade-reaction-of-soils.html"
+              },
+              {
+                "source": "Terzaghi (1955) Evaluation of Coefficients of Subgrade Reaction, Geotechnique 5(4) (primary reference)",
+                "url": "https://www.scirp.org/reference/referencespapers?referenceid=933817"
+              }
+            ]
+          },
+          {
+            "name": "Subgrade-modulus scale correction - cohesive (clay), Terzaghi 1955",
+            "expression": "Ks_foundation = Ks1 * (B1 / B_f)  (inverse-linear; B1 = standard plate width 0.305 m). Rectangular refinement (Terzaghi 1955): Ks_c = Ks1 * (L + 0.152) / (1.5*L). Reciprocal of the clay settlement relation Sf/Sp = Bf/Bp.",
+            "variables": "Ks_foundation = subgrade modulus for full foundation (kN/m^3); Ks1 = subgrade modulus from standard plate, width B1 = 0.305 m (kN/m^3); B_f = foundation width (m); L = foundation length (m); constants 0.152 m and 1.5 from Terzaghi 1955.",
+            "units": "Ks in kN/m^3; B1, B_f, L in m",
+            "rounding": "Report 3 significant figures.",
+            "citations": [
+              {
+                "source": "Structville - Terzaghi (1955) clay: ksc = ks[(L+0.152)/(1.5L)]; basic inverse-linear B1/B form",
+                "url": "https://structville.com/2020/07/modulus-of-subgrade-reaction-of-soils.html"
+              },
+              {
+                "source": "Terzaghi (1955) Evaluation of Coefficients of Subgrade Reaction, Geotechnique 5(4) (primary reference)",
+                "url": "https://www.scirp.org/reference/referencespapers?referenceid=933817"
+              }
+            ]
+          }
+        ],
+        "knownAnswer": {
+          "inputs": "Cohesionless (sand) settlement scale correction. Plate: square test plate B_p = 0.6 m. Measured plate settlement at a given contact pressure (q = 120 kN/m^2): S_p = 5 mm. Full foundation: square footing B_f = 3.0 m at the SAME contact pressure. Formula used: S_f = S_p * [ B_f*(B_p + 0.3) / ( B_p*(B_f + 0.3) ) ]^2 (IS 1888 / general Terzaghi-Peck form, B in m).",
+          "expectedOutputs": "Factor = [3.0*(0.6+0.3) / (0.6*(3.0+0.3))]^2 = [2.7/1.98]^2 = (1.3636)^2 = 1.8595. S_f = 5 mm * 1.8595 = 9.30 mm (report 9.3 mm). Independent cross-check (clay form on same geometry, for contrast): S_f = S_p*(B_f/B_p) = 5*(3.0/0.6) = 25.0 mm. Reciprocal check (sand subgrade modulus): Ks_f/Ks_p = [(B_f+B_p)/(2*B_f)]^2 = [(3.6)/(6.0)]^2 = 0.36, i.e. 1/1.8595 of the smaller-form factor at this geometry - confirms Ks and S relations are reciprocal. WARNING: the alternative Terzaghi-Peck special-case form S_f = S_p*[2*B_f/(B_f+B_p)]^2 gives 5*(6.0/3.6)^2 = 13.89 mm for THIS B_p=0.6 m geometry; it equals the general form only when B_p ~ 0.305 m. Pair each golden number with its exact formula string.",
+          "source": "Testbook worked example: plate load test on sandy soil, 60 cm plate, S_p = 5 mm, 3 m x 3 m footing -> S_f ~ 9.3 mm using S_f = S_p[B_f(B_p+0.3)/(B_p(B_f+0.3))]^2. URL: https://testbook.com/question-answer/in-a-plate-load-test-on-sandy-soil-the-test-plate--602f8dd6e5964f2dea8139ac . Formula cross-confirmed by Structville: https://structville.com/2021/03/how-to-determine-the-bearing-capacity-of-soils-from-plate-load-test.html"
+        },
+        "needsStandardPdf": true,
+        "notes": "CRITICAL IMPLEMENTATION NOTE (verified by computation): The two cohesionless settlement forms are NOT mathematically equivalent except near the standard 0.305 m plate. For B_p=0.6, B_f=3.0, S_p=5: general (B_p+0.3) form gives 9.30 mm; Terzaghi-Peck [2B_f/(B_f+B_p)]^2 form gives 13.89 mm. The existing prototype proto_65_11.html (line ~1019) hardcodes settFactor = ((2*Bf)/(Bf+Bp))^2 (the special-case form) and applies it regardless of plate size - this is technically only valid for ~0.305 m plates and should be reviewed; recommend using the general (B_p+0.3) form for arbitrary plate sizes and documenting which is used. Also: the prototype's bearing-capacity logic (qUlt = qFail*2/3, fixed) and its unloading/elastic-settlement estimate (0.3*maxSet) are simplifications NOT backed by the standards and should be replaced with proper graphical determination.\n\nRECIPROCITY (self-checked, all pass): sand S_f/S_p = [2B_f/(B_f+B_p)]^2 <-> Ks_f/Ks_p = [(B_f+B_p)/(2B_f)]^2 (reciprocals). clay S_f/S_p = B_f/B_p <-> Ks_f/Ks_p = B_p/B_f (reciprocals). Use these as unit-test invariants.\n\n0.1*D vs 1/5*B DISCREPANCY: The task names a 0.1*plate-diameter settlement failure criterion. Sources found cite 1/5 of plate width (= 0.2*B, IS 1888 practice) for ultimate load, and a separate permissible-settlement check. Both are in use; the exact criterion is standard-dependent and must be confirmed from the actual ASTM D1194/IS 1888 PDF. Listed both; flagged unconfirmed.\n\nNEEDS STANDARD PDF (all current sources are secondary - educational sites, Q&A, vendor pages - NOT the standards themselves): (1) exact per-output rounding / significant-figure rules required by ASTM D1194/D1196, BS 1377-9, IS 1888 - essentially unconfirmed; (2) precise clause/section numbers; (3) confirmation that the 1.25 mm reference settlement for Ks is mandated (it is conventional pavement/raft practice, softly sourced); (4) exact failure-settlement criterion (0.1D vs 0.2B); (5) the original Terzaghi (1955) Geotechnique paper text for the subgrade-modulus scale formulas (only secondary summaries obtained); (6) Terzaghi & Peck (1948) original wording for the settlement ratio. \n\nWELL-CONFIRMED (>=2 independent sources): q=P/A; mean settlement averaging; Ks=q/s; double-tangent and log-log graphical UBC; safe bearing = q_ult/FS (FS 2-3); UBC scaling clay (=plate) and sand (*Bf/Bp); cohesive settlement S_f=S_p*B_f/B_p; both cohesionless settlement forms; Terzaghi 1955 subgrade scaling forms. Worked golden example (sand, 9.3 mm) verified by hand and matches cited source.\""
+      },
       "verify": null
     },
     {
       "domain": "chemical",
       "title": "Chemical Aggressivity to Concrete/Steel",
       "standards": "ASTM C1580 / D516 (sulfate); D4327 (chloride); D4972 (pH); D2974 (organic / loss on ignition); ACI 318 & Saudi Building Code SBC 304/303 exposure classes",
-      "research": null,
+      "research": {
+        "domain": "chemical",
+        "standards": [
+          "ASTM C1580-20 (Water-Soluble Sulfate in Soil)",
+          "ASTM D516 (Sulfate Ion in Water, turbidimetric)",
+          "ASTM D4327 (Anions in Water by Ion Chromatography)",
+          "ASTM D512 (Chloride Ion in Water)",
+          "ASTM D4972-19 (pH of Soils)",
+          "ASTM D2974-20 / D2974-87 (Water/Moisture, Ash, and Organic Material of Peat and Other Organic Soils)",
+          "TxDOT Tex-620-J (Determining Chloride and Sulfate Contents in Soil) - lab calculation reference mirroring ASTM D4327/D512/D516",
+          "ACI 318-19(22) Chapter 19 - Table 19.3.1.1 (exposure classes), Table 19.3.2.1 (concrete requirements), Table 26.4.2.2(c)",
+          "Saudi Building Code SBC 303 (Soils & Foundations) - sabkha",
+          "Saudi Building Code SBC 304 (Concrete Structures) - durability/exposure"
+        ],
+        "outputs": [
+          {
+            "name": "Water-soluble sulfate in soil, % SO4 by mass (ASTM C1580 turbidimetric/photometric)",
+            "expression": "P = 2.5 * M / (A * W)",
+            "variables": "P = percent SO4 in dried soil (% by mass). M = SO4 concentration of the read (diluted) specimen from the calibration curve, in mg/L. A = volume of the extract aliquot taken for the specimen, in mL. W = mass of dry soil placed into the 400 mL beaker, in g. The constant 2.5 follows from the procedure: the aliquot A is diluted to a fixed 100 mL for reading and the soil is extracted in 250 mL of deionized water, so 2.5 = 250 mL extract / 100 mL final dilution volume. Per C1580, run four specimens (A1: 30 g soil, 10 mL aliquot; A2: 30 g, 20 mL; B1: ~3 g, 10 mL; B2: ~3 g, 20 mL); compute P for each, KEEP only specimens whose P falls inside the validity-limits table (A1: 0.04-0.33%, A2: 0.02-0.17%, B1: 0.41-3.33%, B2: 0.21-1.67%), discard out-of-range results, and REPORT the average of the compliant specimens.",
+            "units": "P in % SO4 by mass; multiply by 10,000 to convert to mg SO4 / kg soil (mg/kg). M in mg/L, A in mL, W in g.",
+            "rounding": "Report the averaged result to the nearest 0.01% SO4 by mass, or to the nearest 100 mg/kg (C1580-20 Section 10.1). Method scope is 0.02-3.33% sulfate by mass; outside that range use the Annex (different masses/dilutions). Single-operator coefficient of variation 4.4% (Section 11.1).",
+            "citations": [
+              {
+                "source": "ASTM C1580 (full standard PDF, Sections 9.1 calculation, 9.2 validity limits, 10.1 reporting, 11.1 precision)",
+                "url": "https://dl.azmanco.com/standards/ASTM-C/ASTM-C-Series-Full/C/C1580.pdf"
+              },
+              {
+                "source": "ASTM C1580-20 official scope/abstract (concentration range 0.02-3.33%), ASTM store",
+                "url": "https://store.astm.org/c1580-20.html"
+              }
+            ]
+          },
+          {
+            "name": "Water-soluble sulfate in soil from ion chromatography (TxDOT Tex-620-J, mirrors ASTM D4327)",
+            "expression": "SO4_ppm = (R * DF * Fl) / W ; SO4_percent = SO4_ppm / 10000",
+            "variables": "SO4_ppm = sulfate in the original soil sample, in ppm (= mg/kg). R = sulfate concentration measured by the ion chromatograph on the run (diluted) sample, in ppm. DF = dilution factor = Vd/Vp (Vd = volume of dilution flask in mL, Vp = volume of pipette used in mL). Fl = volume of the volumetric flask containing the undiluted extract, in mL (Tex-620-J uses 500 mL). W = mass of the original (pulverized, oven-dried) soil sample, in g (Tex-620-J uses 30 g). Extraction: 30 g soil leached in ~300 mL water, brought to 500 mL final volume. SO4_percent converts ppm to % by mass.",
+            "units": "SO4_ppm in ppm (mg/kg); SO4_percent in % by mass; R in ppm; Fl, Vd, Vp in mL; W in g; DF dimensionless.",
+            "rounding": "Follow ASTM C1580 reporting convention for the % used in ACI classification: nearest 0.01% or 100 mg/kg. (Tex-620-J reports ppm in the extract per IC resolution.)",
+            "citations": [
+              {
+                "source": "TxDOT Tex-620-J 'Determining Chloride and Sulfate Contents in Soil' Sections 2.3 (leaching 30 g / 500 mL), 8.1-8.4 (IC calculations)",
+                "url": "https://ftp.dot.state.tx.us/pub/txdot-info/cst/TMS/600-J_series/pdfs/chm620.pdf"
+              },
+              {
+                "source": "ASTM D4327 (Anions in Water by Ion Chromatography) - referenced IC method",
+                "url": "https://www.astm.org/d4327-97.html"
+              }
+            ]
+          },
+          {
+            "name": "Water-soluble chloride in soil from ion chromatography (TxDOT Tex-620-J, mirrors ASTM D4327)",
+            "expression": "Cl_ppm = (R * DF * Fl) / W ; Cl_percent = Cl_ppm / 10000",
+            "variables": "Cl_ppm = chloride in original soil sample, ppm (= mg/kg). R = chloride concentration measured by ion chromatograph on the diluted run, ppm. DF = dilution factor = Vd/Vp. Fl = volume of flask holding undiluted extract, mL (500 mL). W = mass of original oven-dried soil, g (30 g). Cl_percent = % chloride by mass of soil. NOTE: this soil chloride % is a soil property and must NOT be compared against ACI 318 Table 19.3.2.1 chloride limits, which are % by mass of CEMENTITIOUS material in the concrete mix (measured on hardened concrete per ASTM C1218).",
+            "units": "Cl_ppm in ppm (mg/kg); Cl_percent in % by mass; R in ppm; Fl in mL; W in g.",
+            "rounding": "Report ppm to IC resolution; % to nearest 0.01% for classification use.",
+            "citations": [
+              {
+                "source": "TxDOT Tex-620-J Section 8.3 (chloride IC calculation)",
+                "url": "https://ftp.dot.state.tx.us/pub/txdot-info/cst/TMS/600-J_series/pdfs/chm620.pdf"
+              },
+              {
+                "source": "AASHTO T 291 (Water-Soluble Chloride Ion Content in Soil) - companion soil chloride method",
+                "url": "https://standards.globalspec.com/std/13053351/aashto-t-291"
+              }
+            ]
+          },
+          {
+            "name": "Chloride in soil extract by silver-nitrate titration (Mohr) - TxDOT Tex-620-J wet method (ASTM D512 B)",
+            "expression": "Cl_ppm = (3.5433 * N * V * A * 10000) / S",
+            "variables": "Cl_ppm = chloride in original soil, ppm. N = normality of the silver nitrate (AgNO3) titrant, eq/L. V = volume of AgNO3 used in titration, mL. A = aliquot factor (ratio of total extract volume to aliquot titrated). S = sample (soil) mass, g. 3.5433 = milligrams of Cl per mL of 1 N AgNO3 (chloride equivalent weight 35.453 mg/meq); 10000 converts the g/g fraction to ppm consistent with the standard's layout.",
+            "units": "Cl_ppm in ppm (mg/kg); N in normality (eq/L); V in mL; S in g; A dimensionless.",
+            "rounding": "Report to nearest whole ppm / classification % to nearest 0.01%.",
+            "citations": [
+              {
+                "source": "TxDOT Tex-620-J Section 15.1 (chloride titration calculation)",
+                "url": "https://ftp.dot.state.tx.us/pub/txdot-info/cst/TMS/600-J_series/pdfs/chm620.pdf"
+              },
+              {
+                "source": "ASTM D512 Standard Test Methods for Chloride Ion In Water (Method B, Mohr argentometric)",
+                "url": "https://img.antpedia.com/standard/files/pdfs_ora/0517/ASTM%20D512-2012.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Sulfate in soil extract by gravimetric residue (BaSO4) - TxDOT Tex-620-J wet method (ASTM D516)",
+            "expression": "SO4_ppm = (41.15 * R * A * 10000) / S",
+            "variables": "SO4_ppm = sulfate in original soil, ppm. R = mass of dried BaSO4 residue, g. A = aliquot factor. S = soil sample mass, g. 41.15 = gravimetric factor converting BaSO4 mass to SO4 (molar mass SO4 96.06 / BaSO4 233.39 = 0.4116 -> expressed as 41.15 alongside the 10000 ppm conversion in the standard's combined constant).",
+            "units": "SO4_ppm in ppm (mg/kg); R, S in g; A dimensionless.",
+            "rounding": "Classification % to nearest 0.01% or 100 mg/kg.",
+            "citations": [
+              {
+                "source": "TxDOT Tex-620-J Section 15.2 (sulfate gravimetric calculation)",
+                "url": "https://ftp.dot.state.tx.us/pub/txdot-info/cst/TMS/600-J_series/pdfs/chm620.pdf"
+              },
+              {
+                "source": "ASTM D516 Sulfate Ion in Water (gravimetric/turbidimetric)",
+                "url": "https://store.astm.org/d0516-16.html"
+              }
+            ]
+          },
+          {
+            "name": "Soil pH (ASTM D4972)",
+            "expression": "pH = direct potentiometric electrode reading (no computation). Measure on a 1:1 soil:liquid suspension in BOTH (a) distilled/deionized water and (b) 0.01 M CaCl2 solution; report both values.",
+            "variables": "pH = negative log10 of hydrogen-ion activity, read directly by a calibrated pH meter (Method A) or estimated by pH paper (Method B). No arithmetic transform; the meter performs the conversion. Specimen passes the 2.00 mm (No. 10) sieve.",
+            "units": "Dimensionless pH units (0-14).",
+            "rounding": "Report to nearest 0.1 pH unit (Method A potentiometric). State the medium (water vs 0.01 M CaCl2) with each value.",
+            "citations": [
+              {
+                "source": "ASTM D4972-19 Standard Test Methods for pH of Soils (scope, Methods A/B, dual water + 0.01 M CaCl2)",
+                "url": "https://standards.globalspec.com/std/13327951/astm-d4972-19"
+              },
+              {
+                "source": "ASTM D4972 method summary, Applied Technical Services",
+                "url": "https://www.appliedtesting.com/standards/astm-d4972-ph-of-soils"
+              }
+            ]
+          },
+          {
+            "name": "Moisture (water) content of organic soil (ASTM D2974 Method A)",
+            "expression": "MC_oven = ((A - B) * 100) / B   [oven-dry basis, geotechnical] ; MC_received = ((A - B) * 100) / A   [as-received basis]",
+            "variables": "MC_oven = moisture content as % of oven-dried mass. MC_received = moisture content as % of as-received mass. A = mass of as-received test specimen, g. B = mass of oven-dried specimen, g (dried at 105 +/- 5 C to constant mass).",
+            "units": "MC in %; A, B in g.",
+            "rounding": "Express moisture content per the chosen basis; D2974 directs reporting whether by as-received or oven-dried mass (Section 13).",
+            "citations": [
+              {
+                "source": "ASTM D2974-87 (1993 reprint), Section 6 Method A calculation",
+                "url": "https://gsrpdf.lib.msu.edu/?file=%2F1990s%2F1993%2F930331.pdf"
+              },
+              {
+                "source": "ASTM D2974-20 official (current edition title 'Water (Moisture) Content, Ash Content, and Organic Material'), ASTM store",
+                "url": "https://store.astm.org/d2974-20.html"
+              }
+            ]
+          },
+          {
+            "name": "Ash content and organic matter (loss on ignition) of soil (ASTM D2974 Methods C/D)",
+            "expression": "Ash_percent = (C * 100) / B ; OrganicMatter_percent = 100.0 - Ash_percent",
+            "variables": "Ash_percent = ash content as % of oven-dried mass. C = mass of ash remaining after ignition, g. B = mass of the oven-dried test specimen, g. OrganicMatter_percent (= loss on ignition, organic) = 100 minus ash %. Ignition: muffle furnace at 440 C (Method C, geotechnical/general classification) or 750 C (Method D, fuel evaluation), held to constant mass.",
+            "units": "Ash_percent and OrganicMatter_percent in %; B, C in g.",
+            "rounding": "Report organic matter and ash content to the nearest 0.1% and state the furnace temperature used (D2974 Section 13).",
+            "citations": [
+              {
+                "source": "ASTM D2974-87 (1993 reprint), Section 11 ash calculation, Section 12 organic matter, Sections 9/10 ignition temps",
+                "url": "https://gsrpdf.lib.msu.edu/?file=%2F1990s%2F1993%2F930331.pdf"
+              },
+              {
+                "source": "ASTM D2974 method summary (440 C / 750 C; organic = 100 - ash), Applied Technical Services",
+                "url": "https://www.appliedtesting.com/standards/astm-d2974-moisture-ash-and-organic-matter-of-peat-and-other-organic-soils"
+              }
+            ]
+          },
+          {
+            "name": "Sulfate exposure class assignment S0/S1/S2/S3 (ACI 318-19 Table 19.3.1.1)",
+            "expression": "if SO4_soil_pct < 0.10 (and water SO4 < 150 ppm): 'S0'; else if 0.10 <= SO4_soil_pct < 0.20 (or 150 <= water_ppm < 1500, or seawater): 'S1'; else if 0.20 <= SO4_soil_pct < 2.00 (or 1500 <= water_ppm <= 10000): 'S2'; else if SO4_soil_pct > 2.00 (or water_ppm > 10000): 'S3'",
+            "variables": "SO4_soil_pct = water-soluble sulfate in soil, % by mass (determined per ASTM C1580). water_ppm = dissolved sulfate in water, ppm (per ASTM D516 or D4130). Class boundaries are inclusive at the lower bound per the table. Members in contact with seawater must be assigned at least S1 (and C2 governs for chlorides).",
+            "units": "Soil SO4 in % by mass; water SO4 in ppm; output is a class label S0/S1/S2/S3.",
+            "rounding": "Compare the C1580 result (already rounded to 0.01%) directly against the tabulated thresholds 0.10 / 0.20 / 2.00.",
+            "citations": [
+              {
+                "source": "ACI 318-19 Table 19.3.1.1, reproduced with ACI permission in NRMCA/ACI 'Selecting Exposure Classes and Requirements for Durability' (Concrete International, May 2023), Table 4",
+                "url": "https://www.nrmca.org/wp-content/uploads/ACI_CI_NRMCA_Guide-to-Selecting_Exposure_Classes.pdf"
+              },
+              {
+                "source": "ACI 318-19 durability requirements summary",
+                "url": "https://theconstructor.org/concrete/concrete-durability-requirements/39036/"
+              }
+            ]
+          },
+          {
+            "name": "Concrete requirements by sulfate class - max w/cm, min f'c, cement type (ACI 318-19 Table 19.3.2.1 & Table 26.4.2.2(c))",
+            "expression": "S0 -> {max_wcm: N/A, min_fc_psi: 2500, cement: no type restriction, CaCl2 admixture: allowed}; S1 -> {max_wcm: 0.50, min_fc_psi: 4000, cement: C150 Type II / C595 (MS) / C1157 MS, CaCl2: allowed}; S2 -> {max_wcm: 0.45, min_fc_psi: 4500, cement: C150 Type V / C595 (HS) / C1157 HS, CaCl2: not permitted}; S3 Option1 -> {max_wcm: 0.45, min_fc_psi: 4500, cement: Type V + pozzolan/slag OR (HS)+pozzolan/slag OR C1157 HS + pozzolan/slag, CaCl2: not permitted}; S3 Option2 -> {max_wcm: 0.40, min_fc_psi: 5000, cement: Type V / (HS) / C1157 HS, CaCl2: not permitted}",
+            "variables": "max_wcm = maximum water-to-cementitious-materials ratio (applies to all cementitious + SCMs; does not apply to lightweight concrete). min_fc_psi = minimum specified compressive strength, psi (4000 psi ~= 28 MPa; 4500 psi ~= 31 MPa; 5000 psi ~= 34.5 MPa). Cement designations: ASTM C150/C150M Type II/V; ASTM C595/C595M (MS)/(HS); ASTM C1157/C1157M MS/HS. For S2/S3, calcium chloride accelerating admixtures are prohibited. For S3, suitability of cementitious combinations is verified by ASTM C1012 expansion (Table 26.4.2.2(c)/Table 6).",
+            "units": "w/cm dimensionless; f'c in psi (convert to MPa as needed).",
+            "rounding": "Discrete tabulated values; no rounding.",
+            "citations": [
+              {
+                "source": "ACI 318-19 Table 19.3.2.1 & Table 26.4.2.2(c), reproduced with ACI permission in NRMCA/ACI Concrete International May 2023, Table 5 & Table 6",
+                "url": "https://www.nrmca.org/wp-content/uploads/ACI_CI_NRMCA_Guide-to-Selecting_Exposure_Classes.pdf"
+              }
+            ]
+          },
+          {
+            "name": "Chloride corrosion-protection class C0/C1/C2 and concrete chloride limits (ACI 318-19 Table 19.3.2.1)",
+            "expression": "Class selection by service: dry/protected -> C0; moist, no external chloride -> C1; moist + external chloride (deicing, salt, brackish/seawater, spray) -> C2. Limits on max water-soluble Cl- (% by mass of cementitious material, per ASTM C1218): C0 -> nonprestressed 1.00, prestressed 0.06, max_wcm N/A, min_fc 2500 psi; C1 -> nonprestressed 0.30, prestressed 0.06, max_wcm N/A, min_fc 2500 psi; C2 -> nonprestressed 0.15, prestressed 0.06, max_wcm 0.40, min_fc 5000 psi, plus increased concrete cover per Section 20.5.",
+            "variables": "Cl_limit = maximum water-soluble chloride ion content as % by mass of CEMENTITIOUS material in the concrete mixture (NOT a soil property; measured on hardened concrete per ASTM C1218/C1218M at 28-42 days, or computed from mix constituents). Distinct from soil chloride % from D4327/D512. max_wcm dimensionless; min_fc in psi.",
+            "units": "Cl_limit in % by mass of cementitious material; w/cm dimensionless; f'c in psi.",
+            "rounding": "Discrete tabulated values.",
+            "citations": [
+              {
+                "source": "ACI 318-19 Table 19.3.2.1 (Exposure Category C), reproduced with ACI permission in NRMCA/ACI Concrete International May 2023, Table 8",
+                "url": "https://www.nrmca.org/wp-content/uploads/ACI_CI_NRMCA_Guide-to-Selecting_Exposure_Classes.pdf"
+              },
+              {
+                "source": "ASTM C1218 water-soluble chloride in mortar/concrete (referenced compliance test)",
+                "url": "https://store.astm.org/c1218_c1218m-20.html"
+              }
+            ]
+          },
+          {
+            "name": "Saudi context - SBC 303 sabkha handling and SBC 304 chloride exposure classes (PROVISIONAL - confirm from standard PDF)",
+            "expression": "SBC 304 chloride exposure (per code summary): Negligible (soil Cl <= 0.05% or water <= 500 ppm); Moderate (0.05-0.1% soil or 500-2000 ppm water); Severe (0.1-0.5% soil or 2000-10000 ppm water); Very Severe (> 0.5% soil or > 10000 ppm water). Combined sulfate+chloride exposure: select the LOWEST applicable max w/cm and HIGHEST minimum cementitious content from the relevant tables. SBC 303 sabkha: requires full chemical analysis of soil and groundwater for aggressive compounds (sulfates, chlorides) and their variation with depth; sabkha graded by wet sieving with non-polar solvent (sabkha brine / methylene chloride).",
+            "variables": "Soil Cl/SO4 in % by mass; water Cl/SO4 in ppm. SBC 304 is based on ACI 318 with added Gulf/hot-climate, sulfate, chloride, and sabkha durability provisions. These specific numeric thresholds are from a code-evolution summary, NOT verified line-by-line against the official SBC 304/303 table.",
+            "units": "Soil in % by mass; water in ppm.",
+            "rounding": "Per SBC tables (to be confirmed).",
+            "citations": [
+              {
+                "source": "SBC 304 (Concrete Structures) official code, Saudi Building Code National Committee (2018 CR / 2024 editions)",
+                "url": "https://sbc.gov.sa/En/BC/Pages/BuildingCode/BCDetails.aspx?codeId=304&year=2024"
+              },
+              {
+                "source": "Evolution of the Saudi Building Code for Concrete Structures (SBC 304) - durability/chloride/sabkha modifications summary",
+                "url": "https://www.academia.edu/8828870/EVOLUTION_OF_THE_SAUDI_BUILDING_CODE_FOR_CONCRETE_STRUCTURES_SBC_304"
+              },
+              {
+                "source": "SBC 303 (Soils & Foundations) sabkha provisions",
+                "url": "https://studylib.net/doc/27167828/sbc-303e"
+              }
+            ]
+          }
+        ],
+        "knownAnswer": {
+          "inputs": "Two independently sourced checks. (A) C1580 sulfate formula P = 2.5*M/(A*W), specimen A1 with W = 30 g soil, A = 10 mL aliquot, and a calibration-curve read of M = 24 mg/L SO4. (B) Published TxDOT Tex-620-J worked example (Section 8.2.1): certified reference solution Cs = 100 ppm, 10 mL diluted to 500 mL, so DF = 500/10 = 50.",
+          "expectedOutputs": "(A) P = 2.5*24/(10*30) = 0.20% SO4 by mass = 0.20 x 10000 = 2000 mg/kg SO4. Rounded per C1580 to 0.01% -> 0.20%. The result 0.20% lies within the A1 validity band (0.04-0.33%), so it is a valid specimen to average. Per ACI 318-19 Table 19.3.1.1, 0.20% soil sulfate -> exposure class S2 (boundary 0.20 <= SO4 < 2.00), requiring max w/cm 0.45, min f'c 4500 psi, ASTM C150 Type V (or C595 (HS) / C1157 HS) cement, calcium chloride admixture not permitted. (B) Sc = Cs/DF = 100/50 = 2.0 ppm (matches TxDOT's stated example result).",
+          "source": "Formula and validity limits: ASTM C1580 Sections 9.1, 9.2, 10.1 (authoritative standard text, https://dl.azmanco.com/standards/ASTM-C/ASTM-C-Series-Full/C/C1580.pdf). Inputs for check (A) are ILLUSTRATIVE (C1580 contains no fully worked numeric example); the output is verified by exact arithmetic and is bracketed by the standard's own A1 validity band, then classified via ACI 318-19 Table 19.3.1.1 / 19.3.2.1 (NRMCA/ACI CI May 2023, https://www.nrmca.org/wp-content/uploads/ACI_CI_NRMCA_Guide-to-Selecting_Exposure_Classes.pdf). Check (B) Sc=2.0 ppm IS a published worked example taken verbatim from TxDOT Tex-620-J Section 8.2.1 (https://ftp.dot.state.tx.us/pub/txdot-info/cst/TMS/600-J_series/pdfs/chm620.pdf)."
+        },
+        "needsStandardPdf": true,
+        "notes": "CONFIDENCE: High on the core calculation chemistry; the four most load-bearing items were extracted verbatim from primary/authoritative full-text PDFs, not blogs.\\n\\nVERIFIED FROM PRIMARY/AUTHORITATIVE TEXT:\\n- ASTM C1580 sulfate formula P = 2.5*M/(A*W), validity-limits table, mg/kg = %*10000, rounding to 0.01%/100 mg/kg, CoV 4.4% -- read directly from the C1580 standard PDF (Sections 9-11). The 2.5 constant is dimensionally confirmed: 250 mL extract / 100 mL reading dilution.\\n- TxDOT Tex-620-J chloride/sulfate IC, titration, and gravimetric formulas + the 30 g/500 mL extraction and the Sc=2.0 ppm worked example -- read from the TxDOT PDF (Sections 2, 8, 15). TxDOT is a U.S. state-DOT method mirroring ASTM D4327 (IC), D512 (chloride titration), D516 (sulfate gravimetric).\\n- ASTM D2974 moisture/ash/organic formulas, 440/750 C furnace temps, report to 0.1% -- read from the D2974-87 standard PDF (MSU library), cross-checked against the D2974-20 abstract.\\n- ACI 318-19 Table 19.3.1.1 (S0-S3 thresholds 0.10/0.20/2.00% soil; 150/1500/10000 ppm water), Table 19.3.2.1 sulfate requirements (w/cm 0.50/0.45/0.45/0.40, f'c 4000/4500/4500/5000, cement Type II/V, (MS)/(HS), C1157 MS/HS), Table 26.4.2.2(c), and the C0/C1/C2 chloride limits (1.00/0.30/0.15 nonprestressed, 0.06 prestressed) -- all read verbatim from the NRMCA/ACI Concrete International (May 2023) article reproduced WITH ACI PERMISSION.\\n\\nIMPORTANT DISTINCTION (flagged to avoid an app bug): the soil chloride % from D4327/D512 (a soil property) is a DIFFERENT quantity from the ACI 318 Table 19.3.2.1 chloride limits, which are % by mass of CEMENTITIOUS material in the concrete mix, measured on hardened concrete per ASTM C1218. Do not compare soil chloride % against the concrete chloride limits. Likewise, ACI sulfate classes use water-soluble sulfate IN SOIL (% by mass, C1580) vs DISSOLVED sulfate IN WATER (ppm, D516/D4130) -- two separate columns.\\n\\nC1580 PROCEDURE NUANCE: C1580 prescribes four specimens (A1/A2/B1/B2 at differing soil mass + aliquot). Compute P for each, discard any outside its validity band, and report the AVERAGE of the in-range specimens -- the app should implement all four, not a single calc.\\n\\nneedsStandardPdf=TRUE for these unconfirmed items (need the paywalled/official PDFs):\\n1. SBC 303 / SBC 304 (Saudi) -- the chloride exposure classes (Negligible/Moderate/Severe/Very Severe at 0.05/0.1/0.5% soil and 500/2000/10000 ppm water) and the sabkha provisions are from a code-evolution SUMMARY and search results, NOT verified against the official sbc.gov.sa table (the government PDF and secondary copies were inaccessible/blocked during research). Because the client is in Dammam (Gulf/sabkha), SBC 304 likely tightens limits vs ACI 318 and SHOULD be confirmed from the official SBC 304 (2018/2024) and SBC 303 PDFs before production use.\\n2. ASTM edition drift: D2974 was read from the -87 reprint and C1580 from a copy with 2009 print metadata. Current editions are D2974-20 (retitled 'Water (Moisture) Content, Ash Content, and Organic Material'; section numbers differ) and C1580-20. Formulas are unchanged in substance per the -20 abstracts, but section citations should be re-pinned from the current paywalled ASTM PDFs.\\n3. Exact ASTM D4327 / D512 / D516 in-standard equations and rounding -- the lab calculations here come from TxDOT (which mirrors them); the ASTM standards' own equation numbering/precision statements remain to be confirmed from the ASTM PDFs.\\n4. ASTM D4972 has NO computation (direct electrode reading); confirmed it reports to 0.1 pH unit and requires dual measurement in water and 0.01 M CaCl2.\"}"
+      },
       "verify": null
     }
   ]

@@ -1,0 +1,126 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ResultsGrid } from "@/components/tests/results-grid";
+import { ValidityGates } from "@/components/tests/validity-gates";
+import { EChart } from "@/components/charts/echart";
+import { runTestCalc } from "@/lib/tests/run";
+import { cbrChartOption } from "@/lib/tests/cbr/chart";
+import { saveTestResultAction } from "@/lib/actions/tests";
+import type { StandardOption } from "@/lib/tests/types";
+
+const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
+const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
+type Row = { penetration_mm: string; load_kN: string };
+const DEFAULT_PEN = [0, 0.64, 1.27, 1.91, 2.54, 3.18, 3.81, 5.08, 7.62, 10.16];
+
+type RawShape = Record<string, unknown> & { points?: { penetration_mm?: number; load_kN?: number }[]; soaked?: boolean };
+
+export function CbrCalculator({ testId, standard, standards, initialRaw, readOnly }: {
+  testId: string; standard: string; standards: StandardOption[]; initialRaw: Record<string, unknown>; readOnly: boolean;
+}) {
+  const router = useRouter();
+  const init = initialRaw as RawShape;
+  const [std, setStd] = React.useState(standard);
+  const [area, setArea] = React.useState(numStr((init.piston_area_mm2 as number) ?? 1935));
+  const [zero, setZero] = React.useState(numStr((init.zero_offset_mm as number) ?? 0));
+  const [soaked, setSoaked] = React.useState(!!init.soaked);
+  const [swell, setSwell] = React.useState(numStr(init.swell_change_mm as number));
+  const [height, setHeight] = React.useState(numStr((init.specimen_height_mm as number) ?? 116.43));
+  const [rows, setRows] = React.useState<Row[]>(
+    init.points?.length
+      ? init.points.map((p) => ({ penetration_mm: numStr(p.penetration_mm), load_kN: numStr(p.load_kN) }))
+      : DEFAULT_PEN.map((p) => ({ penetration_mm: String(p), load_kN: "" })),
+  );
+  const [pending, start] = React.useTransition();
+
+  const raw: RawShape = {
+    standard: std, piston_area_mm2: num(area) ?? 1935, zero_offset_mm: num(zero) ?? 0,
+    soaked, swell_change_mm: num(swell) ?? null, specimen_height_mm: num(height) ?? 116.43,
+    points: rows.map((r) => ({ penetration_mm: num(r.penetration_mm), load_kN: num(r.load_kN) }))
+      .filter((p) => p.penetration_mm !== undefined && p.load_kN !== undefined),
+  };
+  const run = runTestCalc("cbr", raw);
+  const result = run.ok ? run.result : null;
+  const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
+  const chartOption = result ? cbrChartOption(result.summary as Parameters<typeof cbrChartOption>[0]) : null;
+
+  function save(finalize: boolean) {
+    start(async () => {
+      const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
+      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); } else toast.error(res.error);
+    });
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader><CardTitle>إدخال CBR — ASTM D1883</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="flex flex-col gap-1.5">
+              <Label>المواصفة</Label>
+              <Select value={std} onValueChange={setStd} disabled={readOnly}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <FieldN label="مساحة المكبس (mm²)" value={area} onChange={setArea} readOnly={readOnly} />
+            <FieldN label="تصحيح الصفر P₀ (مم)" value={zero} onChange={setZero} readOnly={readOnly} />
+            <div className="flex items-end"><label className="flex items-center gap-2 text-sm text-navy"><input type="checkbox" checked={soaked} onChange={(e) => setSoaked(e.target.checked)} disabled={readOnly} /> مغمور (نقع)</label></div>
+          </div>
+          {soaked && (
+            <div className="grid grid-cols-2 gap-3">
+              <FieldN label="تغيّر الارتفاع ΔL (مم)" value={swell} onChange={setSwell} readOnly={readOnly} />
+              <FieldN label="ارتفاع العينة H₀ (مم)" value={height} onChange={setHeight} readOnly={readOnly} />
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[320px] border-collapse text-sm">
+              <thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="p-2 text-start font-medium">الاختراق (مم)</th><th className="p-2 text-start font-medium">الحمل (kN)</th><th className="p-2"></th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} className="border-b border-border/50">
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.penetration_mm} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, penetration_mm: e.target.value } : x))} disabled={readOnly} /></td>
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.load_kN} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, load_kN: e.target.value } : x))} disabled={readOnly} /></td>
+                    <td className="p-1.5 text-center">{!readOnly && rows.length > 2 && <button type="button" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!readOnly && (
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, { penetration_mm: "", load_kN: "" }])}><Plus className="h-4 w-4" /> صف</Button>
+              <div className="ms-auto flex gap-2">
+                <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
+                <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>النتائج ومنحنى الاختراق</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {result ? (<><ResultsGrid fields={result.fields} />{chartOption && <EChart option={chartOption} />}<ValidityGates gates={result.gates} /></>) : (
+            <p className="text-sm text-muted-foreground">أدخل أحمال الاختراق لعرض المنحنى وقيمة CBR.</p>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
+function FieldN({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly?: boolean }) {
+  return <div className="flex flex-col gap-1.5"><Label className="text-xs">{label}</Label><Input type="number" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} disabled={readOnly} /></div>;
+}
