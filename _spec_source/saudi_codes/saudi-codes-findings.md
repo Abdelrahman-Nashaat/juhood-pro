@@ -26,14 +26,16 @@ Read directly from official SBC 304-2007 Ch.4 (extract: `SBC304-2007_Chapter4_du
 - **§4.4.1 Table 4.4.1 — chloride IN CONCRETE** (ASTM C1218, % wt cement): prestressed 0.06; RC
   chloride-exposed 0.15; RC dry 1.00; other 0.30. (This is the concrete limit; the app correctly
   does NOT apply it to soil Cl%.)
-- **§4.4.2 Table 4.4.2 — chloride IN SOIL → IMPLEMENTED Tier-B.** 2007 table: ≤0.05 negligible /
-  0.05–0.1 moderate / 0.1–0.5 severe / >0.5 very-severe, with cement/w-cm/min-cementitious. **CAUTION
-  (validated by research):** SBC 304-**2018** follows ACI 318-14's Category C (C0/C1/C2), which is an
-  **in-concrete** chloride classification, NOT a soil-Cl aggressivity table — so the 2007 soil-Cl
-  table may not survive in 2018. Shipped Tier-B, non-certified, "confirm 2018 edition".
-- **§4.6 Sabkha:** very-severe requirements + **w/cm ≤ 0.35** + surface protection (tanking/epoxy).
+- **§4.4.2 Table 4.4.2 — chloride IN SOIL → DEFERRED (NOT shipped).** The 2007 table (≤0.05 / 0.05–0.1
+  / 0.1–0.5 / >0.5 with cement/w-cm/min-cementitious) was, per research, **restructured in SBC
+  304-2018** to ACI 318-14's Category C — an **in-concrete** classification, NOT a soil-Cl aggressivity
+  table. Emitting a computed soil-Cl class with prescriptive mix numbers would put likely-superseded,
+  actionable content on a report. So the app shows only the **measured Cl%** (Tier A) + a number-free
+  corrosion note; the durability-class question is on the Hamza checklist.
+- **§4.6 Sabkha:** 2007 text says very-severe + w/cm ≤ 0.35 + surface protection (tanking/epoxy).
   **§4.7 Salt weathering:** barrier coating. **§4.2 Freeze/thaw:** "Not applicable in the Kingdom."
-  → surfaced as an advisory caution gate at severe sulfate/chloride.
+  → the app surfaces an **advisory sabkha caution gate** at severe sulfate, **without** the specific
+  edition-dependent w/cm number (it points to SBC 304-18 / SBC 303 for exact values).
 
 ## B. SBC 303 (Soils & Foundations) — UNVERIFIED LEADS (2007; confirm vs SBC 303-18)
 Recovered from the official SBC 303-2007 PDF (138 pp) by a research agent — **not certified, not yet

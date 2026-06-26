@@ -43,15 +43,19 @@ standard / named authoritative reference** AND is covered by a **known-answer (g
 The official **SBC 304-2007 Chapter 4 (Durability)** was retrieved and its durability tables read
 directly (extract saved at `_spec_source/saudi_codes/SBC304-2007_Chapter4_durability_extract.txt`).
 Findings now grounded in official text:
-- **Sulfate exposure (SBC 304 §4.3, Table 4.3.1)** — thresholds **0.10 / 0.20 / 2.00 %** SO₄ in soil
-  with cement Type II / V / V+pozzolan and w/cm 0.50 / 0.45 / 0.45 are **identical to ACI 318-19**.
-  → the certified **exposure class S0–S3 is now dual-anchored (ACI 318-19 + SBC 304 §4.3)** and stays
-  **Tier A**. SBC's min cementitious content (330/350 kg/m³) + min f′c (28/30 MPa) are now shown.
-- **Soil chloride aggressivity (SBC 304 §4.4.2)** — a **Saudi-specific** table (ACI 318 has none):
-  ≤0.05 negligible / 0.05–0.1 moderate / 0.1–0.5 severe / >0.5 very-severe. Implemented as a **Tier-B**
-  field (visible, **excluded from certificates**) because only the **2007** edition was reachable.
-- **Sabkha (SBC 304 §4.6) / salt weathering (§4.7)** — surfaced as a **caution gate** (w/cm ≤ 0.35 +
-  surface protection) at severe sulfate/chloride; advisory, not a certified value.
+- **Sulfate exposure CLASS (SBC 304 §4.3, Table 4.3.1)** — thresholds **0.10 / 0.20 / 2.00 %** SO₄ in
+  soil are **identical** across ACI 318-19, SBC 304-2007 and SBC 304-2018 §19.3 → the certified
+  **exposure class S0–S3 is dual-anchored (ACI 318-19 + SBC 304 §4.3)** and stays **Tier A**. The
+  `cement` field shows only the **stable** cement-type + w/cm; the **prescriptive mix numbers (min
+  cementitious 330/350 kg/m³, exact f′c MPa) are NOT displayed** — they are edition-dependent
+  (SBC-2007 30 MPa vs ACI-SI 31 MPa) and deferred to the current-edition confirmation.
+- **Soil chloride aggressivity (SBC 304 §4.4.2) — DEFERRED, not shipped.** The 2007 soil-Cl table was
+  restructured in SBC 304-2018 to ACI's **in-concrete** Category C, so a computed soil-Cl durability
+  class with prescriptive mix numbers would be **likely-superseded content an engineer could act on
+  off a Tier-B report** — so it is *not* emitted. Only the **measured Cl%** (Tier A) + a number-free
+  corrosion note are shown; the class question lives in the Hamza checklist.
+- **Sabkha (SBC 304 §4.6) / salt weathering (§4.7)** — an **advisory caution gate** at severe sulfate
+  (no edition-fragile mix numbers in the text); not a certified value.
 
 **Still NOT verified (Tier-B / deferred — exclude from certified outputs):**
 - **SBC 2018 edition** of SBC 304 — only the 2007 edition was machine-readable; the official 2018/2024
