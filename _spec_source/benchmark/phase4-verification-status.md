@@ -53,6 +53,18 @@ standard / named authoritative reference** AND is covered by a **known-answer (g
   category has a linked, in-date calibrated instrument (E2E-proven: expired oven → issuance blocked).
 - Certificates include **only Tier-A** fields; Tier-B excluded.
 
+## The required-equipment matrix is engineering inference (not standard-cited)
+The calibration gate is now a **hard block** on certificate issuance, driven by
+`REQUIRED_EQUIPMENT` in `src/lib/tests/equipment-requirements.ts` (e.g. moisture → balance +
+oven; field-density → balance + (sand-cone **or** nuclear gauge); plate-load → proving-ring /
+load-frame). **This matrix is my own conservative engineering judgement — it is NOT cited to a
+standard and has not been signed off by Hamza.** It is deliberately fail-safe (it blocks rather
+than silently certifies), but the *specific* required categories — especially the `anyOf` groups
+for **field-density, CBR, and plate-load** — should be confirmed by the lab. If a category is
+wrong or too strict for how this lab actually works, a legitimate certificate could be blocked.
+Treat the matrix with the same scrutiny as a Tier-B formula: useful default, pending engineer
+confirmation. (One-line change per test to adjust.)
+
 ## Recommendation to the reviewing engineer (Eng. Hamza)
 Before relying on certified outputs for high-stakes foundation decisions, give a focused
 cross-check to the **Class (II)** modules — **CBR, Plate Load, Proctor, Chemical** — against
