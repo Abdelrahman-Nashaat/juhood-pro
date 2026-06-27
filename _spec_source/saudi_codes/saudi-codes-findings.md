@@ -67,7 +67,9 @@ so they still need Hamza's confirmation. They are NOT in code; candidate editabl
 - **Table 9.1 — Expansion potential by EI (ASTM D4829):** 0–20 very-low / 21–50 low / 51–90 medium /
   91–130 high / ≥130 very-high.
 - **Collapsible (Ch 10):** ASTM **D5333** collapse index Iₑ (Table 10.1) OR soaked/unsoaked SPLT (D1194)
-  OR BREA infiltration+PLT; design Eqs 10-1/10-2.
+  OR BREA infiltration+PLT; design Eqs 10-1/10-2. ⚠️ **ASTM D5333 was withdrawn ~2012** — the current
+  collapse-test standard (and whether SBC 303-18 still cites D5333) must be confirmed before this becomes
+  a test module.
 - **Sabkha (Ch 11):** surface crust not a founding layer; high Cl/SO₄ → highly corrosive to concrete &
   steel; water-table design strategies (>5 m, 2.5–5 m, <2.5 m) with polythene sheeting + **≥150 mm rolled
   gravel capillary cut-off** + pipe corrosion coatings. Heavy structures → mat/deep foundations.
@@ -92,15 +94,27 @@ Many Dammam/Eastern-Province projects are governed by **Saudi Aramco** standards
 → If Juhood serves Aramco work, the chemical module should optionally cite/branch to SAES-Q-001
   methods (AASHTO T290/T291). Deferred pending Hamza's confirmation of which projects need it.
 
-## D. Lab accreditation (KSA) — confirmed via main-loop search
-- Accreditation body: **Saudi Accreditation Center (SAC)** (a.k.a. GCC Accreditation Center / GAC,
-  `gac.org.sa`), standard **ISO/IEC 17025:2017**. Core requirements: competent/qualified staff,
-  **calibrated equipment**, **validated test methods**, impartiality, consistent operation.
-- **Alignment:** the system already supports the traceability side of this — equipment + calibration
-  register, the certificate-issuance **calibration gate**, audit log on every write, immutable
-  certificate snapshots + public verification, and primary-source method citations per test. Formal
-  accreditation is an operational/business process Hamza pursues with SAC; the software is a help, not
-  a substitute.
+## D. KSA regulatory acceptance of test reports — CONFIRMED from in-force primary text
+A second research pass reached the **in-force MOMRAH regulations** (momah.gov.sa, parsed + keyword-
+scanned) and the finding was independently corroborated (Balady permit platform + classified-office
+verification service). **This CORRECTS an earlier note that framed SAC/ISO 17025 as the requirement.**
+- **Permit/occupancy chain legally requires the tests:** Implementing Regs of the Saudi Building Code
+  Application Law **1443H, Art.13** (no permit until docs conform to the Code) & **Art.17** (occupancy
+  certificate must attach final inspection approvals **and the tests/الاختبارات**).
+- **Who may do permit-stage soil/QC testing:** MOMRAH **"اشتراطات مختبرات المواد" 1444H/2023, §3-3** —
+  the soil borehole/test report must come from an engineering/consultancy office **CLASSIFIED by the
+  Ministry (MOMRAH/Balady)**. The acceptance criterion is **MOMRAH office classification, NOT ISO/IEC
+  17025**. (Keyword scan of both in-force PDFs: **0** occurrences of "17025"/"ISO"/"المركز السعودي".)
+- **Lab operating license (Materials-Labs Requirements 1444H §1):** municipal license (Balady) **+
+  Civil Defense (الدفاع المدني) approval** to operate a materials-testing lab.
+- **Arabic is NOT a quoted statutory mandate** on certificates (0 occurrences of "العربية"/"اللغة" in
+  the in-force docs) — bilingual AR/EN remains good practice, not a law we must cite.
+- **ISO/IEC 17025 (via SAAC, `saac.gov.sa`)** is a **separate, quality track** (mandatory-vs-voluntary
+  for soil/materials labs unconfirmed; a DRAFT MOMRAH inspection-lab regulation may later add it).
+- **Alignment:** the system's traceability features (equipment+calibration register, the cert calibration
+  gate, audit log, immutable certs + public verify, per-test method citations) are **sound good practice**
+  that support BOTH a future ISO 17025 effort AND MOMRAH quality expectations — but the legal permit gate
+  is MOMRAH office classification, which is an operational/business step for Hamza, outside the software.
 
 ## E. SASO / test-method acceptance (main-loop search)
 - **ASTM / AASHTO are the de-facto accepted methods in KSA.** SBC 303 §2 itself mandates SPT (ASTM
@@ -112,10 +126,21 @@ Many Dammam/Eastern-Province projects are governed by **Saudi Aramco** standards
 - Context (concrete, not soil): some Saudi/Gulf specs cap acid-soluble Cl⁻ ≤ 0.25% and SO₃ ≤ 4% by
   weight of cement (ASTM C1152 / BS 1881-124) — a concrete-mix limit, not a soil-test output.
 
-## F. Still open / deferred
-- **Current editions (SBC 303-18 / SBC 304-18 / 2024)** — login-gated at `sbc.gov.sa`; the values above
-  are the **2007** first editions. Hamza must confirm the current-edition tables (see go-live checklist).
-- **MOMRA / municipality report-acceptance rules** and **Arabic-mandatory** specifics — not researched (defer).
-- The workflow's adversarial **verify/synthesis** stages never ran; the SBC 303 values here are instead
-  validated by **my own direct page-by-page reading of the 2007 official text** (stronger than the
-  sub-agent extraction, which contained the two errors corrected in §B).
+## F. Still open / deferred (require Hamza's official current-edition PDFs)
+- **Current editions (SBC 303-18 / SBC 304-18 / 2024)** — full Code Requirements are **free-login-gated
+  at `sbc.gov.sa`** (a 2nd research pass confirmed: only the public TOC is reachable; the host is
+  network/geo-blocked to automation; every mirror is Cloudflare/login-walled). The values in §A/§B are
+  the **2007** first editions (read directly). Confirmed structurally: SBC 304 durability moved 2007
+  **Ch.4 → 2018/2024 Ch.19 §19.3** (numbering only, no numbers). Hamza must download the current PDFs.
+- **🔑 Single most important open question for the lab's certification logic:** did SBC 304-**2018**
+  keep the 2007 §4.4.2 **soil-chloride** table, or replace it with ACI 318-14's **in-concrete** chloride
+  Category C (Table 19.3.2.1)? This is exactly why the app currently shows soil Cl% as a measurement only
+  (no durability class). Resolve from the official §19.3 text.
+- **SBC 303-18 numeric tables** (bearing/settlement/distortion/compaction/EI/collapse/sabkha) — not read;
+  2007 values are the baseline; confirm against 2018. **ASTM D5333 (collapse) was withdrawn ~2012** —
+  confirm the current cited standard.
+- **Aramco SAES** (Q-001/A-113/A-114) — proprietary; only leaked copies exist → never certify; sulfate
+  S0–S3 cross-checks to ACI/SBC. Obtain the current issue via the client/Aramco portal if serving Aramco jobs.
+- Validation method note: SBC 303 §A/§B values are validated by **my own direct page-by-page reading of
+  the 2007 official text** (which corrected two erroneous sub-agent claims, §B); the regulatory §D is from
+  in-force MOMRAH primary text + independent corroboration.
