@@ -29,7 +29,7 @@ standard / named authoritative reference** AND is covered by a **known-answer (g
 
 | Module | Standard(s) | Known-answer source | Class | Notes |
 |---|---|---|---|---|
-| **Moisture** | ASTM D2216 | hand-computed `w=Mw/Ms·100` | trivial-exact | self-evident; not a risk. |
+| **Moisture** | ASTM D2216 | hand-computed `w=Mw/Ms·100` | trivial-exact | self-evident. Plus a verified Saudi-relevant addition: recognizes **60 °C** drying for gypseous/**sabkha** soils per ASTM D2216 (Dammam context), instead of mis-flagging it. |
 | **Sieve / gradation** | D6913, C136, D2487 | **Univ. of Memphis CIVL-1101** worked example (617 g) | **(I) independent** | %passing, D10/D30/D60, fractions match the published problem. Cu=2.94/**Cc=1.21 is method-computed**, deliberately NOT the source's *graphical* Cc=1.04 (documented divergence). |
 | **Atterberg** | ASTM D4318, D2487 | D4318 one-point factor + constructed multipoint flow line | mixed (I/II) | one-point LL uses D4318's N-correction (anchored); multipoint LL=35 / flow≈16.3 from a constructed flow line (II). PL/PI/NP rules per standard. |
 | **Classification (USCS/AASHTO)** | D2487, AASHTO M145 | D2487 + M145 worked examples (A-7-6(20), GI, GW) | **(I) independent** | group symbol/name + Group Index match standard examples. |

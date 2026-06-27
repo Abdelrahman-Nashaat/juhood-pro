@@ -71,8 +71,14 @@ so they still need Hamza's confirmation. They are NOT in code; candidate editabl
 - **Sabkha (Ch 11):** surface crust not a founding layer; high Cl/SO₄ → highly corrosive to concrete &
   steel; water-table design strategies (>5 m, 2.5–5 m, <2.5 m) with polythene sheeting + **≥150 mm rolled
   gravel capillary cut-off** + pipe corrosion coatings. Heavy structures → mat/deep foundations.
-- **NOT found in the text I read** (sub-agent claim unconfirmed): the "sabkha samples oven-dry at 60 °C"
-  procedure and a specific "Type V ≥370 kg/m³" sabkha-concrete figure — left as open items for Hamza.
+- **Sabkha 60 °C drying — RESOLVED & IMPLEMENTED.** The "dry sabkha samples at 60 °C" claim is **not**
+  in SBC 303's text, but it IS a primary-source provision of **ASTM D2216** itself (the standard the
+  moisture module already uses): *"to reduce the degree of dehydration of gypsum… it may be desirable
+  to dry these materials at 60 °C."* Gypsum dehydrates above ~60 °C, so for Dammam gypseous/sabkha
+  soils 60 °C is correct. **Implemented:** the moisture module now treats 60 °C as a VALID reduced
+  temperature (was previously mis-flagged "out of range") and, at 110 °C, advises the 60 °C option —
+  both cited to ASTM D2216 (Tier A, not edition-fragile). Still OPEN for Hamza: the specific sabkha
+  "Type V ≥370 kg/m³" concrete figure (SBC-edition-dependent).
 - Expansive/collapsible classification are **separate tests (ASTM D4829 / D5333) not in Phase 4's 8
   modules** → candidates for a future module, not a Phase-4 gap.
 

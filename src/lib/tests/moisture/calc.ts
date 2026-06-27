@@ -63,11 +63,20 @@ export function calcMoisture(raw: MoistureRaw): CalcResult {
     gates.push({ id: "max_size", labelAr: "لم يُحدَّد أقصى حجم حبيبات — تعذّر التحقق من كفاية كتلة العينة (ASTM D2216 §8.2)", severity: "info", passed: true });
   }
 
-  // Oven temperature (110 ± 5 °C)
-  if (Number.isFinite(raw.oven_temp_c) && Math.abs(raw.oven_temp_c - 110) > 5) {
-    gates.push({ id: "oven", labelAr: `درجة حرارة الفرن ${raw.oven_temp_c}°م خارج النطاق القياسي 110±5°م (ASTM D2216)`, severity: "warning", passed: false });
+  // Oven temperature — standard 110 ± 5 °C; ASTM D2216 also PERMITS ~60 °C to limit gypsum
+  // dehydration / organic decomposition. This matters in KSA: Dammam sabkha & gypseous soils
+  // should be dried at 60 °C, so 60 °C is a VALID reduced temperature here, not an anomaly.
+  const t = raw.oven_temp_c;
+  if (Number.isFinite(t)) {
+    if (Math.abs(t - 110) <= 5) {
+      gates.push({ id: "oven_gypsum", labelAr: "تنبيه: للتربة الجبسية/السبخة/العضوية يسمح ASTM D2216 بالتجفيف على 60°م لتقليل فقد ماء تبلور الجبس", severity: "info", passed: true, detail: "ASTM D2216 — gypseous/sabkha/organic soils may be dried at 60 °C." });
+    } else if (Math.abs(t - 60) <= 5) {
+      gates.push({ id: "oven", labelAr: `درجة حرارة الفرن ${t}°م — تجفيف مُخفَّض مقبول للتربة الجبسية/السبخة/العضوية (ASTM D2216)`, severity: "info", passed: true });
+    } else {
+      gates.push({ id: "oven", labelAr: `درجة حرارة الفرن ${t}°م خارج النطاق القياسي 110±5°م (وليست 60°م للتربة الجبسية) — راجِع ASTM D2216`, severity: "warning", passed: false });
+    }
   }
-  gates.push({ id: "constant_mass", labelAr: "تأكّد من التجفيف حتى ثبات الكتلة (110±5°م) — لا يمكن التحقق منه حسابيًا", severity: "info", passed: true });
+  gates.push({ id: "constant_mass", labelAr: "تأكّد من التجفيف حتى ثبات الكتلة — لا يمكن التحقق منه حسابيًا", severity: "info", passed: true });
 
   const fields: ComputedField[] = [];
   dets.forEach((d, i) => {

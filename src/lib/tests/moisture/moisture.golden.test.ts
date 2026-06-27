@@ -55,6 +55,23 @@ describe("Moisture (ASTM D2216) — known answer", () => {
     expect(r.summary.w).toBe(30);
   });
 
+  it("treats 60 °C drying as VALID for gypseous/sabkha soils (ASTM D2216), not a warning", () => {
+    const r = calcMoisture(MoistureRawSchema.parse({ ...KA, oven_temp_c: 60 }));
+    const oven = r.gates.find((g) => g.id === "oven");
+    expect(oven?.severity).toBe("info");
+    expect(r.gates.some((g) => g.severity === "warning" && g.id === "oven")).toBe(false);
+  });
+
+  it("still warns on a genuinely out-of-range temperature (e.g. 130 °C)", () => {
+    const r = calcMoisture(MoistureRawSchema.parse({ ...KA, oven_temp_c: 130 }));
+    expect(r.gates.some((g) => g.id === "oven" && g.severity === "warning")).toBe(true);
+  });
+
+  it("at the standard 110 °C, advises the 60 °C option for gypseous/sabkha soils", () => {
+    const r = calcMoisture(MoistureRawSchema.parse({ ...KA, oven_temp_c: 110 }));
+    expect(r.gates.some((g) => g.id === "oven_gypsum" && g.severity === "info")).toBe(true);
+  });
+
   it("warns when specimen mass is below the D2216 §8.2 minimum", () => {
     const r = calcMoisture(
       MoistureRawSchema.parse({
