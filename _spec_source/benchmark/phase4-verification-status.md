@@ -61,10 +61,13 @@ Findings now grounded in official text:
 - **SBC 2018 edition** of SBC 304 — only the 2007 edition was machine-readable; the official 2018/2024
   PDFs at `sbc.gov.sa` refused automated download (need Hamza to confirm the soil-chloride table /
   section numbers are unchanged before the chloride class can be lifted to Tier A).
-- **SBC 303 (Soil & Foundations)** — sabkha geotechnical criteria, **allowable bearing pressure,
-  allowable/differential settlement limits, minimum relative-compaction (RC%) acceptance** — official
-  text NOT yet obtained. These are project/agency-specific acceptance defaults in the app (editable,
-  clearly labelled), not intrinsic certified test results, so nothing unverified is certified.
+- **SBC 303 (Soil & Foundations)** — official **2007** text now **read directly** (extract +
+  findings in `_spec_source/saudi_codes/`): bearing 600/200/150/100/75 kPa, settlement 60/40/80/60 mm,
+  distortion 0.0015–0.008, 95% Modified Proctor (<300 mm fill), expansive by EI/ASTM D4829, collapsible
+  by Iₑ/ASTM D5333. Direct reading **corrected two erroneous sub-agent claims** (expansive & collapsible
+  criteria). These are design/acceptance defaults (editable, project-specific) — **not certified test
+  outputs** — and still need confirmation against the current **SBC 303-18** edition. Nothing from SBC
+  303 is hardcoded as a certified result.
 - **Hydrometer (ASTM D7928)** — no authoritative worked example → deferred (not certified).
 - **PLT graphical failure (double-tangent / log-log)** — operator-assisted; auto path = settlement criterion only.
 

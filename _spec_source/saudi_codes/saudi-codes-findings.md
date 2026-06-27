@@ -37,29 +37,44 @@ Read directly from official SBC 304-2007 Ch.4 (extract: `SBC304-2007_Chapter4_du
   → the app surfaces an **advisory sabkha caution gate** at severe sulfate, **without** the specific
   edition-dependent w/cm number (it points to SBC 304-18 / SBC 303 for exact values).
 
-## B. SBC 303 (Soils & Foundations) — UNVERIFIED LEADS (2007; confirm vs SBC 303-18)
-Recovered from the official SBC 303-2007 PDF (138 pp) by a research agent — **not certified, not yet
-in code**; these are candidate **editable acceptance defaults** for Phase 5 + the Hamza confirm-list.
-- **Sabkha identification:** suspect if SPT N = 0–8 + high soluble-salt + high lateral/vertical variability.
-- **Sabkha lab procedure (IMPORTANT):** oven-dry at **60 °C** (not 110 °C) + wet-sieve with non-polar
-  solvent + full soil & groundwater chemical analysis. → would change moisture/Proctor/gradation SOP
-  for sabkha samples; currently the app defaults to 110 °C (ASTM D2216). **Flag, do not auto-change.**
-- **Sabkha bearing:** no presumptive value — mat/deep foundations; gravel cut-off ≥150 mm; Type V
-  cement ≥370 kg/m³, w/c 0.4.
-- **Expansive soil (all four):** PI ≥ 15 AND >10% pass #200 AND >10% < 5 µm AND Expansion Index > 20.
-- **Collapsible soil (all four):** wadi origin AND dry density < 17 kN/m³ AND clay 10–30% AND Collapse Index > 1%.
-- **Collapse potential bands (Ie):** 0 none / 0.1–2 slight / 2.1–6 moderate / 6.1–10 mod-severe / >10 severe.
-- **Presumptive allowable bearing:** 600 / 200 / 150 / 100 / 75 kPa by material class; +⅓ for wind/seismic;
-  < 70 kPa triggers a site investigation.
-- **Plate load test (ASTM D1194):** test each layer to depth ≥ 2B; multiple plate sizes for extrapolation;
-  soaked-curve bearing for collapsible soils (Eq 10-3).
-- **Subgrade modulus:** ks = kp·(Bp/Bm)^n; presumptive ks 15 000–175 000 (cohesionless) / 25 000–100 000
-  (cohesive) kN/m³.
-- **Allowable total settlement:** spread 60 mm clay / 40 mm sand; mat 80 mm clay / 60 mm sand.
-- **Angular distortion:** 0.0015 (RC mat) → 0.008 (steel/side-sway); cladding 0.002–0.003.
-- **Compaction acceptance:** structural fill < 300 mm → ≥ 95% Modified Proctor (ASTM D1557); ≥ 300 mm →
-  report-driven; expansive-area basement backfill → ≥ 95% **Standard** Proctor (D698). No universal
+## B. SBC 303 (Soils & Foundations) — READ DIRECTLY from official 2007 text (confirm vs SBC 303-18)
+**Verified by reading the SBC 303-2007 PDF page-by-page** (extract:
+`SBC303-2007_soils_foundations_extract.txt`). These are design/acceptance values — **NOT certified
+test outputs** (they're project/agency-specific defaults), and the current edition is **SBC 303-18**,
+so they still need Hamza's confirmation. They are NOT in code; candidate editable defaults for Phase 5.
+
+> **⚠️ Two earlier sub-agent claims were WRONG and are CORRECTED here** (caught by reading the actual
+> code — the reason direct verification matters):
+> - Expansive soil is classified by **Expansion Index (EI) per ASTM D4829** (Table 9.1), **NOT** a
+>   "four-criteria PI≥15 / %<5µm" rule (that was conflated from a non-SBC source).
+> - Collapsible soil is classified by **collapse index Iₑ per ASTM D5333** / soaked-SPLT / BREA,
+>   **NOT** a "wadi + dry-density<17 + clay 10–30%" rule.
+
+**Confirmed verbatim from SBC 303-2007:**
+- **Table 4.1 — Allowable foundation pressure:** crystalline bedrock 600 / sedimentary-foliated rock
+  200 / sandy gravel GW-GP 150 / sand-silty-clayey sand & gravel (SW SP SM SC GM GC) 100 / clay-silt
+  (CL ML MH CH) 75 kPa. +⅓ with wind/earthquake. Footnote d: in-place soils < 70 kPa → site
+  investigation (Ch 2) required.
+- **Table 5.1 — Max allowable total settlement:** spread footings 60 mm (clay) / 40 mm (sand); mat
+  80 mm (clay) / 60 mm (sand).
+- **Table 5.2 — Max angular distortion:** RC mat 0.0015; steel side-sway 0.008; cladding 0.002–0.003; etc.
+- **§5.4.1.6 Factor of safety** ≥ 3 (permanent) / 2 (temporary). **§5.4.2.1** footing concrete f′c ≥ 20 MPa.
+- **§3.10 Compaction:** fill < 300 mm → ≥ **95% Modified Proctor (ASTM D1557)**; ≥ 300 mm → per approved
+  report. **§9.4.1** (expansive-area foundation footprint/fill) → ≥ **95% Standard Proctor**. No universal
   subgrade %.
+- **§4.4 Computed bearing:** ultimate bearing from SPT (ASTM D1586) + plate load test (**ASTM D1194**);
+  PLT at footing level (homogeneous) or each layer to ≥ 2B; multiple plate sizes when footing≫plate.
+- **Table 9.1 — Expansion potential by EI (ASTM D4829):** 0–20 very-low / 21–50 low / 51–90 medium /
+  91–130 high / ≥130 very-high.
+- **Collapsible (Ch 10):** ASTM **D5333** collapse index Iₑ (Table 10.1) OR soaked/unsoaked SPLT (D1194)
+  OR BREA infiltration+PLT; design Eqs 10-1/10-2.
+- **Sabkha (Ch 11):** surface crust not a founding layer; high Cl/SO₄ → highly corrosive to concrete &
+  steel; water-table design strategies (>5 m, 2.5–5 m, <2.5 m) with polythene sheeting + **≥150 mm rolled
+  gravel capillary cut-off** + pipe corrosion coatings. Heavy structures → mat/deep foundations.
+- **NOT found in the text I read** (sub-agent claim unconfirmed): the "sabkha samples oven-dry at 60 °C"
+  procedure and a specific "Type V ≥370 kg/m³" sabkha-concrete figure — left as open items for Hamza.
+- Expansive/collapsible classification are **separate tests (ASTM D4829 / D5333) not in Phase 4's 8
+  modules** → candidates for a future module, not a Phase-4 gap.
 
 ## C. Saudi Aramco SAES (Eastern Province / Dammam context) — LEAD
 Many Dammam/Eastern-Province projects are governed by **Saudi Aramco** standards, not just SBC.
@@ -81,8 +96,20 @@ Many Dammam/Eastern-Province projects are governed by **Saudi Aramco** standards
   accreditation is an operational/business process Hamza pursues with SAC; the software is a help, not
   a substitute.
 
-## E. Not completed (session limit hit during the workflow)
-- SASO mandated test methods vs ASTM/AASHTO acceptance — **not researched** (defer; ASTM/AASHTO are
-  the de-facto methods the app cites, and SBC/SAES reference them, so low risk).
-- Arabic-mandatory / MOMRA report-acceptance / ZATCA scope — **not researched** (defer; ZATCA already Phase 6).
-- The adversarial **verify** + **synthesis** stages did not run → all SBC 303 values above are unverified leads.
+## E. SASO / test-method acceptance (main-loop search)
+- **ASTM / AASHTO are the de-facto accepted methods in KSA.** SBC 303 §2 itself mandates SPT (ASTM
+  D1586), grain-size (ASTM D422), Atterberg (ASTM D4318); chemical soil/groundwater per AASHTO
+  T26/T290/T291 (when SAES-Q-001 applies). SASO has technical regulations for building materials
+  (e.g. SASO GSO ASTM C94 for ready-mix, SASO 1452 for concrete) but does not replace ASTM/AASHTO
+  for the soil/aggregate test methods the app implements → **low risk; the app's ASTM/AASHTO basis is
+  appropriate.** Aggregate tests reference ASTM C131/C136.
+- Context (concrete, not soil): some Saudi/Gulf specs cap acid-soluble Cl⁻ ≤ 0.25% and SO₃ ≤ 4% by
+  weight of cement (ASTM C1152 / BS 1881-124) — a concrete-mix limit, not a soil-test output.
+
+## F. Still open / deferred
+- **Current editions (SBC 303-18 / SBC 304-18 / 2024)** — login-gated at `sbc.gov.sa`; the values above
+  are the **2007** first editions. Hamza must confirm the current-edition tables (see go-live checklist).
+- **MOMRA / municipality report-acceptance rules** and **Arabic-mandatory** specifics — not researched (defer).
+- The workflow's adversarial **verify/synthesis** stages never ran; the SBC 303 values here are instead
+  validated by **my own direct page-by-page reading of the 2007 official text** (stronger than the
+  sub-agent extraction, which contained the two errors corrected in §B).

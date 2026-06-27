@@ -1,0 +1,652 @@
+===== PAGE 14 =====
+CONTENTS
+SBC 303 2007 Contents/1 
+TABLE OF CONTENTS 
+CHAPTER 1:   GENERAL  
+ 1.1  Scope  
+ 1.2  Design    
+ 1.3  Definitions
+CHAPTER 2:   SITE INVESTIGATIONS 
+2.1 General
+2.2 Scope
+2.3 Soil classification
+2.4 Investigation 
+2.5 Soil boring and sampling 
+2.6 Reports 
+CHAPTER 3:   EXCAVATION, GRADING, AND FILL 
+ 3.1  General   
+ 3.2  Commencement  
+ 3.3  Excavations near footings or foundations  
+ 3.4  Slope limits   
+ 3.5  Surcharge   
+ 3.6  Placement of backfill  
+ 3.7  Site grading  
+ 3.8  Grading designation   
+ 3.9  Grading and fill in floodways  
+ 3.10  Compacted fill material  
+ 3.11  Controlled low- strength material (CLSM)
+CHAPTER 4:   ALLOWABLE LOAD-BEARING VALUES OF SOILS  
+ 4.1  Design  
+ 4.2  Presumptive load-bearing values  
+ 4.3  Lateral sliding resistance  
+ 4.4  Computed load-bearing values  
+CHAPTER 5:   SPREAD FOOTINGS 
+ 5.1  General   
+ 5.2  Depth of footings  
+ 5.3  Footings on or adjacent to slopes  
+ 5.4  Design of footings
+ 5.5  Designs employing lateral bearing  
+ 5.6  Seismic requirements   
+CHAPTER 6:   FOUNDATION WALLS
+ 6.1  General  
+ 6.2  Foundation wall thickness
+ 6.3  Foundation wall materials  
+ 6.4  Alternative foundation wall reinforcement  
+ 6.5  Hollow masonry walls  
+===== PAGE 39 =====
+E X C A V A T I O N ,  G R A D I N G  A N D  F I L L
+SBC 303 2007 3/4 
+7. Number and frequency of field tests required to determine compliance with 
+Item 6. 
+Exception: Compacted fill material less than  300 mm in depth need not comply 
+with an approved report, provided it ha s been compacted to a minimum of 95 
+percent Modified Proctor in accordance with ASTM D 1557. The compaction shall 
+be verified by a qualified inspector approved by the building official.
+3.10.1 Oversized materials . No rock or similar irreducible material with a maximum 
+dimension greater than 300 mm shall be buried or placed in fills within 1.5 m, 
+measured vertically, from the bottom of the footing or lowest finished floor 
+elevation, whichever is lower, within the building pad. Oversized fill material shall 
+be placed so as to assure the filling of all voids with well-graded soil. Specific 
+placement and inspection criteria shall be stated and continuous special inspections 
+shall be carried out during the placement of any oversized fill material.  
+SECTION 3.11 
+CONTROLLED LOW-STRENGTH MATERIAL (CLSM) 
+3.11.0 Where footings will bear on controlled low-strength material (CLSM), the CLSM 
+shall comply with the provisions of an approved report, which shall contain, but 
+need not be limited to, the following: 
+1.  Specifications for the preparation of the site prior to placement of the CLSM. 
+2.  Specifications for the CLSM. 
+3.  Laboratory or field test method(s) to  be used to determine the compressive 
+strength or bearing capacity of the CLSM. 
+4.  Test methods for determining the acceptance of the CLSM in the field. 
+5.  Number and frequency of field test s required to determine compliance with 
+Item 4. 
+===== PAGE 40 =====
+ALLOWABLE LOAD-BEARING VALUES OF SOILS 
+SBC 303 2007 4/1
+C H A P T E R  4  
+ALLO WABLE LOAD-BEARING VALUES OF SOILS
+SECTION 4.1 
+DESIGN
+4.1.0 The presumptive load-bearing values provided in Table 4.1 shall be used with the 
+allowable stress design load combinations specified in Section 2.4 of SBC 301. 
+SECTION 4.2 
+PRESUMPTIVE LOAD-BEARING VALUES 
+4.2.0 The maximum allowable foundation pressure , lateral pressure or lateral sliding 
+resistance values for supporting soils at or near the surface shall not exceed the 
+values specified in Table 4.1 unless data to  substantiate the use of a higher value 
+are submitted and approved by the building official. In case of thin soft layers 
+existing between layers of high bearing values, the foundation shall be designed 
+according to the bearing capacity of the thin soft layers. 
+Presumptive load-bearing values shall a pply to materials with similar physical 
+characteristics and depositional conditions.
+Mud, organic silt, organic clays, peat or  unprepared fill shall not be assumed to 
+have a presumptive load-bearing capacity unl ess data to substantiate the use of 
+such a value are submitted. 
+  Exception: A presumptive load-bearing capacity is permitted to be used where the 
+building official deems the load-bear ing capacity of mud, organic silt or 
+unprepared fill is adequate for the support of lightweight and temporary structures. 
+TABLE 4.1 
+ALLOWABLE FOUNDATION AND LATERAL PRESSURE 
+LATERAL SLIDING
+CLASS OF MATERIALS
+ALLOWABLE 
+FOUNDATION 
+PRESSURE 
+(kPa)a
+LATERAL
+BEARING
+(kPa/m below 
+natural
+grade)a
+Coefficient 
+of frictionb
+Resistance
+(kPa)c
+1. Crystalline bedrock 600 200 0.70 �
+2. Sedimentary and foliated rock 200 60 0.35 �
+3. Sandy gravel and/or gravel (GW 
+and GP) 150 30 0.35 �
+4. Sand, silty sand, clayey sand, 
+silty gravel and clayey gravel 
+(SW, SP, SM, SC, GM and GC) 
+100 25 0.25 �
+5. Clay, sandy clay, silty clay, 
+clayey silt, silt and sandy silt 
+(CL, ML, MH and CH) 
+75
+d 15 � 6
+a.  An increase of one-third is permitted when usi ng the alternate load combinations in SBC 301 Section 
+2.4 that include wind or earthquake loads. 
+b. Coefficient to be multiplied by the dead load. 
+c.  Lateral sliding resistance value to be multiplie d by the contact area, as limited by Section 4.3. 
+d.  Where the building official determines that in-p lace soils with an allowable bearing capacity of less 
+than 70 kPa are likely to be present at the site, the allowable bearing capacity shall be determined by a 
+site investigation in accordance with Chapter 2. 
+===== PAGE 41 =====
+ALLOWABLE LOAD-BEARING VALUES OF SOILS 
+SBC 303 2007 4/2
+SECTION 4.3 
+LATERAL SLIDING RESISTANCE 
+4.3.0 The resistance of structural walls to lateral sliding shall be calculated by 
+combining the values derived from the lateral bearing and the lateral sliding 
+resistance shown in Table 4.1 unless data to  substantiate the us e of higher values 
+are submitted for approval.  
+For clay, sandy clay, silty clay and clayey silt, in no case shall the lateral sliding 
+resistance exceed one-half the dead load. 
+4.3.1  Increases in allowable late ral sliding resistance. The resistance values derived 
+from Table 4.1 are permitted to be increased by the tabular value for each 
+additional 300 mm of depth to a maximum of 15 times the tabular value.  
+Isolated poles for uses such as flagpol es or signs and poles used to support 
+buildings that are not adversely affect ed by a 13 mm motion at the ground surface 
+due to short-term lateral loads are permitted to be designed using lateral-bearing 
+values equal to two times the tabular values. 
+SECTION 4.4 
+COMPUTED LOAD-BEARING VALUES 
+4.4.0 It shall be permitted to obtain the ultimate bearing capacity from appropriate 
+laboratory and/or fi eld tests including, but need not be limited to, standard 
+penetration test conforming to ASTM D 1586 and plate load test conforming to 
+ASTM D1194. Where the soil to a deep dept h is homogeneous soil, the plate load 
+test shall be conducted at th e level of footing bottom. In  case the soil medium is 
+made of several layers, the test shall be conducted at each layer to a depth equal to 
+not less than twice the widt h of footing measured from the bottom of footing. In 
+case there is a large difference between the footing width and plat e size, plates of 
+different sizes shall be used to establis h the relationship between width and load-
+bearing.
+It shall be permitted to use formulae in  the computations of ultimate bearing 
+capacity that are of common use in geotechnical engineering practice or based on a 
+sound engineering judgment and subject to approval to the building official.  
+4.4.1 Effect of water table.  The submerged unit weight shall be used as appropriate to 
+determine the actual influence of the gr oundwater on the bearing capacity of the 
+soil. The foundation design shall consider the buoyant forces when groundwater is 
+above or expected to rise above the foundation level. 
+===== PAGE 43 =====
+SPREAD FOOTINGS
+SBC 303 2007 5/2 
+percent slope), the toe of the slope shall be assumed to be at the intersection of a 
+horizontal plane drawn from the top of the foundation and a plane drawn tangent 
+to the slope at an angle of 45 degrees  (0.79 rad) to the horizontal. Where a 
+retaining wall is constructed at the toe of the slope, the height of the slope shall be 
+measured from the top of the wall to the top of the slope. 
+5.3.2 Footing setback from descending slope surface. Footings on or adjacent to slope 
+surfaces shall be founded in firm material  with an embedment and set back from 
+the slope surface sufficient to provide vertical and lateral support for the footing 
+without detrimental settlement. Except as provided for in Section 5.3.5 and Figure 
+5.1, the following setback is deemed adequate to meet the criteria. Where the slope 
+is steeper than one unit vertical in one  unit horizontal (100 percent slope), the 
+required setback shall be measured from imaginary plane 45 degrees (0.79 rad) to 
+the horizontal, projected upward from the toe of the slope. 
+5.3.3 Pools. The setback between pools regulated by th is code and slopes shall be equal 
+to one-half the building footing setback distance required by this section. That 
+portion of the pool wall within a horizont al distance of 2100 mm from the top of 
+the slope shall be capable of supporting the water in the pool without soil support. 
+FIGURE 5.1 
+FOUNDATION CLEARANCES FROM SLOPES
+5.3.4 Foundation elevation. On graded sites, the top of  any exterior foundation shall 
+extend above the elevation of the street gutte r at point of discharge or the inlet of 
+an approved drainage device a minimum of 300 mm plus 2 percent. Alternate 
+elevations are permitted subject to the approval of the building official, provided it 
+can be demonstrated that required draina ge to the point of discharge and away 
+from the structure is provided at all locations on the site. 
+5.3.5 Alternate setback and clearance. Alternate setbacks and clearances are 
+permitted, subject to the approval of the bu ilding official. The building official is 
+permitted to require an investigation and recommendation of a registered design 
+professional to demonstrate that the intent of this section has been satisfied. Such 
+an investigation shall include considera tion of material, height of slope, slope 
+gradient, load intensity and erosion characteristics of slope material. 
+H/3 BUT NEED NOT 
+EXCEED 12M MAX
+H/2 BUT NEED NOT EXCEED 5M MAX
+
+===== PAGE 44 =====
+SPREAD FOOTINGS
+SBC 303 2007 5/3 
+SECTION 5.4 
+DESIGN OF FOOTINGS 
+5.4.0 Spread footings shall be designed and constructed in accordance with Sections 
+5.4.1 through 5.4.4. 
+5.4.1  General. Footings shall be so designed that the allowable bearing capacity of the 
+soil is not exceeded, and that total and di fferential settlements are tolerable. The 
+design of footings shall be under the dir ect supervision of a registered design 
+professional who shall certify to the buildi ng official that the footing satisfies the 
+design criteria. The minimum width of footings shall be 300 mm. Footings in areas 
+with expansive soils shall be designed in accordance with the provisions of 
+Chapter 9. Footings in areas with collapsible soils shall be designed in accordance 
+with the provisions of Chap ter 10. Footings in areas with sabkha soils shall be 
+designed in accordance with the provision s of Chapter 11. Footings subject to 
+vibratory loads shall be designed in accordance with the provisions of Chapter 12. 
+5.4.1.1  Design loads. Footings shall be designed for the most unfavorable effects due to 
+the combinations of loads specified in SBC 301 Section 2.4. The dead load shall 
+include the weight of foundations, footings and overlying fill. Reduced live loads, 
+as specified in SBC 301 Section 4.8, ar e permitted to be used in designing 
+footings.
+5.4.1.2 Eccentric loads. When the footings are subjected to moments or eccentric loads, 
+the maximum stresses shall not exceed the allowable bearing cap acity of the soil 
+specified in Chapter 4. The centeroid of the loads exerted on the footings shall 
+coincide with the centeroid of the footing area, and if not possible the eccentricity 
+shall not exceed 1/6 times the dimension of the footing in both sides. For the 
+purpose of estimating the ultimate load-beari ng, use shall be made of the effective 
+width taken as the actual width minus twice the eccentricity.  
+5.4.1.3  Inclined loads.  For design of footings subjected to inclined loads, it shall be 
+permitted to use the following simplified formula or any method of analysis, 
+subject to the approval of the building official.
+0.1��
+hv P
+H
+P
+V      (Equation 5-1)
+  where: 
+V  =   Vertical component of inclined load. 
+H  =   Horizontal component of inclined load. 
+Pv  =   Allowable vertical load. 
+Ph  =   Allowable horizontal load. 
+ Horizontal component shall not exceed  soil passive resistance along the footing 
+vertical edge and friction resi stance at the footing soil interface taking a factor of 
+safety of 2.
+5.4.1.4  Adjacent loads . Where footings are placed at va rying elevations the effect of 
+adjacent loads shall be included in the footing design.  
+5.4.1.5  Design settlements.  Settlements shall be estimated by a registered design 
+professional based on methods of analysis  approved by the bu ilding official. The 
+least value found from Tables 5.1 and 5.2 shall be taken as the allowable 
+differential settlement. 
+===== PAGE 45 =====
+SPREAD FOOTINGS
+SBC 303 2007 5/4 
+   Exceptions:  Structures designed to stand excessive total settlement in coastal 
+areas or heavily loaded structures, like silos and storage tanks, shall be allowed to 
+exceed these limits subject to a recommendation of a registered design 
+professional and approval of a building official. 
+TABLE 5.1 
+MAXIMUM ALLOWABLE TOTAL SETTLEMENT 
+TOTAL SETTLEMENT 
+(mm) FOOTING TYPE 
+CLAY SAND 
+Spread Footings 60 40 
+Mat Foundations 80 60 
+TABLE 5.2 
+MAXIMUM ALLOWABLE ANGULAR DISTORTIONa
+BUILDING TYPE L/H l�
+Multistory reinforced concrete structures 
+founded on mat foundation  --- 0.0015 
+Steel frame structure with side sway --- 0.008 
+Reinforced concrete or steel structure with 
+interior or exterior  glass or panel cladding --- 0.002-0.003 
+Reinforced concrete or steel structure with 
+interior or exterior  glass or panel cladding 
+�  5 
+�  3 
+0.002 
+0.001 
+Slip and high structures as silos and water tanks 
+founded on stiff mat foundations --- 0.002 
+Cylindrical steel  tank with fixed cover and 
+founded on flexible footing  --- 0.008 
+Cylindrical steel  tank with portable cover and 
+founded on flexible footing  --- 0.002-0.003 
+Rail for supporting hanged lift --- 0.003 
+a.   L =   Building length  
+l =   Span between adjacent footings
+      H  =   Overall height of the structure 
+� =   Differential settlement
+5.4.1.6 Factor of safety. Factor of safety shall not be le ss than 3 for permanent structures 
+and 2 for temporary structures. Consider ation shall be given to all possible 
+circumstances including, but not limited to, flooding of foundation soil, removal of 
+existing overburden by scour or excavation, and change in groundwater table level. 
+5.4.2  Concrete footings. The design, materials and construction of concrete footings 
+shall comply with Sections 5.4.2.1 thr ough 5.4.2.8 and the provisions of SBC 304 
+where applicable. 
+Exception: Where a specific design is not provided, concrete footings supporting 
+walls of light-frame construction are pe rmitted to be designed in accordance with 
+Table 5.3. 
+5.4.2.1  Concrete strength. Concrete in footings shall have a specified compressive 
+strength ( '
+cf ) of not less than 20 MPa at 28 days. 
+5.4.2.2 Footing seismic ties. Where a structure is assigned to Seismic Design Category D 
+in accordance with Chapters 9 through 16,  SBC 301, individual spread footings 
+founded on soil defined in Section 9.4.2, SBC 301 as Site Class E or F shall be 
+interconnected by ties. Ties shall be capable of carrying, in tension or 
+===== PAGE 78 =====
+DESIGN FOR EXPANSIVE SOIL
+SBC 303 2007 9/5 
+content directly below the structure, care shall be taken to seal joints, seams, 
+rips, or holes in the barrier. Horizontal moisture barriers may take different 
+forms including, but not necessarily limited to, membranes, rigid paving 
+(concrete aprons, etc.), or flexible paving (asphalt membranes, etc.).  
+7. If vertical moisture barriers are used around the perimeter of the building they 
+shall be installed at least one meter from the foundation to a depth equal to or 
+greater than the depth of seasonal mois ture variation (active zone). Buried 
+vertical barriers may consist of polyvinyl chloride, polyethylene, polymer-
+modified asphalt or any other approved methods or materials.    
+8. If the structure has a basement, the backfill shall consist of non-expansive soils 
+and it shall comply with Sections 3.6 and 3.10 or 3.11.  
+SECTION 9.4 
+PRE-CONSTRUCTION INSPECTIONS 
+9.4.1 A pre-construction site inspection shall be performed to verify the following: 
+1. Vegetation and associated root systems have been removed from the 
+construction site. 
+2. No beam trench cuttings or scarified material have been placed as fill material. 
+3. All fill has been placed in accordance with Sections 3.6 and 3.10 or 3.11 in any 
+portions or sections of the foundation supporting grade. 
+4. Proper soil compaction of the foundation f ootprint and fill material has been 
+performed to a minimum of 95 percent standard proctor density. 
+SECTION 9.5 
+INSPECTION PRIOR TO PLACEMENT OF CONCRETE 
+9.5.1 Prior to the placement of concrete, an inspection of the beam geometrics, 
+penetrations, cable(s), cable(s) anchorage/ steel placements and other details of the 
+design shall be made to verify conformance with the design plans.
+SECTION 9.6 
+CONCRETE 
+9.6.1 Material, construction, and placement of c oncrete shall be in accordance with the 
+provisions of Section 5.4.2 and Section 8.3. ===== PAGE 74 =====
+DESIGN FOR EXPANSIVE SOIL
+SBC 303 2007 9/1 
+C H A P T E R  9  
+DESIGN FOR EXPANSIVE SOILS 
+SECTION 9.1 
+GENERAL
+9.1.0 Scope. Provisions of this chapter shall apply to building foundation systems in 
+expansive soil areas. Foundation design and construction shall be based on a site 
+investigation as defined in Chapter 2, unl ess the building official ascertains that 
+sufficient data upon which to base the design and construction of the foundation 
+system is available. 
+9.1.1 Approval of special systems of  design or construction. Sponsors of any system 
+of design or construction within the scope of Chapter 9, the adequacy of which has 
+been shown by successful use or by analysis or test, but which does not conform to 
+or is not covered by Chapter 9, shall have the right to present that data on which 
+their design is based to the building offici al or to a board of examiners appointed 
+by the building official. This board shall be composed of competent geotechnical 
+and structural engineers and shall have authority to investigate the data so 
+submitted, to require tests, and to formulate rules governing design and 
+construction of such systems to meet th e intent of Chapter 9. These rules when 
+approved by the building official and promulgated shall be of the same force as the 
+provisions of Chapter 9. 
+SECTION 9.2 
+LOADINGS 
+9.2.1 Footings shall be designed for the most unfavorable effects due to the 
+combinations of loads specified in Section 2.4 SBC 301. The dead load shall 
+include the weight of foundations, footings  and overlying fill. Reduced live loads, 
+as specified in SBC 301 Section 4.8, are permitted to be used in designing 
+footings. Strength design of reinforced concrete systems and elements shall 
+comply with load combinations specified in SBC 304. 
+SECTION 9.3 
+DESIGN
+9.3.0 SCOPE. Design for expansive soils shall be in accordance with the provisions of 
+Sections 9.3.1 through 9.3.5. Provisions of Chapters 5 and 8 not specifically 
+excluded and not in conflict with the provisions of Chapter 9 shall apply, where 
+applicable.
+9.3.1  General requirements.  Footings or foundations placed on or within the active 
+zone of expansive soils shall be designed to resist differential volume changes and 
+to prevent structural damage  to the supported structure.  Deflection and racking of 
+the supported structure shall be limited to  that which will not interfere with the 
+usability and serviceability  of the structure. Foundations placed below where 
+volume change occurs or below expansiv e soil shall comply with the following 
+provisions:
+1. Foundations extending into or penetrating expansive soils shall be designed to 
+prevent uplift of the supported structure.
+===== PAGE 75 =====
+DESIGN FOR EXPANSIVE SOIL
+SBC 303 2007 9/2 
+2. Foundations penetrating expansive soils shall be designed to resist forces 
+exerted on the foundation due to soil volume changes or shall be isolated from 
+the expansive soil.
+Soil investigation report shall indicate the value or range of heave that might take 
+place for the subject structure. Potential soil movement shall be determined based 
+on the estimated depth of the active zone in combination with either of the 
+following:
+1. ASTM-D 4546.
+2. Any other method which can be documented and defended as a good 
+engineering practice in accordance with the principles of unsaturated soil 
+mechanics carried out by a Geotechni cal Engineer and approved by the 
+building official. 
+9.3.2  Foundations. Footings or foundations for buildings and structures founded on 
+expansive soil areas shall be designed in accordance with Sections 9.3.2.1, 9.3.2.2, 
+or 9.3.2.3. Alternate foundation designs sh all be permitted subject to the 
+provisions of Section 9.1.1. Footing or f oundation design need not comply with 
+Section 9.3.2.1, 9.3.2.2, or 9.3.2.3 where the soil is removed in accordance with 
+Section 9.3.3, nor where the building offici al approves stabilizat ion of the soil in 
+accordance with Section 9.3.4, nor where the superstructure is design by a 
+registered design professional to accommodate the potential heave. 
+9.3.2.1  Shallow foundations. Continuous or spread footi ngs shall not be used on 
+expansive soils unless the soil deposit has a low expansion potential, as 
+determined in accordance with Table 9.1 or  the superstructure is designed to 
+account for the potential f oundation movement. The uplift pressures on the sides 
+of the footing shall be minimized to the extent possible.  
+For continuous footings, the swell pre ssure shall be counteracted without 
+exceeding the bearing capacity of the so il deposit by narrowing the width of the 
+strip footing and/or providing void spaces within the supporting beam or wall. The 
+continuous foundation shall be stiffene d by increasing the reinforcement around 
+the perimeter and into the floor slab.
+For spread footings, a void space shall be  provided beneath the grade beams using 
+the same technique as described for pier  and grade beam construction in Section 
+9.3.2.3. The footings shall be designed us ing as high bearing pressure, as 
+practicable.
+TABLE 9.1 
+CLASSIFICATION OF EXPANSION POTENTIAL 
+Expansion Index (EI)a
+Expansion Potential 
+0 – 20 Very low 
+21– 50 Low 
+51 – 90 Medium 
+91 –130 High 
+�  130 Very high 
+a. EI = {1000� (final height of specimen – initial height of specimen)/initial height of specimen}, 
+as per ASTM D 4829. 
+===== PAGE 80 =====
+DESIGN FOR COLLAPSIBLE SOILS 
+SBC 303 2007 10/1 
+C H A P T E R  1 0  
+DESIGN FOR COLLAPSIBLE SOILS 
+SECTION 10.1 
+GENERAL
+10.1.0 Scope. Provisions of this chapter shall apply to building foundation systems on 
+collapsible soil areas. Foundation design and construction shall be based on a site 
+investigation as defined in Chapter 2, unl ess the building official ascertains that 
+sufficient data upon which to base the design and construction of the foundation 
+system is available. 
+10.1.1 Approval of special systems of  design or construction. Sponsors of any system 
+of design or construction within the scope  of Chapter 10, the adequacy of which 
+has been shown by successful use or by analysis or test, but which does not 
+conform to or is not covered by Chapter 10, shall have the right to present that data 
+on which their design is based to the buildi ng official or to a board of examiners 
+appointed by the building official. This board shall be composed of competent 
+geotechnical and structural engineers and shall have authority to investigate the 
+data so submitted, to require tests, a nd to formulate rules governing design and 
+construction of such systems to meet th e intent of Chapter 10. These rules when 
+approved by the building official and promulgated shall be of the same force as the 
+provisions of Chapter 10.
+SECTION 10.2 
+LOADINGS 
+10.2.1 Footings shall be designed for the most unfavorable effects due to the 
+combinations of loads specified in Section 2.4 SBC 301. The dead load shall 
+include the weight of foundations, footings  and overlying fill. Reduced live loads, 
+as specified in SBC 301 Section 4.8, are permitted to be used in designing 
+footings. Strength design of reinforced concrete systems and elements shall 
+comply with load combinations specified in SBC 304. 
+SECTION 10.3 
+DESIGN
+10.3.0 Design for collapsible soils shall be in accordance with the provisions of Sections 
+10.3.1 through 10.3.3. Provisions of Chapters 5 and 8 not specifically excluded 
+and not in conflict with the provisions of Chapter 10 shall apply, where applicable. 
+10.3.1  Foundations. Footings or foundations for buildings and structures founded on 
+collapsible soil areas shall be designe d in accordance w ith Sections 10.3.1.1 
+through 10.3.1.4 Alternate foundation designs shall be permitted subject to the 
+provisions of Section 10.1.1. Footing or foundation design need not comply with 
+Sections 10.3.1.1 and 10.3.1.2 where the soil is removed in accordance with 
+Section 10.3.2, nor where the building official  approves stabilization of the soil in 
+accordance with Section 10.3.3, nor where th e superstructure is designed by a 
+registered design professional to accommodate the potential settlements. 
+===== PAGE 81 =====
+DESIGN FOR COLLAPSIBLE SOILS 
+SBC 303 2007 10/2 
+10.3.1.1  Classification of collapse potential. Collapse potential shall be permitted to be 
+classified in accordance with one of the methods prescribed in Sections 10.3.1.1.1, 
+10.3.1.1.2, or 10.3.1.1.3. 
+10.3.1.1.1  Collapse index method. The collapsibility of a part icular soil under specified 
+conditions could be determined in acco rdance with ASTM D5333. The specimen 
+collapse shall be classified according to the collapse index, Ie, as set forth in Table 
+10.1.
+10.3.1.1.2  Standard plate load test method . Where undisturbed soil specimens are 
+irretrievable, collapse potential for specific field conditions could be estimated 
+from standard plate load tests (SPLT), conducted in test pit under unsoaked and 
+soaked conditions in accordance with ASTM D1194.
+10.3.1.1.3  BREA infiltration and plate load test method. Collapse potential could be 
+determined in accordance with BREA Building Regulations in Eastern Arriyadh 
+Sensitive Soils procedures (BPLT). The procedures  shall apply to tests performed 
+in test pits or trenches. The infiltration fi eld test shall be performed in accordance 
+with the procedure set forth in Table 10.2 and the field plate load test shall be 
+carried following the procedure outlined in Table 10.3. The stability of the reaction 
+column and side-wall of the test pit shall be considered, particularly for test pits 
+deeper than 4 meters. 
+10.3.1.1.3.1 Design curve construction. A design curve for the site shall be constructed in 
+accordance with the steps outlined in Tabl e 10.4. A data sheet in the form shown 
+in Table 10.4 may be used for the raw da ta gathered during the test and for the 
+reduced data.
+10.3.1.2  Design procedure . Based on which method used in estimating the collapse 
+potential of the soil deposit as provided in Sections 10.3.1.1.1, 10.3.1.1.2, or 
+10.3.1.1.3, design for collapsible soils sha ll be in accordance with Sections 
+10.3.1.2.1, 10.3.1.2.2, or 10.3.1.2.3, respectively.
+10.3.1.2.1  Design based on collapse index.  Potential settlement that may occur in a soil 
+layer under the applied vertical stress is obtained as follows
+cIH
+100��                                                      (Equation 10-1)
+where:
+H  =  Thickness of the soil layer. 
+Ic =  Collapse potential, determined using a predetermined applied vertical stress 
+applied to a soil specimen taken from the soil layer as follows. 
+o
+if
+c
+h
+ddI �� �  100                                                 (Equation 10-2)
+ where: 
+di =  Specimen height at the appropriate stress level before wetting. 
+df =  Specimen height at the appropriate stress level after wetting. 
+ho =  Initial specimen height. 
+===== PAGE 90 =====
+DESIGN FOR SABKHA SOILS
+SBC 303 2007 11/1 
+C H A P T E R  1 1  
+DESIGN FOR SABKHA SOILS
+SECTION 11.1 
+GENERAL
+11.1.0 SCOPE . Provisions of this chapter shall apply to building foundation systems in 
+sabkha soil areas. Foundation design and construction shall be based on a site 
+investigation as defined in Chapter 2, unl ess the building official ascertains that 
+sufficient data upon which to base the design and construction of the foundation 
+system is available. 
+11.1.1 Approval of special systems of  design or construction. Sponsors of any system 
+of design or construction within the scope  of Chapter 11, the adequacy of which 
+has been shown by successful use or by analysis or test, but which does not 
+conform to or is not covered by Chapter 11, shall have the right to present that data 
+on which their design is based to the buildi ng official or to a board of examiners 
+appointed by the building official. This board shall be composed of competent 
+geotechnical and structural engineers and shall have authority to investigate the 
+data so submitted, to require tests, a nd to formulate rules governing design and 
+construction of such systems to meet th e intent of Chapter 11. These rules when 
+approved by the building official and promulgated shall be of the same force as the 
+provisions of Chapter 11. 
+SECTION 11.2 
+LOADINGS 
+11.2.1 Footings shall be designed for the most unfavorable effects due to the 
+combinations of loads specified in SBC 301 Section 2.4. The dead load shall 
+include the weight of foundations, footings  and overlying fill. Reduced live loads, 
+as specified in SBC 301 Section 4.8, are permitted to be used in designing 
+footings. Strength design of reinforced concrete systems and elements shall 
+comply with load combinations specified in SBC 304. 
+SECTION 11.3 
+DESIGN
+11.3.0 Design for sabkha soils shall conform to  the provisions of Sections 11.3.1 through 
+11.3.2. Provisions of Chapters 5 and 8 not specifically excluded and not in conflict 
+with the provisions of Chapter 11 shall apply, where applicable. 
+11.3.1  General requirements. Footings or foundations placed on or within sabkha soils
+shall be designed to prevent structural da mage to the supported structure due to 
+detrimental settlement. Deflection and rack ing of the supported structure shall be 
+limited to that which will not interfere with  the usability and serviceability of the 
+structure. Design shall consider, but need not limited to, the following: 
+1. The decrease in strength of the surface crust of the sabkha as a result of 
+moisture content increase. This crust shall not be used as a foundation layer. 
+2. The variation of compressibility characteristics of the site resulting from 
+differences in layer thickness, degree of cementation, and relative density of 
+different locations within the site.  
+===== PAGE 91 =====
+DESIGN FOR SABKHA SOILS
+SBC 303 2007 11/2 
+3. Differential settlements and foundation instabilities due to volume changes that 
+accompany hydration and dehydration of gypsum rich layers under the hot and 
+humid conditions.  
+4. High concentrations of chlorides and sulphates in the sabkha sediments and 
+brines, and the subsequent highly corrosive to both concrete and steel. 
+Soil investigation report shall indicate the value or range of settlement that might 
+take place for the subject structure. Pote ntial settlements shall be estimated by a 
+method of analysis that can be docum ented and defended as a good engineering 
+practice and approved by the building o fficial. Allowable settlements shall 
+conform to the requirements of Sections 5.4.1.5 and 8.5, where applicable. 
+11.3.2  Foundations. For heavy structures , mat or deep foundations shall be considered, 
+and provisions of Chapter 8 and Chap ters 14 through 17 shall govern, where 
+applicable.  
+For lightly loaded buildings and structures founded on sabkha soil areas, and 
+provided that water table is always kept  beneath the foundation level, it shall be 
+permitted to design and construct footi ngs or foundations in accordance with 
+Sections 11.3.2.1 through 11.3.2.3, subject to the approval of building official, and 
+under a direct supervision of a geotechnical engineer knowledgeable in sabkha 
+soils.
+Alternate foundation designs shall be permitted subject to the provisions of 
+Section 11.1.1. Footing or foundation design need not comply with Section 11.3.1 
+and 11.3.2 where the soil is removed in accordance with Section 11.6, nor where 
+the building official approves stabilization of the soil in accordance with Section 
+11.7, nor where the superstructure is desi gn by a registered design professional to 
+accommodate the potential settlements. 
+11.3.2.1  Water table below 5 meters depth 
+Where groundwater is 5 meters below the ground surface level, external and 
+internal walls have to be supporte d by a concrete strip foundation. Water 
+infiltration shall be prevented under th e floor slabs by installing heavy duty 
+polythene sheeting, or other approved materials, as shown in Figure 11.1(a). Joints 
+in the polythene sheeting shall be lapped and sealed in accordance with the 
+manufacturer’s installation instructions . Strip foundation shall be supported by 
+lean mix concrete to prevent contamination of the wet concrete when poured. 
+11.3.2.2 Water table between 2.5 and 5 meters depth 
+Where groundwater is between 2.5 meters and 5 meters below the ground surface 
+level, provisions of Section 11.3.2.1 shall be satisfied. Slab floors have to be 
+supported by a strip foundation as  illustrated in Figure 11.1(b). Coarse, durable 
+gravels shall be placed beneath the floor slab and around the strip foundation. 
+11.3.2.3 Water table between ground level and 2.5 meters depth  
+Where groundwater is between ground leve l and 2.5 meters, the provisions of 
+Section 11.3.2.2 shall be fulfilled. Further, the strip foundation and the floor slab 
+shall also be underlain by a rolled coarse gravel capillary cut-off, not less than 150 
+mm thick, resting on a compacted fill blanket as illustrated in Figure 11.1(c).  
+===== PAGE 92 =====
+DESIGN FOR SABKHA SOILS
+SBC 303 2007 11/3 
+SECTION 11.4 
+REQUIRED PREVENTIVE MEASURES 
+11.4.1 The applicable provisions of Section 9.3.5 and Chapter 13 shall be expanded to 
+include, but need not be limited to, the following: 
+1. Domestic and irrigation water shall be strictly controlled, especially where low 
+density sands cemented with sodium chloride. Protection by drainage around 
+major structures shall be considered to reduce the risks associated with 
+rainstorms or burst water mains. 
+2. There shall be external protection agai nst corrosion for all pipelines, fittings 
+and valves, whether steel, ductile iron, or  asbestos-cement. Ductile iron pipe 
+work shall be factory coated with a bituminous coating compatible with a 
+specified pipe wrapping material. Steel pipe work shall be factory coated with 
+either a thermosetting, fusion bonded, dr y powder epoxy coating not less than 
+300 micrometers thick or a catalyst-cured epoxy coating applied in three coats, 
+to a total cured dry film thickness of 240 micrometers. Ductile iron, steel and 
+asbestos-cement pipe work shall then be wrapped with heavy duty self-
+adhesive, rubber bitumen compound with PVC carrier strip. The pipe work 
+shall be sleeved with 0.2 mm thick polyethylene sleeving. 
+FIGURE 11.1 
+SHALLOW FOUNDATION DESIGN STRATEGIES 
+(a) WATER TABLE BELOW 5 m DEPTH; 
+ (b) WATER TABLE BETWEEN 2.5 m AND 5 m DEPTH; 
+ (c) WATER TABLE BETWEEN GROUND LEVEL AND 2.5 m DEPTH. 
