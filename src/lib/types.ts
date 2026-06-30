@@ -18,6 +18,14 @@ export type TestEquipment = Database["public"]["Tables"]["test_equipment"]["Row"
 export type TestLink = Database["public"]["Tables"]["test_links"]["Row"];
 export type CompanySettings = Database["public"]["Tables"]["company_settings"]["Row"];
 
+// ===== Reports (Phase 5 report engine) =====
+export type Report = Database["public"]["Tables"]["reports"]["Row"];
+export type ReportTest = Database["public"]["Tables"]["report_tests"]["Row"];
+export type ReportAttachment = Database["public"]["Tables"]["report_attachments"]["Row"];
+// report_type / status are text+CHECK columns (not pg enums) → closed app-side sets:
+export type ReportType = "single_test" | "soil_study";
+export type ReportStatus = "draft" | "in_review" | "approved" | "rejected";
+
 // ===== Financials =====
 export type Invoice = Database["public"]["Tables"]["invoices"]["Row"];
 export type InvoiceItem = Database["public"]["Tables"]["invoice_items"]["Row"];
@@ -212,6 +220,25 @@ export const CERTIFICATE_STATUS_TONE: Record<CertificateStatus, BadgeTone> = {
   valid: "success",
   revoked: "danger",
   superseded: "neutral",
+};
+
+export const REPORT_TYPE_AR: Record<ReportType, string> = {
+  single_test: "تقرير اختبار مفرد",
+  soil_study: "دراسة تربة مُجمَّعة",
+};
+
+export const REPORT_STATUS_AR: Record<ReportStatus, string> = {
+  draft: "مسودة",
+  in_review: "قيد المراجعة",
+  approved: "معتمد",
+  rejected: "مرفوض",
+};
+
+export const REPORT_STATUS_TONE: Record<ReportStatus, BadgeTone> = {
+  draft: "neutral",
+  in_review: "gold",
+  approved: "success",
+  rejected: "danger",
 };
 
 export const EQUIPMENT_CATEGORY_AR: Record<string, string> = {

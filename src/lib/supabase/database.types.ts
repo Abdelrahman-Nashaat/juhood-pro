@@ -1137,6 +1137,237 @@ export type Database = {
           },
         ]
       }
+      report_attachments: {
+        Row: {
+          created_at: string
+          id: string
+          mime: string | null
+          name: string
+          report_id: string
+          size_bytes: number | null
+          storage_path: string
+          uploaded_by: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mime?: string | null
+          name: string
+          report_id: string
+          size_bytes?: number | null
+          storage_path: string
+          uploaded_by?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime?: string | null
+          name?: string
+          report_id?: string
+          size_bytes?: number | null
+          storage_path?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_attachments_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_attachments_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      report_tests: {
+        Row: {
+          created_at: string
+          report_id: string
+          sort_order: number
+          test_id: string
+        }
+        Insert: {
+          created_at?: string
+          report_id: string
+          sort_order?: number
+          test_id: string
+        }
+        Update: {
+          created_at?: string
+          report_id?: string
+          sort_order?: number
+          test_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_tests_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_tests_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reports: {
+        Row: {
+          approval_snapshot: Json | null
+          approved_at: string | null
+          approved_by: string | null
+          client_id: string | null
+          content: Json
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          id: string
+          is_template: boolean
+          language: string
+          passed: boolean | null
+          performed_at: string | null
+          performed_by: string | null
+          project_id: string | null
+          remarks: string | null
+          report_type: string
+          request_id: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          serial: string | null
+          status: string
+          supersedes_report_id: string | null
+          template_name: string | null
+          title: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          approval_snapshot?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string | null
+          content?: Json
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          is_template?: boolean
+          language?: string
+          passed?: boolean | null
+          performed_at?: string | null
+          performed_by?: string | null
+          project_id?: string | null
+          remarks?: string | null
+          report_type?: string
+          request_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          serial?: string | null
+          status?: string
+          supersedes_report_id?: string | null
+          template_name?: string | null
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          approval_snapshot?: Json | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string | null
+          content?: Json
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          id?: string
+          is_template?: boolean
+          language?: string
+          passed?: boolean | null
+          performed_at?: string | null
+          performed_by?: string | null
+          project_id?: string | null
+          remarks?: string | null
+          report_type?: string
+          request_id?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          serial?: string | null
+          status?: string
+          supersedes_report_id?: string | null
+          template_name?: string | null
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_performed_by_fkey"
+            columns: ["performed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_supersedes_report_id_fkey"
+            columns: ["supersedes_report_id"]
+            isOneToOne: false
+            referencedRelation: "reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_permissions: {
         Row: {
           permission_key: string
@@ -1939,4 +2170,3 @@ export const Constants = {
     },
   },
 } as const
-
