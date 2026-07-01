@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight, Pencil } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import { calibrationStatus } from "@/lib/equipment";
+import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
+import { Badge } from "@/components/ui/badge";
+import {
+  REPORT_STATUS_AR, REPORT_STATUS_TONE,
+  type AppRole, type CompanySettings, type ReportStatus,
+} from "@/lib/types";
+import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
+import type { ReportTestSource } from "@/lib/reports/resolve";
+import { makeTestResolver } from "@/lib/reports/resolve";
+import { PrintButton } from "@/components/reports/print-button";
+import { ReportDocument, type EqUsed, type ReportActor, type ReportModel, type TestMeta } from "./report-document";
+
+export const dynamic = "force-dynamic";
+
+type EqRow = {
+  test_id: string;
+  equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null;
+};
+
+export default async function ReportViewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = await createClient();
+  const ctx = await getEmployeeContext();
+
+  const { data: report } = await supabase.from("reports").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (!report) notFound();
+
+  const parsed = ReportContentSchema.safeParse(report.content);
+  const content = parsed.success ? parsed.data : { blocks: [] as Block[] };
+
+  // Every test referenced by any block (+ the report_tests join, belt-and-suspenders).
+  const { data: joinRows } = await supabase.from("report_tests").select("test_id").eq("report_id", id);
+  const testIds = [...new Set([
+    ...content.blocks.flatMap(blockTestIds),
+    ...(joinRows ?? []).map((r) => r.test_id),
+  ])];
+
+  const [{ data: company }, { data: client }, { data: project }, { data: request }, { data: tests }, { data: eqLinks }] =
+    await Promise.all([
+      supabase.from("company_settings").select("*").maybeSingle(),
+      report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
+      report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
+      report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
+      testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds) : Promise.resolve({ data: [] }),
+      testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds) : Promise.resolve({ data: [] }),
+    ]);
+
+  // Build recompute sources + metadata.
+  const sources: ReportTestSource[] = (tests ?? []).map((t) => {
+    const s = (t as typeof t & { samples: { code: string } | null }).samples;
+    return { id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard, sample_code: s?.code ?? null };
+  });
+  const resolveTest = makeTestResolver(sources);
+  const testMeta = new Map<string, TestMeta>(
+    sources.map((s) => [s.id, { test_key: s.test_key, standard: s.standard ?? null, sample_code: s.sample_code ?? null }]),
+  );
+
+  // Equipment used, grouped by test.
+  const equipmentByTest = new Map<string, EqUsed[]>();
+  for (const l of (eqLinks ?? []) as EqRow[]) {
+    const eq = l.equipment;
+    if (!eq) continue;
+    const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
+    const row: EqUsed = { code: eq.code, name_ar: eq.name_ar, category: eq.category, status: calibrationStatus(eq.requires_calibration, latest?.due_at), due_at: latest?.due_at ?? null };
+    const arr = equipmentByTest.get(l.test_id) ?? [];
+    arr.push(row);
+    equipmentByTest.set(l.test_id, arr);
+  }
+
+  // Actors (report's own workflow).
+  const actorIds = [report.performed_by, report.reviewed_by, report.approved_by].filter(Boolean) as string[];
+  const { data: actorRows } = actorIds.length
+    ? await supabase.from("employees").select("id, full_name, role").in("id", actorIds)
+    : { data: [] as { id: string; full_name: string; role: AppRole }[] };
+  const actorOf = (uid: string | null): ReportActor => {
+    const a = actorRows?.find((x) => x.id === uid);
+    return a ? { full_name: a.full_name, role: a.role } : null;
+  };
+
+  // Certificate (subject_type=report) → QR + barcode.
+  const { data: cert } = await supabase
+    .from("certificates").select("cert_number").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
+    .order("issued_at", { ascending: false }).limit(1).maybeSingle();
+  const certModel = cert?.cert_number
+    ? { cert_number: cert.cert_number, qr: await qrDataUrl(cert.cert_number, 132), barcode: await barcodeDataUrl(cert.cert_number) }
+    : null;
+
+  // Signed URLs for image blocks (private bucket).
+  const imagePaths = content.blocks.filter((b): b is Extract<Block, { type: "image" }> => b.type === "image").map((b) => b.path).filter(Boolean);
+  const signedUrls = new Map<string, string>();
+  if (imagePaths.length) {
+    const { data: signed } = await supabase.storage.from("report-assets").createSignedUrls(imagePaths, 3600);
+    for (const s of signed ?? []) if (s.signedUrl && s.path) signedUrls.set(s.path, s.signedUrl);
+  }
+
+  const model: ReportModel = {
+    report, content,
+    company: (company ?? {}) as Partial<CompanySettings>,
+    clientName: (client as { name_ar?: string } | null)?.name_ar ?? null,
+    projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
+    requestSerial: (request as { serial?: string } | null)?.serial ?? null,
+    actors: { performed: actorOf(report.performed_by), reviewed: actorOf(report.reviewed_by), approved: actorOf(report.approved_by) },
+    resolveTest, testMeta, equipmentByTest, signedUrls, cert: certModel,
+  };
+
+  const canEdit = ctx?.can("reports.edit") ?? false;
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between print:hidden">
+        <Link href="/reports" className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
+          <ArrowRight className="h-4 w-4" /> رجوع للتقارير
+        </Link>
+        <div className="flex items-center gap-2">
+          <Badge tone={REPORT_STATUS_TONE[report.status as ReportStatus]}>{REPORT_STATUS_AR[report.status as ReportStatus]}</Badge>
+          {canEdit && (
+            <Link href={`/reports/${id}/edit`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">
+              <Pencil className="h-4 w-4" /> تحرير
+            </Link>
+          )}
+          <PrintButton />
+        </div>
+      </div>
+
+      <ReportDocument model={model} />
+    </div>
+  );
+}

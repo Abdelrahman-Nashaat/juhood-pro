@@ -22,6 +22,20 @@ export function formatDate(value: string | null | undefined): string {
   return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
+/** Format an ISO date as Umm al-Qura Hijri (KSA official calendar), e.g. ١٥ محرم ١٤٤٨ هـ. */
+export function formatHijri(value: string | null | undefined): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  try {
+    return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+      day: "numeric", month: "long", year: "numeric",
+    }).format(d); // locale already appends the era marker "هـ"
+  } catch {
+    return "—";
+  }
+}
+
 /** Format a timestamp as dd/MM/yyyy HH:mm. */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";

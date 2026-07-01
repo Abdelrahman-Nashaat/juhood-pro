@@ -35,7 +35,7 @@ const NAV: NavItem[] = [
   { href: "/certificates", label: "الشهادات", icon: BadgeCheck, enabled: true },
   { href: "/tests", label: "الاختبارات", icon: FlaskConical, enabled: true },
   { href: "/equipment", label: "الأجهزة والمعايرة", icon: Wrench, enabled: true },
-  { href: "/reports", label: "التقارير", icon: FileText, enabled: false },
+  { href: "/reports", label: "التقارير", icon: FileText, enabled: true },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, enabled: false },
 ];

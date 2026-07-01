@@ -4,6 +4,7 @@ import {
   COMPUTED_BLOCK_TYPES,
 } from "./blocks";
 import { makeTestResolver, resolveTest, selectFields, certifiedHeadline } from "./resolve";
+import { sanitizeReportHtml } from "./html-sanitize";
 
 const TEST_UUID = "11111111-1111-4111-8111-111111111111";
 const OTHER_UUID = "22222222-2222-4222-8222-222222222222";
@@ -83,5 +84,35 @@ describe("recompute resolver (integrity core)", () => {
     const head = certifiedHeadline(r.result);
     expect(head.length).toBeGreaterThan(0);
     for (const f of head) { expect(f.trust).toBe("A"); expect(f.certified).toBe(true); }
+  });
+});
+
+describe("HTML sanitize allowlist (XSS hardening, decision K)", () => {
+  it("strips a javascript: href but keeps the link text + safe formatting", () => {
+    const out = sanitizeReportHtml('<p><a href="javascript:alert(1)">اضغط</a> <strong>آمن</strong></p>');
+    expect(out.toLowerCase()).not.toContain("javascript:");
+    expect(out).toContain("اضغط");
+    expect(out).toContain("<strong>آمن</strong>");
+  });
+
+  it("removes <script> entirely", () => {
+    const out = sanitizeReportHtml('<p>ok</p><script>alert(1)</script>');
+    expect(out.toLowerCase()).not.toContain("<script");
+    expect(out).toContain("ok");
+  });
+
+  it("drops event-handler attributes and disallowed tags (img/onerror, onclick)", () => {
+    const out = sanitizeReportHtml('<img src=x onerror="alert(1)"><p onclick="x()">hi</p>');
+    expect(out.toLowerCase()).not.toContain("onerror");
+    expect(out.toLowerCase()).not.toContain("onclick");
+    expect(out.toLowerCase()).not.toContain("<img");
+    expect(out).toContain("hi");
+  });
+
+  it("keeps allowed formatting (bold, headings, lists, tables)", () => {
+    const out = sanitizeReportHtml("<h2>ت</h2><ul><li>أ</li></ul><table><tbody><tr><td>خ</td></tr></tbody></table>");
+    expect(out).toContain("<h2>");
+    expect(out).toContain("<li>");
+    expect(out).toContain("<td>");
   });
 });
