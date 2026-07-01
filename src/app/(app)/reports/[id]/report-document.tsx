@@ -96,7 +96,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
             <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
           )}
         </div>
-        <p className="text-[10px] text-muted-foreground print:block hidden">صفحة <span className="page-num" /></p>
+        {report.serial && <p className="hidden font-mono text-[10px] text-muted-foreground print:block">{report.serial}</p>}
       </div>
     </div>
   );

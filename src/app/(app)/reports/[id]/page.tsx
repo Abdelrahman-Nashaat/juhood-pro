@@ -124,6 +124,8 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
               <Pencil className="h-4 w-4" /> تحرير
             </Link>
           )}
+          <a href={`/reports/${id}/export/docx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Word</a>
+          <a href={`/reports/${id}/export/xlsx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Excel</a>
           <PrintButton />
         </div>
       </div>
