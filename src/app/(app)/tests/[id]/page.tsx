@@ -22,6 +22,7 @@ import { PlateLoadCalculator } from "./plate-load-calculator";
 import { ChemicalCalculator } from "./chemical-calculator";
 import { ReviewActions } from "./review-actions";
 import { IssueTestCertButton } from "./issue-test-cert-button";
+import { CreateReportButton } from "@/components/reports/create-report-button";
 import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
 import { calibrationStatus } from "@/lib/equipment";
 
@@ -235,6 +236,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
                   <Button variant="outline" asChild>
                     <Link href={`/tests/${test.id}/report`}>عرض / طباعة التقرير</Link>
                   </Button>
+                  <CreateReportButton input={{ mode: "single", testId: test.id }} label="تقرير محرَّر" />
                   {cert ? (
                     <>
                       <Button variant="outline" asChild>

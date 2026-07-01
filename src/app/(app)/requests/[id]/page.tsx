@@ -18,12 +18,14 @@ import {
 import { formatDate } from "@/lib/utils";
 import { RequestForm } from "../request-form";
 import { IssueCertificateButton } from "./issue-certificate-button";
+import { CreateReportButton } from "@/components/reports/create-report-button";
 
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
   const canEdit = ctx?.can("requests.edit") ?? false;
   const canApprove = ctx?.can("reports.approve") ?? false;
+  const canReport = ctx?.can("reports.edit") ?? false;
 
   const supabase = await createClient();
   const { data: request } = await supabase
@@ -64,6 +66,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         backHref="/requests"
         backLabel="كل الطلبات"
       >
+        {canReport && <CreateReportButton input={{ mode: "study", requestId: id }} label="إنشاء دراسة تربة" variant="gold" />}
         {canEdit && (
           <RequestForm
             mode="edit"
