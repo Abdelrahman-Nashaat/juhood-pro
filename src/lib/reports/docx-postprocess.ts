@@ -27,8 +27,11 @@ export async function fixDocxRtlTables(buf: Buffer): Promise<Buffer> {
   );
   for (const name of parts) {
     const xml = await zip.file(name)!.async("string");
-    if (!xml.includes("<w:tblPr>")) continue;
-    const fixed = xml.replace(/<w:tblPr>(?!\s*<w:bidiVisual\b)/g, "<w:tblPr><w:bidiVisual/>");
+    if (!xml.includes("<w:tbl>")) continue;
+    // 1) tables WITH <w:tblPr>: insert bidiVisual as its first child (before tblW/jc).
+    let fixed = xml.replace(/<w:tblPr>(?!\s*<w:bidiVisual\b)/g, "<w:tblPr><w:bidiVisual/>");
+    // 2) tables WITHOUT a <w:tblPr>: add a minimal one (tblPr must be the table's first child).
+    fixed = fixed.replace(/<w:tbl>(?!\s*<w:tblPr[\s/>])/g, "<w:tbl><w:tblPr><w:bidiVisual/></w:tblPr>");
     if (fixed !== xml) zip.file(name, fixed);
   }
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
