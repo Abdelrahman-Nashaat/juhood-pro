@@ -8,6 +8,7 @@ import type { AppRole, CompanySettings } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
 import { reportToHtml, type ExportEq, type ExportModel } from "@/lib/reports/report-html";
+import { fixDocxRtlTables } from "@/lib/reports/docx-postprocess";
 
 export const runtime = "nodejs";
 
@@ -93,11 +94,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     margins: { top: 720, right: 720, bottom: 720, left: 720 },
   }, footer);
 
-  const buf = Buffer.isBuffer(out)
+  const raw = Buffer.isBuffer(out)
     ? out
     : out instanceof ArrayBuffer
       ? Buffer.from(out)
       : Buffer.from(await (out as Blob).arrayBuffer());
+  // turbodocx omits table-level w:bidiVisual → inject it so Arabic table columns lay out RTL.
+  const buf = await fixDocxRtlTables(raw);
 
   const fileName = `JuhoodPro_${report.serial ?? id.slice(0, 8)}.docx`;
   return new NextResponse(buf as unknown as BodyInit, {
