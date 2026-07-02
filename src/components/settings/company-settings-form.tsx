@@ -1,0 +1,97 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { saveCompanySettingsAction, type CompanySettingsInput } from "@/lib/actions/zatca";
+
+type CompanySettings = {
+  name_ar: string | null; name_en: string | null; vat_number: string | null; cr_number: string | null;
+  building_no: string | null; street: string | null; district: string | null; city: string | null;
+  postal_code: string | null; additional_no: string | null; zatca_industry: string | null;
+  phone: string | null; email: string | null; website: string | null;
+};
+
+const FIELDS = ["name_ar","name_en","vat_number","cr_number","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website"] as const;
+type FieldKey = (typeof FIELDS)[number];
+
+export function CompanySettingsForm({ settings }: { settings: CompanySettings | null }) {
+  const router = useRouter();
+  const [pending, start] = React.useTransition();
+  const [form, setForm] = React.useState<Record<FieldKey, string>>(
+    () => Object.fromEntries(FIELDS.map((k) => [k, settings?.[k] ?? ""])) as Record<FieldKey, string>,
+  );
+  const set = (k: FieldKey, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  function submit() {
+    start(async () => {
+      const res = await saveCompanySettingsAction(form as unknown as CompanySettingsInput);
+      if (res.ok) { toast.success("تم حفظ إعدادات الشركة"); router.refresh(); }
+      else toast.error(res.error);
+    });
+  }
+
+  const vatOk = /^3\d{13}3$/.test(form.vat_number.trim());
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>بيانات الشركة والعنوان الوطني</CardTitle>
+        <p className="text-sm text-muted-foreground">تُستخدم في الفاتورة الضريبية وفي ملف UBL المرسَل لهيئة الزكاة والضريبة — يجب أن تكون مكتملة قبل التفعيل.</p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-5">
+        <Section title="التعريف">
+          <Field label="اسم الشركة (عربي)"><Input value={form.name_ar} onChange={(e) => set("name_ar", e.target.value)} /></Field>
+          <Field label="اسم الشركة (إنجليزي)"><Input dir="ltr" value={form.name_en} onChange={(e) => set("name_en", e.target.value)} /></Field>
+          <Field label="الرقم الضريبي (15 رقمًا)" hint={form.vat_number && !vatOk ? "يجب أن يبدأ وينتهي بالرقم 3 وطوله 15" : undefined}>
+            <Input dir="ltr" value={form.vat_number} onChange={(e) => set("vat_number", e.target.value)} className={form.vat_number && !vatOk ? "border-destructive" : undefined} />
+          </Field>
+          <Field label="السجل التجاري"><Input dir="ltr" value={form.cr_number} onChange={(e) => set("cr_number", e.target.value)} /></Field>
+          <Field label="النشاط (Industry)"><Input value={form.zatca_industry} onChange={(e) => set("zatca_industry", e.target.value)} /></Field>
+        </Section>
+
+        <Section title="العنوان الوطني الموحّد">
+          <Field label="رقم المبنى"><Input dir="ltr" value={form.building_no} onChange={(e) => set("building_no", e.target.value)} /></Field>
+          <Field label="الشارع"><Input value={form.street} onChange={(e) => set("street", e.target.value)} /></Field>
+          <Field label="الحي"><Input value={form.district} onChange={(e) => set("district", e.target.value)} /></Field>
+          <Field label="المدينة"><Input value={form.city} onChange={(e) => set("city", e.target.value)} /></Field>
+          <Field label="الرمز البريدي"><Input dir="ltr" value={form.postal_code} onChange={(e) => set("postal_code", e.target.value)} /></Field>
+          <Field label="الرقم الإضافي"><Input dir="ltr" value={form.additional_no} onChange={(e) => set("additional_no", e.target.value)} /></Field>
+        </Section>
+
+        <Section title="التواصل">
+          <Field label="الهاتف"><Input dir="ltr" value={form.phone} onChange={(e) => set("phone", e.target.value)} /></Field>
+          <Field label="البريد الإلكتروني"><Input dir="ltr" value={form.email} onChange={(e) => set("email", e.target.value)} /></Field>
+          <Field label="الموقع الإلكتروني"><Input dir="ltr" value={form.website} onChange={(e) => set("website", e.target.value)} /></Field>
+        </Section>
+
+        <Button onClick={submit} disabled={pending || !form.name_ar.trim()} className="self-start">
+          {pending ? "جارٍ الحفظ…" : "حفظ الإعدادات"}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm font-semibold text-navy">{title}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+    </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      {children}
+      {hint && <p className="text-xs text-destructive">{hint}</p>}
+    </div>
+  );
+}

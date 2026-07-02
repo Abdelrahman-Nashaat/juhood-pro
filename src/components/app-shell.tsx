@@ -37,7 +37,7 @@ const NAV: NavItem[] = [
   { href: "/equipment", label: "الأجهزة والمعايرة", icon: Wrench, enabled: true },
   { href: "/reports", label: "التقارير", icon: FileText, enabled: true },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
-  { href: "/settings", label: "الإعدادات", icon: Settings, enabled: false },
+  { href: "/settings", label: "الإعدادات", icon: Settings, enabled: true, managerOnly: true },
 ];
 
 export default function AppShell({
