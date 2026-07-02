@@ -347,6 +347,7 @@ export type Database = {
       }
       clients: {
         Row: {
+          additional_no: string | null
           building_no: string | null
           city: string | null
           client_type: Database["public"]["Enums"]["client_type"]
@@ -372,6 +373,7 @@ export type Database = {
           vat_number: string | null
         }
         Insert: {
+          additional_no?: string | null
           building_no?: string | null
           city?: string | null
           client_type?: Database["public"]["Enums"]["client_type"]
@@ -397,6 +399,7 @@ export type Database = {
           vat_number?: string | null
         }
         Update: {
+          additional_no?: string | null
           building_no?: string | null
           city?: string | null
           client_type?: Database["public"]["Enums"]["client_type"]
@@ -434,54 +437,78 @@ export type Database = {
       company_settings: {
         Row: {
           accreditation_no: string | null
+          additional_no: string | null
           address: string | null
+          building_no: string | null
+          city: string | null
+          country: string | null
           cr_number: string | null
+          district: string | null
           email: string | null
           id: boolean
           logo_url: string | null
           name_ar: string
           name_en: string | null
           phone: string | null
+          postal_code: string | null
           report_footer_ar: string | null
           slogan_ar: string | null
+          street: string | null
           updated_at: string
           updated_by: string | null
           vat_number: string | null
           website: string | null
+          zatca_industry: string | null
         }
         Insert: {
           accreditation_no?: string | null
+          additional_no?: string | null
           address?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string | null
           cr_number?: string | null
+          district?: string | null
           email?: string | null
           id?: boolean
           logo_url?: string | null
           name_ar?: string
           name_en?: string | null
           phone?: string | null
+          postal_code?: string | null
           report_footer_ar?: string | null
           slogan_ar?: string | null
+          street?: string | null
           updated_at?: string
           updated_by?: string | null
           vat_number?: string | null
           website?: string | null
+          zatca_industry?: string | null
         }
         Update: {
           accreditation_no?: string | null
+          additional_no?: string | null
           address?: string | null
+          building_no?: string | null
+          city?: string | null
+          country?: string | null
           cr_number?: string | null
+          district?: string | null
           email?: string | null
           id?: boolean
           logo_url?: string | null
           name_ar?: string
           name_en?: string | null
           phone?: string | null
+          postal_code?: string | null
           report_footer_ar?: string | null
           slogan_ar?: string | null
+          street?: string | null
           updated_at?: string
           updated_by?: string | null
           vat_number?: string | null
           website?: string | null
+          zatca_industry?: string | null
         }
         Relationships: [
           {
@@ -846,7 +873,10 @@ export type Database = {
           invoice_number: string | null
           invoice_type: string
           issue_date: string
+          note_reason: string | null
+          note_type: string | null
           notes: string | null
+          original_invoice_id: string | null
           paid_amount: number
           project_id: string | null
           service_request_id: string | null
@@ -858,6 +888,8 @@ export type Database = {
           vat_amount: number
           vat_rate: number
           zatca_cleared_at: string | null
+          zatca_egs_id: string | null
+          zatca_env: string | null
           zatca_hash: string | null
           zatca_icv: number | null
           zatca_pih: string | null
@@ -879,7 +911,10 @@ export type Database = {
           invoice_number?: string | null
           invoice_type?: string
           issue_date?: string
+          note_reason?: string | null
+          note_type?: string | null
           notes?: string | null
+          original_invoice_id?: string | null
           paid_amount?: number
           project_id?: string | null
           service_request_id?: string | null
@@ -891,6 +926,8 @@ export type Database = {
           vat_amount?: number
           vat_rate?: number
           zatca_cleared_at?: string | null
+          zatca_egs_id?: string | null
+          zatca_env?: string | null
           zatca_hash?: string | null
           zatca_icv?: number | null
           zatca_pih?: string | null
@@ -912,7 +949,10 @@ export type Database = {
           invoice_number?: string | null
           invoice_type?: string
           issue_date?: string
+          note_reason?: string | null
+          note_type?: string | null
           notes?: string | null
+          original_invoice_id?: string | null
           paid_amount?: number
           project_id?: string | null
           service_request_id?: string | null
@@ -924,6 +964,8 @@ export type Database = {
           vat_amount?: number
           vat_rate?: number
           zatca_cleared_at?: string | null
+          zatca_egs_id?: string | null
+          zatca_env?: string | null
           zatca_hash?: string | null
           zatca_icv?: number | null
           zatca_pih?: string | null
@@ -949,6 +991,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "invoices_original_invoice_id_fkey"
+            columns: ["original_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "invoices_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
@@ -960,6 +1009,13 @@ export type Database = {
             columns: ["service_request_id"]
             isOneToOne: false
             referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_zatca_egs_id_fkey"
+            columns: ["zatca_egs_id"]
+            isOneToOne: false
+            referencedRelation: "zatca_egs_units"
             referencedColumns: ["id"]
           },
         ]
@@ -1785,6 +1841,161 @@ export type Database = {
             columns: ["sample_id"]
             isOneToOne: false
             referencedRelation: "samples"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zatca_egs_units: {
+        Row: {
+          common_name: string | null
+          compliance_csid: string | null
+          compliance_request_id: string | null
+          compliance_secret: string | null
+          created_at: string
+          created_by: string | null
+          csid_expires_at: string | null
+          csr_pem: string | null
+          egs_serial: string | null
+          environment: string
+          id: string
+          industry: string | null
+          invoice_type_flags: string | null
+          is_active: boolean
+          label: string | null
+          last_icv: number
+          last_pih: string | null
+          location_address: string | null
+          onboarding_status: string
+          org_identifier: string | null
+          org_name: string | null
+          org_unit: string | null
+          private_key_enc: string | null
+          production_csid: string | null
+          production_secret: string | null
+          updated_at: string
+        }
+        Insert: {
+          common_name?: string | null
+          compliance_csid?: string | null
+          compliance_request_id?: string | null
+          compliance_secret?: string | null
+          created_at?: string
+          created_by?: string | null
+          csid_expires_at?: string | null
+          csr_pem?: string | null
+          egs_serial?: string | null
+          environment?: string
+          id?: string
+          industry?: string | null
+          invoice_type_flags?: string | null
+          is_active?: boolean
+          label?: string | null
+          last_icv?: number
+          last_pih?: string | null
+          location_address?: string | null
+          onboarding_status?: string
+          org_identifier?: string | null
+          org_name?: string | null
+          org_unit?: string | null
+          private_key_enc?: string | null
+          production_csid?: string | null
+          production_secret?: string | null
+          updated_at?: string
+        }
+        Update: {
+          common_name?: string | null
+          compliance_csid?: string | null
+          compliance_request_id?: string | null
+          compliance_secret?: string | null
+          created_at?: string
+          created_by?: string | null
+          csid_expires_at?: string | null
+          csr_pem?: string | null
+          egs_serial?: string | null
+          environment?: string
+          id?: string
+          industry?: string | null
+          invoice_type_flags?: string | null
+          is_active?: boolean
+          label?: string | null
+          last_icv?: number
+          last_pih?: string | null
+          location_address?: string | null
+          onboarding_status?: string
+          org_identifier?: string | null
+          org_name?: string | null
+          org_unit?: string | null
+          private_key_enc?: string | null
+          production_csid?: string | null
+          production_secret?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zatca_egs_units_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      zatca_submissions: {
+        Row: {
+          cleared_xml: string | null
+          created_at: string
+          egs_id: string | null
+          environment: string
+          error_summary: string | null
+          http_status: number | null
+          id: number
+          invoice_id: string | null
+          kind: string
+          request_xml: string | null
+          response_json: Json | null
+          status: string | null
+        }
+        Insert: {
+          cleared_xml?: string | null
+          created_at?: string
+          egs_id?: string | null
+          environment: string
+          error_summary?: string | null
+          http_status?: number | null
+          id?: never
+          invoice_id?: string | null
+          kind: string
+          request_xml?: string | null
+          response_json?: Json | null
+          status?: string | null
+        }
+        Update: {
+          cleared_xml?: string | null
+          created_at?: string
+          egs_id?: string | null
+          environment?: string
+          error_summary?: string | null
+          http_status?: number | null
+          id?: never
+          invoice_id?: string | null
+          kind?: string
+          request_xml?: string | null
+          response_json?: Json | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "zatca_submissions_egs_id_fkey"
+            columns: ["egs_id"]
+            isOneToOne: false
+            referencedRelation: "zatca_egs_units"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "zatca_submissions_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]
