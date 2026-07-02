@@ -8,7 +8,8 @@ import { certifiedFields } from "@/lib/tests/trust";
 import { getTestDefinition } from "@/lib/tests/registry";
 import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
 import { calibrationStatus } from "@/lib/equipment";
-import { TEST_KEY_AR, type TestKey } from "@/lib/types";
+import { TEST_KEY_AR, REPORT_TYPE_AR, type TestKey, type ReportType } from "@/lib/types";
+import type { ApprovalSnapshot } from "@/lib/reports/snapshot";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -161,6 +162,60 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   }
   const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
   revalidatePath(`/tests/${testId}`);
+  revalidatePath("/certificates");
+  if (cert?.id) revalidatePath(`/certificates/${cert.id}`);
+  return { ok: true, id: cert?.id };
+}
+
+/**
+ * Issue an official certificate for an APPROVED report/study. Issues from the frozen
+ * approval_snapshot (recomputed Tier-A numbers + frozen narrative, captured at approval —
+ * decision F), so the certificate reflects exactly what was approved and can't be mutated by
+ * a later edit (which forks the report back to draft).
+ */
+export async function issueCertificateForReportAction(reportId: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("reports.approve"))
+    return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
+
+  const supabase = await createClient();
+  const { data: report, error: rErr } = await supabase
+    .from("reports")
+    .select("id, title, serial, report_type, status, client_id, project_id, approval_snapshot")
+    .eq("id", reportId).is("deleted_at", null).single();
+  if (rErr || !report) return { ok: false, error: "تعذّر العثور على التقرير." };
+  if (report.status !== "approved") return { ok: false, error: "يجب اعتماد التقرير قبل إصدار الشهادة." };
+
+  const snap = report.approval_snapshot as ApprovalSnapshot | null;
+  if (!snap || !snap.tests) return { ok: false, error: "لا توجد لقطة اعتماد للتقرير — أعد الاعتماد أولًا." };
+
+  const typeAr = REPORT_TYPE_AR[report.report_type as ReportType] ?? report.report_type;
+  const snapshot = {
+    report_type: report.report_type,
+    // per-test certified breakdown (Tier-A only) + a flat list for simple display
+    report_tests: snap.tests.map((t) => ({ test_type: t.test_type, standard: t.standard, sample_code: t.sample_code, results: t.results, passed: t.passed })),
+    results: snap.tests.flatMap((t) => t.results.map((r) => ({ label: `${t.test_type} — ${r.label}`, value: r.value, unit: r.unit }))),
+    standards: snap.standards,
+    passed: snap.overall_passed,
+    summary: `${typeAr} «${report.title}» معتمدة وصحيحة، صادرة عن شركة جهود برو المحدودة.`,
+  };
+
+  const { data, error } = await supabase.rpc("issue_certificate", {
+    p_subject_type: "report",
+    p_subject_id: report.id,
+    p_subject_serial: report.serial,
+    p_title: `شهادة اعتماد ${typeAr} — ${report.title}`,
+    p_client_id: report.client_id,
+    p_project_id: report.project_id,
+    p_snapshot: snapshot,
+  } as IssueArgs);
+  if (error) {
+    if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
+    return { ok: false, error: error.message };
+  }
+  const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
+  revalidatePath(`/reports/${reportId}`);
   revalidatePath("/certificates");
   if (cert?.id) revalidatePath(`/certificates/${cert.id}`);
   return { ok: true, id: cert?.id };

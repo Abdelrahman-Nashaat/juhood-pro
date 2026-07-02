@@ -29,7 +29,11 @@ type VerifyResult = {
   sample_code?: string | null;
   results?: { label: string; value: string | number | null; unit?: string | null }[] | null;
   passed?: boolean | null;
+  report_type?: string | null;
+  report_tests?: { test_type: string; standard: string | null; sample_code: string | null; results: { label: string; value: string | number | null; unit?: string | null }[]; passed: boolean | null }[] | null;
 };
+
+const REPORT_TYPE_LABEL: Record<string, string> = { soil_study: "دراسة تربة مُجمَّعة معتمدة", single_test: "تقرير اختبار معتمد" };
 
 export default async function VerifyResultPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -111,8 +115,40 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
         )}
       </dl>
 
+      {/* Report/study certificate — per-test certified breakdown (Tier-A only). */}
+      {result.report_tests && result.report_tests.length > 0 && (
+        <div className="mt-6 text-start">
+          <h2 className="mb-3 border-b border-border pb-1 font-display text-sm font-bold text-navy">
+            الاختبارات المعتمدة في {result.report_type ? REPORT_TYPE_LABEL[result.report_type] ?? "التقرير" : "التقرير"}
+          </h2>
+          <div className="space-y-4">
+            {result.report_tests.map((t, ti) => (
+              <div key={ti} className="rounded-lg border border-border p-3">
+                <p className="mb-1 font-display text-sm font-bold text-navy">{t.test_type}{t.sample_code ? ` — ${t.sample_code}` : ""}</p>
+                {t.standard && <p className="mb-1 text-[11px] text-muted-foreground" dir="ltr">{t.standard}</p>}
+                <table className="w-full border-collapse text-sm">
+                  <tbody>
+                    {t.results.map((r, i) => (
+                      <tr key={i} className="border-b border-border/60">
+                        <td className="py-1 text-muted-foreground">{r.label}</td>
+                        <td className="py-1 text-end font-semibold text-navy">{r.value ?? "—"}{r.value != null && r.unit ? ` ${r.unit}` : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {t.passed != null && (
+                  <span className={`mt-2 inline-block rounded px-2 py-0.5 text-xs font-semibold ${t.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                    {t.passed ? "مطابق ✓" : "غير مطابق ✗"}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Certified test results (Tier-A only) — what this certificate attests. */}
-      {result.results && result.results.length > 0 && (
+      {!result.report_tests?.length && result.results && result.results.length > 0 && (
         <div className="mt-6 text-start">
           <h2 className="mb-2 border-b border-border pb-1 font-display text-sm font-bold text-navy">
             النتائج المعتمدة{result.test_type ? ` — ${result.test_type}` : ""}

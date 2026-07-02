@@ -14,6 +14,7 @@ import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blo
 import type { ReportTestSource } from "@/lib/reports/resolve";
 import { makeTestResolver } from "@/lib/reports/resolve";
 import { PrintButton } from "@/components/reports/print-button";
+import { ReportApprovalActions } from "./report-approval-actions";
 import { ReportDocument, type EqUsed, type ReportActor, type ReportModel, type TestMeta } from "./report-document";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +86,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
 
   // Certificate (subject_type=report) → QR + barcode.
   const { data: cert } = await supabase
-    .from("certificates").select("cert_number").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
+    .from("certificates").select("id, cert_number").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
     .order("issued_at", { ascending: false }).limit(1).maybeSingle();
   const certModel = cert?.cert_number
     ? { cert_number: cert.cert_number, qr: await qrDataUrl(cert.cert_number, 132), barcode: await barcodeDataUrl(cert.cert_number) }
@@ -110,6 +111,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
   };
 
   const canEdit = ctx?.can("reports.edit") ?? false;
+  const canApprove = ctx?.can("reports.approve") ?? false;
 
   return (
     <div>
@@ -126,6 +128,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
           )}
           <a href={`/reports/${id}/export/docx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Word</a>
           <a href={`/reports/${id}/export/xlsx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Excel</a>
+          {canApprove && <ReportApprovalActions reportId={id} status={report.status as ReportStatus} certId={cert?.id ?? null} />}
           <PrintButton />
         </div>
       </div>

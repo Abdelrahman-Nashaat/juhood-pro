@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
 import { buildReportSkeleton } from "@/lib/reports/study";
+import { buildApprovalSnapshot } from "@/lib/reports/snapshot";
 import { TEST_KEY_AR, type ReportType, type TestKey } from "@/lib/types";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
@@ -296,5 +297,61 @@ export async function deleteReportAttachmentAction(attachmentId: string, reportI
   const { error } = await supabase.from("report_attachments").delete().eq("id", attachmentId);
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/reports/${reportId}/edit`);
+  return { ok: true, id: reportId };
+}
+
+// ── Approval workflow (gated reports.approve; enforced by the DB guard too) ───
+export async function approveReportAction(reportId: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("reports.approve")) {
+    await logDenied(ctx.employee.id, "approve", reportId, "missing reports.approve");
+    return { ok: false, error: "ليست لديك صلاحية اعتماد التقارير." };
+  }
+  const supabase = await createClient();
+  const { data: report } = await supabase
+    .from("reports").select("id, report_type, title, serial, status, content, reviewed_by")
+    .eq("id", reportId).is("deleted_at", null).maybeSingle();
+  if (!report) return { ok: false, error: "التقرير غير موجود." };
+  if (report.status === "approved") return { ok: false, error: "التقرير معتمد بالفعل." };
+
+  const parsed = ReportContentSchema.safeParse(report.content);
+  if (!parsed.success) return { ok: false, error: "محتوى التقرير غير صالح." };
+
+  // Freeze recomputed Tier-A numbers + narrative at approval (decision F).
+  const now = new Date().toISOString();
+  const snapshot = await buildApprovalSnapshot(supabase, report, parsed.data, now);
+
+  const { error } = await supabase.from("reports").update({
+    status: "approved",
+    approved_by: ctx.employee.id, approved_at: now,
+    reviewed_by: report.reviewed_by ?? ctx.employee.id, reviewed_at: now,
+    passed: snapshot.overall_passed,
+    approval_snapshot: snapshot as unknown as Json,
+  }).eq("id", reportId);
+  if (error) {
+    if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد التقارير." };
+    return { ok: false, error: error.message };
+  }
+  revalidatePath(`/reports/${reportId}`);
+  revalidatePath("/reports");
+  return { ok: true, id: reportId };
+}
+
+export async function rejectReportAction(reportId: string, reason: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("reports.approve")) {
+    await logDenied(ctx.employee.id, "reject", reportId, "missing reports.approve");
+    return { ok: false, error: "ليست لديك صلاحية مراجعة التقارير." };
+  }
+  if (!reason?.trim()) return { ok: false, error: "سبب الرفض مطلوب." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("reports")
+    .update({ status: "rejected", reviewed_by: ctx.employee.id, reviewed_at: new Date().toISOString(), remarks: reason.trim() })
+    .eq("id", reportId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath(`/reports/${reportId}`);
+  revalidatePath("/reports");
   return { ok: true, id: reportId };
 }
