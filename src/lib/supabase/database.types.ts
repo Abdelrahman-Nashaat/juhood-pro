@@ -894,6 +894,7 @@ export type Database = {
           zatca_icv: number | null
           zatca_pih: string | null
           zatca_qr: string | null
+          zatca_signed_at: string | null
           zatca_stamp: string | null
           zatca_status: string
           zatca_uuid: string | null
@@ -932,6 +933,7 @@ export type Database = {
           zatca_icv?: number | null
           zatca_pih?: string | null
           zatca_qr?: string | null
+          zatca_signed_at?: string | null
           zatca_stamp?: string | null
           zatca_status?: string
           zatca_uuid?: string | null
@@ -970,6 +972,7 @@ export type Database = {
           zatca_icv?: number | null
           zatca_pih?: string | null
           zatca_qr?: string | null
+          zatca_signed_at?: string | null
           zatca_stamp?: string | null
           zatca_status?: string
           zatca_uuid?: string | null
@@ -1871,6 +1874,7 @@ export type Database = {
           org_unit: string | null
           private_key_enc: string | null
           production_csid: string | null
+          production_request_id: string | null
           production_secret: string | null
           updated_at: string
         }
@@ -1899,6 +1903,7 @@ export type Database = {
           org_unit?: string | null
           private_key_enc?: string | null
           production_csid?: string | null
+          production_request_id?: string | null
           production_secret?: string | null
           updated_at?: string
         }
@@ -1927,6 +1932,7 @@ export type Database = {
           org_unit?: string | null
           private_key_enc?: string | null
           production_csid?: string | null
+          production_request_id?: string | null
           production_secret?: string | null
           updated_at?: string
         }
@@ -2131,6 +2137,23 @@ export type Database = {
       verify_certificate: {
         Args: { p_code: string; p_ip?: string; p_ua?: string }
         Returns: Json
+      }
+      zatca_commit_issue: {
+        Args: {
+          p_egs: string
+          p_env: string
+          p_expected_icv: number
+          p_hash: string
+          p_icv: number
+          p_invoice: string
+          p_issue_date: string
+          p_pih_used: string
+          p_qr: string
+          p_stamp: string
+          p_uuid: string
+          p_xml: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

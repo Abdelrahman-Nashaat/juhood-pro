@@ -28,6 +28,7 @@ const money = (v: Decimal.Value): string => new Decimal(v).toFixed(2);
 
 type ComputedLine = ZatcaLineItem & {
   discountTotal: Decimal;
+  discountReason: string;
   taxable: Decimal;
   tax: Decimal;
   catId: string;
@@ -41,6 +42,7 @@ function computeLine(li: ZatcaLineItem): ComputedLine {
   return {
     ...li,
     discountTotal,
+    discountReason: li.discounts?.find((d) => d.reason)?.reason ?? "Discount",
     taxable,
     tax,
     catId: li.vatPercent > 0 ? "S" : "O", // S = standard-rated, O = out-of-scope/zero
@@ -142,7 +144,12 @@ export function buildInvoiceXml(inv: ZatcaInvoiceInput): BuiltInvoice {
     <cac:InvoiceLine>
         <cbc:ID>${esc(l.id)}</cbc:ID>
         <cbc:InvoicedQuantity unitCode="${esc(l.unitCode ?? "PCE")}">${esc(l.quantity)}</cbc:InvoicedQuantity>
-        <cbc:LineExtensionAmount currencyID="${CURRENCY}">${money(l.taxable)}</cbc:LineExtensionAmount>
+        <cbc:LineExtensionAmount currencyID="${CURRENCY}">${money(l.taxable)}</cbc:LineExtensionAmount>${l.discountTotal.gt(0) ? `
+        <cac:AllowanceCharge>
+            <cbc:ChargeIndicator>false</cbc:ChargeIndicator>
+            <cbc:AllowanceChargeReason>${esc(l.discountReason)}</cbc:AllowanceChargeReason>
+            <cbc:Amount currencyID="${CURRENCY}">${money(l.discountTotal)}</cbc:Amount>
+        </cac:AllowanceCharge>` : ""}
         <cac:TaxTotal>
             <cbc:TaxAmount currencyID="${CURRENCY}">${money(l.tax)}</cbc:TaxAmount>
             <cbc:RoundingAmount currencyID="${CURRENCY}">${money(l.taxable.plus(new Decimal(l.tax.toFixed(2))))}</cbc:RoundingAmount>

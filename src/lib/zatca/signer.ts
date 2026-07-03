@@ -174,7 +174,7 @@ export function signInvoice(inv: ZatcaInvoiceInput, cert: SignerCert, opts: Sign
     .replace("SET_UBL_EXTENSIONS_STRING", () => ext)
     .replace("SET_QR_CODE_DATA", () => qr);
 
-  return { signedXml, invoiceHash, qr, signedPropsHash, totals };
+  return { signedXml, invoiceHash, qr, digitalSignature, signedPropsHash, totals };
 }
 
 export { certBodyToPem };

@@ -104,3 +104,37 @@ export async function requestComplianceCsid(
   if (!json.binarySecurityToken) throw new Error("ZATCA response missing binarySecurityToken");
   return { csid: json.binarySecurityToken, secret: json.secret, requestId: String(json.requestID) };
 }
+
+export type ProductionCsid = { csid: string; secret: string; requestId: string };
+
+/**
+ * Exchange a compliance CSID for a PRODUCTION CSID (PCSID) — the credential required by the
+ * clearance/reporting endpoints. This is a per-ENVIRONMENT onboarding stage (it runs in the
+ * sandbox too, with the compliance CSID + its requestID as Basic auth), NOT the real-production
+ * gate — that gate is only the compliance step of the `production` environment, which needs a
+ * Fatoora-portal OTP from Hamza. The sandbox developer-portal issues the PCSID directly from the
+ * compliance requestID (no prior compliance-document submission required).
+ */
+export async function requestProductionCsid(
+  env: ZatcaEnv,
+  complianceCsid: string,
+  complianceSecret: string,
+  complianceRequestId: string,
+): Promise<ProductionCsid> {
+  // Basic auth = base64( base64(compliance cert body) : compliance secret )
+  const basic = Buffer.from(`${complianceCsid}:${complianceSecret}`).toString("base64");
+  const res = await fetch(zatcaUrl(env, ZATCA_PATHS.productionCsid), {
+    method: "POST",
+    headers: {
+      "Accept-Version": "V2",
+      "Content-Type": "application/json",
+      Authorization: `Basic ${basic}`,
+    },
+    body: JSON.stringify({ compliance_request_id: complianceRequestId }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`ZATCA production CSID failed (${res.status}): ${text.slice(0, 300)}`);
+  const json = JSON.parse(text) as { binarySecurityToken: string; secret: string; requestID: number | string };
+  if (!json.binarySecurityToken) throw new Error("ZATCA production CSID response missing binarySecurityToken");
+  return { csid: json.binarySecurityToken, secret: json.secret, requestId: String(json.requestID) };
+}

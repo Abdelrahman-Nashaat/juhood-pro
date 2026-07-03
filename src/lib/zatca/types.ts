@@ -73,6 +73,7 @@ export type SignedInvoice = {
   signedXml: string;
   invoiceHash: string; // base64 — becomes the next invoice's PIH
   qr: string; // base64 TLV
+  digitalSignature: string; // base64 ECDSA (ds:SignatureValue) — persisted as zatca_stamp
   signedPropsHash: string;
   totals: { taxExclusive: string; taxTotal: string; taxInclusive: string };
 };

@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { encryptSecret } from "@/lib/zatca/crypto";
-import { generateEgsKeyAndCsr, requestComplianceCsid, type EgsInfo } from "@/lib/zatca/onboarding";
+import { generateEgsKeyAndCsr, requestComplianceCsid, requestProductionCsid, type EgsInfo } from "@/lib/zatca/onboarding";
+import { issueInvoiceCore, resubmitInvoiceCore } from "@/lib/zatca/issue";
 import type { ZatcaEnv } from "@/lib/zatca/env";
 import type { ActionResult } from "./clients";
 
@@ -157,4 +158,99 @@ export async function onboardEgsAction(env: ZatcaEnv, otp?: string): Promise<Act
 
   revalidatePath("/settings");
   return { ok: true, id: row.id };
+}
+
+// ============================================================================
+// Complete production onboarding → PCSID (the credential clearance/reporting need).
+// A per-ENVIRONMENT stage; runs in the sandbox too. Real production also needs Hamza's OTP
+// at the compliance step (onboardEgsAction), not here.
+// ============================================================================
+export async function completeProductionOnboardingAction(env: ZatcaEnv): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("finance.manage")) {
+    await logDenied(ctx?.employee.id ?? null, "zatca_production_onboard", "missing finance.manage");
+    return { ok: false, error: "هذه العملية مخصّصة للمحاسب/المدير فقط." };
+  }
+
+  const admin = createAdminClient();
+  const { data: egs } = await admin
+    .from("zatca_egs_units")
+    .select("id, compliance_csid, compliance_secret, compliance_request_id")
+    .eq("environment", env)
+    .eq("is_active", true)
+    .single();
+  if (!egs?.compliance_csid || !egs.compliance_secret || !egs.compliance_request_id) {
+    return { ok: false, error: "يلزم إصدار شهادة الامتثال أولًا قبل ربط الإنتاج." };
+  }
+
+  let pcsid;
+  try {
+    pcsid = await requestProductionCsid(env, egs.compliance_csid, egs.compliance_secret, egs.compliance_request_id);
+  } catch (e) {
+    return { ok: false, error: `فشل إصدار شهادة الإنتاج (${env}): ${e instanceof Error ? e.message : String(e)}` };
+  }
+
+  const { error } = await admin
+    .from("zatca_egs_units")
+    .update({
+      production_csid: pcsid.csid,
+      production_secret: pcsid.secret,
+      production_request_id: pcsid.requestId,
+      onboarding_status: "production",
+    })
+    .eq("id", egs.id);
+  if (error) return { ok: false, error: error.message };
+
+  await admin.from("audit_log").insert({
+    actor_id: ctx.employee.id, action: "zatca_production_onboard", entity_type: "zatca_egs_units", entity_id: egs.id,
+    summary: `اكتمال ربط الإنتاج (PCSID) — ${env}`, after: { environment: env, request_id: pcsid.requestId },
+  });
+
+  revalidatePath("/settings");
+  return { ok: true, id: egs.id };
+}
+
+// ============================================================================
+// Issue an invoice to ZATCA (sign → chain-commit → clearance/reporting).
+// finance.manage gated. The chain-safe core lives in src/lib/zatca/issue.ts.
+// ============================================================================
+export async function issueInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string }> {
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("finance.manage")) {
+    await logDenied(ctx?.employee.id ?? null, "zatca_issue_invoice", "missing finance.manage");
+    return { ok: false, error: "اعتماد الفواتير إلكترونيًا مخصّص للمحاسب/المدير فقط." };
+  }
+
+  const result = await issueInvoiceCore(invoiceId);
+  if (!result.ok) {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "zatca_issue", entity_type: "invoices", entity_id: invoiceId,
+      summary: `تعذّر اعتماد الفاتورة إلكترونيًا: ${result.error ?? result.zatcaStatus}`,
+      after: { zatca_status: result.zatcaStatus, error: result.error },
+    });
+    revalidatePath(`/finance/invoices/${invoiceId}`);
+    return { ok: false, error: result.error ?? "تعذّر اعتماد الفاتورة إلكترونيًا.", zatcaStatus: result.zatcaStatus };
+  }
+
+  await createAdminClient().from("audit_log").insert({
+    actor_id: ctx.employee.id, action: "zatca_issue", entity_type: "invoices", entity_id: invoiceId,
+    summary: `اعتماد الفاتورة إلكترونيًا لدى هيئة الزكاة — ${result.zatcaStatus}`,
+    after: { zatca_status: result.zatcaStatus, already_issued: result.alreadyIssued ?? false },
+  });
+  revalidatePath(`/finance/invoices/${invoiceId}`);
+  revalidatePath("/finance");
+  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus };
+}
+
+/** Retry the network submission of an already-signed invoice (resubmits the persisted XML). */
+export async function resubmitInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string }> {
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("finance.manage")) {
+    await logDenied(ctx?.employee.id ?? null, "zatca_resubmit_invoice", "missing finance.manage");
+    return { ok: false, error: "هذه العملية مخصّصة للمحاسب/المدير فقط." };
+  }
+  const result = await resubmitInvoiceCore(invoiceId);
+  revalidatePath(`/finance/invoices/${invoiceId}`);
+  if (!result.ok) return { ok: false, error: result.error ?? "تعذّرت إعادة الإرسال.", zatcaStatus: result.zatcaStatus };
+  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus };
 }
