@@ -49,7 +49,13 @@ export function InvoiceDetail({
   invoice: Inv; items: Item[]; client: Client; payments: Pay[]; installments: Inst[]; submissions: Sub[];
   qrDataUrl: string | null; egsReady: boolean; env: string; originalNumber: string | null; canManage: boolean;
 }) {
-  const isDraft = invoice.zatca_icv == null && invoice.status === "draft";
+  // "Can be issued to ZATCA" = never issued (no ICV) and not cancelled — deliberately INDEPENDENT of
+  // payment status: a draft that took a deposit flips to partially_paid, but must still be issuable.
+  // The commit RPC (0013) already preserves any non-draft status through issuance, so this gate is
+  // the only thing that decides it.
+  const canIssue = invoice.zatca_icv == null && invoice.status !== "cancelled";
+  // Edit/delete stay restricted to a pristine draft (no ICV, still 'draft' → no payments recorded).
+  const isPureDraft = invoice.zatca_icv == null && invoice.status === "draft";
   const zatcaStatus = invoice.zatca_status ?? "not_submitted";
   const clientName = client.name_ar || client.name_en || "—";
 
@@ -81,7 +87,7 @@ export function InvoiceDetail({
               <Button asChild variant="outline" size="sm"><a href={`/finance/invoices/${invoice.id}/xml`}><FileCode className="h-4 w-4" /> XML</a></Button>
             </>
           )}
-          {canManage && isDraft && (
+          {canManage && isPureDraft && (
             <InvoiceFormDialog
               mode="edit"
               clientId={invoice.client_id}
@@ -90,7 +96,7 @@ export function InvoiceDetail({
               trigger={<Button variant="outline" size="sm"><Pencil className="h-4 w-4" /> تعديل</Button>}
             />
           )}
-          {canManage && isDraft && <DeleteButton invoiceId={invoice.id} clientId={invoice.client_id} />}
+          {canManage && isPureDraft && <DeleteButton invoiceId={invoice.id} clientId={invoice.client_id} />}
         </div>
       </div>
 
@@ -201,7 +207,7 @@ export function InvoiceDetail({
           <ZatcaPanel
             invoice={invoice} zatcaStatus={zatcaStatus} qrDataUrl={qrDataUrl} egsReady={egsReady}
             needsBuyer={needsBuyer} canManage={canManage} submissions={submissions}
-            items={items} isDraft={isDraft}
+            items={items} canIssue={canIssue}
           />
           {canManage && invoice.zatca_icv != null && installments.length === 0 && (
             <ManageInstallmentsCard clientId={invoice.client_id} invoice={invoice as unknown as Invoice} />
@@ -213,10 +219,10 @@ export function InvoiceDetail({
 }
 
 function ZatcaPanel({
-  invoice, zatcaStatus, qrDataUrl, egsReady, needsBuyer, canManage, submissions, items, isDraft,
+  invoice, zatcaStatus, qrDataUrl, egsReady, needsBuyer, canManage, submissions, items, canIssue,
 }: {
   invoice: Inv; zatcaStatus: string; qrDataUrl: string | null; egsReady: boolean; needsBuyer: boolean;
-  canManage: boolean; submissions: Sub[]; items: Item[]; isDraft: boolean;
+  canManage: boolean; submissions: Sub[]; items: Item[]; canIssue: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
@@ -260,8 +266,8 @@ function ZatcaPanel({
           </div>
         )}
 
-        {/* Draft → issue */}
-        {isDraft && (
+        {/* Not yet issued → issue (independent of payment status; blocked only for cancelled) */}
+        {canIssue && (
           <>
             {!egsReady && (
               <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">لم تُفعَّل وحدة إصدار الفواتير بعد — أكمِل الربط من صفحة الإعدادات.</p>
