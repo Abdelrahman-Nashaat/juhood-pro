@@ -1,0 +1,39 @@
+import { notFound, redirect } from "next/navigation";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import { createClient } from "@/lib/supabase/server";
+import { zatcaQrDataUrl } from "@/lib/zatca/qr-image";
+import { PrintButton } from "@/components/reports/print-button";
+import { TaxInvoiceDocument } from "../tax-invoice-document";
+
+export default async function InvoicePrintPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("finance.view")) redirect("/dashboard");
+
+  const supabase = await createClient();
+  const { data: invoice } = await supabase.from("invoices").select("*").eq("id", id).is("deleted_at", null).single();
+  if (!invoice) notFound();
+
+  const [{ data: items }, { data: buyer }, { data: seller }] = await Promise.all([
+    supabase.from("invoice_items").select("*").eq("invoice_id", id).order("sort_order"),
+    supabase.from("clients").select("*").eq("id", invoice.client_id).single(),
+    supabase.from("company_settings").select("*").eq("id", true).single(),
+  ]);
+
+  const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr, 150) : null;
+  const originalNumber = invoice.original_invoice_id
+    ? (await supabase.from("invoices").select("invoice_number").eq("id", invoice.original_invoice_id).single()).data?.invoice_number ?? null
+    : null;
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <div className="flex w-full max-w-[210mm] items-center justify-between print:hidden">
+        <p className="text-sm text-muted-foreground">معاينة الطباعة — فاتورة {invoice.invoice_number ?? ""}</p>
+        <PrintButton />
+      </div>
+      <div className="w-full overflow-x-auto rounded-lg border border-border bg-white shadow-sm print:border-0 print:shadow-none">
+        <TaxInvoiceDocument invoice={invoice} items={items ?? []} buyer={buyer} seller={seller} qrDataUrl={qrDataUrl} originalNumber={originalNumber} />
+      </div>
+    </div>
+  );
+}

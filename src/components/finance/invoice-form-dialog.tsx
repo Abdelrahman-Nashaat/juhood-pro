@@ -10,25 +10,49 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatSAR } from "@/lib/utils";
-import { createInvoiceAction } from "@/lib/actions/finance";
+import { createInvoiceAction, updateInvoiceAction } from "@/lib/actions/finance";
 
 type LineRow = { description: string; quantity: string; unit_price: string; vat_rate: string };
 const EMPTY_ROW: LineRow = { description: "", quantity: "1", unit_price: "", vat_rate: "15" };
 
-/** Create an invoice with dynamic line items. Shared by the client tab and the /finance module. */
+export type InvoiceEditorInvoice = {
+  id: string;
+  invoice_type: "standard" | "simplified";
+  supply_date: string | null;
+  due_date: string | null;
+  notes: string | null;
+};
+
+/**
+ * Create / edit an invoice with dynamic line items. Shared by the client financials tab (locked
+ * client) and the /finance module (client selectable + type/dates). Edit is only offered for
+ * drafts (the server also enforces it — issued invoices are immutable).
+ */
 export function InvoiceFormDialog({
-  clientId, requests, trigger,
+  clientId, clients, requests = [], mode = "create", invoice, initialItems, trigger,
 }: {
-  clientId: string;
-  requests: { id: string; serial: string | null; title: string | null }[];
+  clientId?: string;
+  clients?: { id: string; name: string }[];
+  requests?: { id: string; serial: string | null; title: string | null }[];
+  mode?: "create" | "edit";
+  invoice?: InvoiceEditorInvoice;
+  initialItems?: { description: string; quantity: number; unit_price: number; vat_rate: number }[];
   trigger?: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
-  const [rows, setRows] = React.useState<LineRow[]>([{ ...EMPTY_ROW }]);
-  const [dueDate, setDueDate] = React.useState("");
+
+  const [client, setClient] = React.useState(clientId ?? "");
+  const [invoiceType, setInvoiceType] = React.useState<"standard" | "simplified">(invoice?.invoice_type ?? "standard");
+  const [supplyDate, setSupplyDate] = React.useState(invoice?.supply_date ?? "");
+  const [dueDate, setDueDate] = React.useState(invoice?.due_date ?? "");
   const [requestId, setRequestId] = React.useState<string>("");
+  const [rows, setRows] = React.useState<LineRow[]>(
+    initialItems?.length
+      ? initialItems.map((it) => ({ description: it.description, quantity: String(it.quantity), unit_price: String(it.unit_price), vat_rate: String(it.vat_rate) }))
+      : [{ ...EMPTY_ROW }],
+  );
 
   const subtotal = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0), 0);
   const vat = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0) * (Number(r.vat_rate) || 0) / 100, 0);
@@ -37,25 +61,30 @@ export function InvoiceFormDialog({
     setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, [key]: val } : r)));
   }
 
+  function reset() {
+    setRows([{ ...EMPTY_ROW }]); setSupplyDate(""); setDueDate(""); setRequestId("");
+    if (!clientId) setClient("");
+  }
+
   function submit() {
+    const items = rows
+      .filter((r) => r.description.trim())
+      .map((r) => ({ description: r.description, quantity: Number(r.quantity) || 1, unit_price: Number(r.unit_price) || 0, vat_rate: Number(r.vat_rate) || 15, discount: 0 }));
+    if (!client) return toast.error("اختر العميل");
+    if (items.length === 0) return toast.error("أضف بندًا واحدًا على الأقل");
+
     start(async () => {
-      const res = await createInvoiceAction({
-        client_id: clientId,
-        due_date: dueDate,
-        service_request_id: requestId || "",
-        items: rows
-          .filter((r) => r.description.trim())
-          .map((r) => ({
-            description: r.description,
-            quantity: Number(r.quantity) || 1,
-            unit_price: Number(r.unit_price) || 0,
-            vat_rate: Number(r.vat_rate) || 15,
-            discount: 0,
-          })),
-      });
+      const payload = {
+        client_id: client, invoice_type: invoiceType, supply_date: supplyDate, due_date: dueDate,
+        service_request_id: requestId || "", items,
+      };
+      const res = mode === "edit" && invoice
+        ? await updateInvoiceAction(invoice.id, payload)
+        : await createInvoiceAction(payload);
       if (res.ok) {
-        toast.success("تم إنشاء الفاتورة");
-        setRows([{ ...EMPTY_ROW }]); setDueDate(""); setRequestId(""); setOpen(false);
+        toast.success(mode === "edit" ? "تم تحديث الفاتورة" : "تم إنشاء الفاتورة (مسودة)");
+        if (mode === "create") reset();
+        setOpen(false);
         router.refresh();
       } else toast.error(res.error);
     });
@@ -68,13 +97,38 @@ export function InvoiceFormDialog({
       </DialogTrigger>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>فاتورة جديدة</DialogTitle>
-          <DialogDescription>أضف بنود الخدمات. تُحسب الضريبة (15%) والإجمالي تلقائيًا.</DialogDescription>
+          <DialogTitle>{mode === "edit" ? "تعديل الفاتورة" : "فاتورة جديدة"}</DialogTitle>
+          <DialogDescription>أضف بنود الخدمات. تُحسب الضريبة والإجمالي تلقائيًا. تُحفظ كمسودة حتى الاعتماد لدى الزكاة.</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {clients && (
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label>العميل</Label>
+              <Select value={client} onValueChange={setClient}>
+                <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
+                <SelectContent>
+                  {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
-            <Label>تاريخ الاستحقاق</Label>
+            <Label>نوع الفاتورة</Label>
+            <Select value={invoiceType} onValueChange={(v) => setInvoiceType(v as "standard" | "simplified")}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">ضريبية (منشأة B2B)</SelectItem>
+                <SelectItem value="simplified">مبسطة (فرد B2C)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>تاريخ التوريد (اختياري)</Label>
+            <Input type="date" dir="ltr" value={supplyDate} onChange={(e) => setSupplyDate(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>تاريخ الاستحقاق (اختياري)</Label>
             <Input type="date" dir="ltr" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
           {requests.length > 0 && (
@@ -83,9 +137,7 @@ export function InvoiceFormDialog({
               <Select value={requestId} onValueChange={setRequestId}>
                 <SelectTrigger><SelectValue placeholder="بدون" /></SelectTrigger>
                 <SelectContent>
-                  {requests.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>{r.serial} — {r.title ?? "طلب"}</SelectItem>
-                  ))}
+                  {requests.map((r) => <SelectItem key={r.id} value={r.id}>{r.serial} — {r.title ?? "طلب"}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -119,7 +171,7 @@ export function InvoiceFormDialog({
         </div>
 
         <DialogFooter>
-          <Button onClick={submit} disabled={pending || subtotal <= 0}>{pending ? "جارٍ الحفظ…" : "إنشاء الفاتورة"}</Button>
+          <Button onClick={submit} disabled={pending || subtotal <= 0}>{pending ? "جارٍ الحفظ…" : mode === "edit" ? "حفظ التعديلات" : "إنشاء الفاتورة"}</Button>
           <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
         </DialogFooter>
       </DialogContent>

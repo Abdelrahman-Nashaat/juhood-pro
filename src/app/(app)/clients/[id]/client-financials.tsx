@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2, Wallet, Receipt, CalendarClock, MoreHorizontal } from "lucide-react";
@@ -69,7 +70,9 @@ export function ClientFinancials({ clientId, invoices, payments, installmentsByI
                 const insts = installmentsByInvoice[inv.id] ?? [];
                 return (
                   <TableRow key={inv.id}>
-                    <TableCell className="font-mono text-xs">{inv.invoice_number}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <Link href={`/finance/invoices/${inv.id}`} className="text-navy hover:underline">{inv.invoice_number}</Link>
+                    </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{formatDate(inv.issue_date)}</TableCell>
                     <TableCell className="font-semibold">{formatSAR(inv.total)}</TableCell>
                     <TableCell className="text-sm">{formatSAR(inv.paid_amount)}</TableCell>

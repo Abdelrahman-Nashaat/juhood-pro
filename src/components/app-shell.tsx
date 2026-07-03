@@ -13,6 +13,7 @@ import {
   Wrench,
   UserCog,
   Settings,
+  Receipt,
   LogOut,
   Menu,
   X,
@@ -26,6 +27,8 @@ type NavItem = {
   icon: typeof LayoutDashboard;
   enabled: boolean;
   managerOnly?: boolean;
+  /** Restrict to these roles (UX gate; the page itself enforces the real permission). */
+  roles?: Employee["role"][];
 };
 
 const NAV: NavItem[] = [
@@ -36,6 +39,7 @@ const NAV: NavItem[] = [
   { href: "/tests", label: "الاختبارات", icon: FlaskConical, enabled: true },
   { href: "/equipment", label: "الأجهزة والمعايرة", icon: Wrench, enabled: true },
   { href: "/reports", label: "التقارير", icon: FileText, enabled: true },
+  { href: "/finance", label: "الفوترة والمحاسبة", icon: Receipt, enabled: true, roles: ["manager", "accountant"] },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, enabled: true, managerOnly: true },
 ];
@@ -50,7 +54,11 @@ export default function AppShell({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  const items = NAV.filter((i) => !i.managerOnly || employee.role === "manager");
+  const items = NAV.filter(
+    (i) =>
+      (!i.managerOnly || employee.role === "manager") &&
+      (!i.roles || i.roles.includes(employee.role)),
+  );
 
   return (
     <div className="flex min-h-screen bg-background">

@@ -21,6 +21,7 @@ const InvoiceSchema = z.object({
   project_id: z.string().uuid().optional().or(z.literal("")),
   invoice_type: z.enum(["standard", "simplified"]).optional().default("standard"),
   issue_date: z.string().optional(),
+  supply_date: z.string().optional().or(z.literal("")),
   due_date: z.string().optional().or(z.literal("")),
   notes: z.string().trim().optional(),
   items: z.array(ItemSchema).min(1, "أضف بندًا واحدًا على الأقل"),
@@ -32,6 +33,7 @@ export type InvoiceInput = {
   project_id?: string;
   invoice_type?: "standard" | "simplified";
   issue_date?: string;
+  supply_date?: string;
   due_date?: string;
   notes?: string;
   items: { description: string; test_key?: string; quantity: number; unit_price: number; discount?: number; vat_rate?: number }[];
@@ -61,9 +63,12 @@ export async function createInvoiceAction(input: InvoiceInput): Promise<ActionRe
       project_id: inv.project_id || null,
       invoice_type: inv.invoice_type,
       issue_date: inv.issue_date || undefined,
+      supply_date: inv.supply_date || null,
       due_date: inv.due_date || null,
       notes: inv.notes || null,
-      status: "issued",
+      // Draft until finalized. "Issue" (ZATCA clearance/reporting) locks it and moves it to
+      // issued — corrections after that are credit/debit notes, never edits.
+      status: "draft",
     })
     .select("id, client_id")
     .single();
@@ -87,7 +92,101 @@ export async function createInvoiceAction(input: InvoiceInput): Promise<ActionRe
   }
 
   revalidatePath(`/clients/${invoice.client_id}`);
+  revalidatePath("/finance");
   return { ok: true, id: invoice.id };
+}
+
+/** Edit a DRAFT invoice (fields + line items). Blocked once the invoice has been issued to ZATCA
+ *  (immutable — corrections go through a credit/debit note). */
+export async function updateInvoiceAction(id: string, input: InvoiceInput): Promise<ActionResult> {
+  const { error: permErr } = await requireFinanceManage();
+  if (permErr) return { ok: false, error: permErr };
+  const parsed = InvoiceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
+  const { items, ...inv } = parsed.data;
+
+  const supabase = await createClient();
+  const { data: existing } = await supabase.from("invoices").select("status, zatca_status, client_id").eq("id", id).single();
+  if (!existing) return { ok: false, error: "الفاتورة غير موجودة." };
+  if (existing.status !== "draft" || (existing.zatca_status && existing.zatca_status !== "not_submitted")) {
+    return { ok: false, error: "لا يمكن تعديل فاتورة مُعتمدة — أنشئ إشعارًا دائنًا/مدينًا للتصحيح." };
+  }
+
+  const { error: upErr } = await supabase
+    .from("invoices")
+    .update({
+      client_id: inv.client_id,
+      invoice_type: inv.invoice_type,
+      supply_date: inv.supply_date || null,
+      due_date: inv.due_date || null,
+      notes: inv.notes || null,
+    })
+    .eq("id", id);
+  if (upErr) return { ok: false, error: upErr.message };
+
+  await supabase.from("invoice_items").delete().eq("invoice_id", id);
+  const rows = items.map((it, i) => ({
+    invoice_id: id, description: it.description, test_key: it.test_key || null,
+    quantity: it.quantity, unit_price: it.unit_price, discount: it.discount ?? 0, vat_rate: it.vat_rate ?? 15, sort_order: i,
+  }));
+  const { error: itemErr } = await supabase.from("invoice_items").insert(rows);
+  if (itemErr) return { ok: false, error: itemErr.message };
+
+  revalidatePath(`/finance/invoices/${id}`);
+  revalidatePath("/finance");
+  return { ok: true, id };
+}
+
+const NoteSchema = z.object({
+  original_invoice_id: z.string().uuid(),
+  note_type: z.enum(["credit", "debit"]),
+  note_reason: z.string().trim().min(1, "سبب الإشعار مطلوب"),
+  items: z.array(ItemSchema).min(1, "أضف بندًا واحدًا على الأقل"),
+});
+export type NoteInput = z.input<typeof NoteSchema>;
+
+/** Create a credit (381) or debit (383) note as a new DRAFT invoice referencing the original.
+ *  This is the ONLY correct way to amend an issued invoice. */
+export async function createNoteAction(input: NoteInput): Promise<ActionResult> {
+  const { error: permErr } = await requireFinanceManage();
+  if (permErr) return { ok: false, error: permErr };
+  const parsed = NoteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
+  const n = parsed.data;
+
+  const supabase = await createClient();
+  const { data: orig } = await supabase
+    .from("invoices")
+    .select("client_id, invoice_type, service_request_id, project_id")
+    .eq("id", n.original_invoice_id)
+    .single();
+  if (!orig) return { ok: false, error: "الفاتورة الأصلية غير موجودة." };
+
+  const { data: note, error: invErr } = await supabase
+    .from("invoices")
+    .insert({
+      client_id: orig.client_id,
+      service_request_id: orig.service_request_id,
+      project_id: orig.project_id,
+      invoice_type: orig.invoice_type,
+      note_type: n.note_type,
+      note_reason: n.note_reason,
+      original_invoice_id: n.original_invoice_id,
+      status: "draft",
+    })
+    .select("id")
+    .single();
+  if (invErr) return { ok: false, error: invErr.message };
+
+  const rows = n.items.map((it, i) => ({
+    invoice_id: note.id, description: it.description, test_key: it.test_key || null,
+    quantity: it.quantity, unit_price: it.unit_price, discount: it.discount ?? 0, vat_rate: it.vat_rate ?? 15, sort_order: i,
+  }));
+  const { error: itemErr } = await supabase.from("invoice_items").insert(rows);
+  if (itemErr) { await supabase.from("invoices").delete().eq("id", note.id); return { ok: false, error: itemErr.message }; }
+
+  revalidatePath("/finance");
+  return { ok: true, id: note.id };
 }
 
 const PaymentSchema = z.object({
@@ -166,9 +265,15 @@ export async function deleteInvoiceAction(id: string, clientId: string): Promise
   const { error: permErr } = await requireFinanceManage();
   if (permErr) return { ok: false, error: permErr };
   const supabase = await createClient();
+  // A ZATCA-issued invoice is immutable — it cannot be deleted (correct with a credit/debit note).
+  const { data: existing } = await supabase.from("invoices").select("zatca_icv").eq("id", id).single();
+  if (existing?.zatca_icv != null) {
+    return { ok: false, error: "لا يمكن حذف فاتورة مُعتمدة لدى الزكاة — أنشئ إشعارًا دائنًا للتصحيح." };
+  }
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "invoices", p_id: id });
   if (error) return { ok: false, error: error.message };
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/finance");
   return { ok: true };
 }
 
