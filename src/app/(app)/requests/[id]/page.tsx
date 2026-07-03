@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, FlaskConical, BadgeCheck } from "lucide-react";
+import { Pencil, FlaskConical, BadgeCheck, Receipt } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -14,11 +14,13 @@ import {
   REQUEST_STATUS_AR, REQUEST_STATUS_TONE, REQUEST_PRIORITY_AR, PRIORITY_TONE,
   SAMPLE_TYPE_AR, SAMPLE_STATUS_AR,
   CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE,
+  TEST_KEY_AR, type TestKey,
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { RequestForm } from "../request-form";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
+import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
 
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,6 +28,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const canEdit = ctx?.can("requests.edit") ?? false;
   const canApprove = ctx?.can("reports.approve") ?? false;
   const canReport = ctx?.can("reports.edit") ?? false;
+  const canInvoice = ctx?.can("finance.manage") ?? false;
 
   const supabase = await createClient();
   const { data: request } = await supabase
@@ -38,7 +41,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const client = (request as typeof request & { clients: { id: string; name_ar: string; code: string } | null }).clients;
   const project = (request as typeof request & { projects: { id: string; name_ar: string; code: string } | null }).projects;
 
-  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: employeeRows }, { data: cert }] = await Promise.all([
+  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: employeeRows }, { data: cert }, { data: tests }, { data: linkedInvoices }] = await Promise.all([
     request.assigned_to
       ? supabase.from("employees").select("full_name").eq("id", request.assigned_to).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -53,10 +56,24 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       .order("issued_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // Billable tests + any invoice already tied to this request (finance-only; RLS returns [] for others).
+    supabase.from("tests").select("test_key, standard").eq("request_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("invoices").select("invoice_number").eq("service_request_id", id).is("deleted_at", null),
   ]);
 
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
   const employees = (employeeRows ?? []).map((e) => ({ id: e.id, label: e.full_name }));
+
+  // Pre-fill invoice line items from the request's tests — one line per test, Arabic name + method,
+  // test_key carried for traceability, price left blank for the accountant (no price catalog is assumed).
+  const billItems = (tests ?? []).map((t) => ({
+    description: `${TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}${t.standard ? ` — ${t.standard}` : ""}`,
+    test_key: t.test_key,
+    quantity: 1,
+    unit_price: 0,
+    vat_rate: 15,
+  }));
+  const alreadyInvoiced = (linkedInvoices ?? []).map((i) => i.invoice_number).filter(Boolean);
 
   return (
     <div>
@@ -67,6 +84,19 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         backLabel="كل الطلبات"
       >
         {canReport && <CreateReportButton input={{ mode: "study", requestId: id }} label="إنشاء دراسة تربة" variant="gold" />}
+        {canInvoice && billItems.length > 0 && (
+          <InvoiceFormDialog
+            clientId={request.client_id}
+            serviceRequestId={id}
+            initialItems={billItems}
+            headerNote={
+              alreadyInvoiced.length > 0
+                ? `لهذا الطلب فاتورة مرتبطة بالفعل (${alreadyInvoiced.join("، ")}). تأكّد قبل إنشاء فاتورة جديدة.`
+                : undefined
+            }
+            trigger={<Button variant="outline"><Receipt className="h-4 w-4" /> أنشئ فاتورة</Button>}
+          />
+        )}
         {canEdit && (
           <RequestForm
             mode="edit"

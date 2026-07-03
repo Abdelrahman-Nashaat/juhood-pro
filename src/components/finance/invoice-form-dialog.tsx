@@ -12,7 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatSAR } from "@/lib/utils";
 import { createInvoiceAction, updateInvoiceAction } from "@/lib/actions/finance";
 
-type LineRow = { description: string; quantity: string; unit_price: string; vat_rate: string };
+// test_key is carried invisibly on auto-populated rows (from a service request's tests) so the
+// invoice_items → tests traceability survives to the DB; it is never shown as an editable field.
+type LineRow = { description: string; test_key?: string; quantity: string; unit_price: string; vat_rate: string };
 const EMPTY_ROW: LineRow = { description: "", quantity: "1", unit_price: "", vat_rate: "15" };
 
 export type InvoiceEditorInvoice = {
@@ -29,14 +31,18 @@ export type InvoiceEditorInvoice = {
  * drafts (the server also enforces it — issued invoices are immutable).
  */
 export function InvoiceFormDialog({
-  clientId, clients, requests = [], mode = "create", invoice, initialItems, trigger,
+  clientId, clients, requests = [], mode = "create", invoice, initialItems, serviceRequestId, headerNote, trigger,
 }: {
   clientId?: string;
   clients?: { id: string; name: string }[];
   requests?: { id: string; serial: string | null; title: string | null }[];
   mode?: "create" | "edit";
   invoice?: InvoiceEditorInvoice;
-  initialItems?: { description: string; quantity: number; unit_price: number; vat_rate: number }[];
+  initialItems?: { description: string; test_key?: string; quantity: number; unit_price: number; vat_rate: number }[];
+  /** When set (e.g. "invoice this request"), the new invoice is linked to this request automatically. */
+  serviceRequestId?: string;
+  /** Optional notice rendered at the top of the dialog (e.g. "this request is already invoiced"). */
+  headerNote?: React.ReactNode;
   trigger?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -47,10 +53,10 @@ export function InvoiceFormDialog({
   const [invoiceType, setInvoiceType] = React.useState<"standard" | "simplified">(invoice?.invoice_type ?? "standard");
   const [supplyDate, setSupplyDate] = React.useState(invoice?.supply_date ?? "");
   const [dueDate, setDueDate] = React.useState(invoice?.due_date ?? "");
-  const [requestId, setRequestId] = React.useState<string>("");
+  const [requestId, setRequestId] = React.useState<string>(serviceRequestId ?? "");
   const [rows, setRows] = React.useState<LineRow[]>(
     initialItems?.length
-      ? initialItems.map((it) => ({ description: it.description, quantity: String(it.quantity), unit_price: String(it.unit_price), vat_rate: String(it.vat_rate) }))
+      ? initialItems.map((it) => ({ description: it.description, test_key: it.test_key, quantity: String(it.quantity), unit_price: String(it.unit_price), vat_rate: String(it.vat_rate) }))
       : [{ ...EMPTY_ROW }],
   );
 
@@ -62,14 +68,14 @@ export function InvoiceFormDialog({
   }
 
   function reset() {
-    setRows([{ ...EMPTY_ROW }]); setSupplyDate(""); setDueDate(""); setRequestId("");
+    setRows([{ ...EMPTY_ROW }]); setSupplyDate(""); setDueDate(""); setRequestId(serviceRequestId ?? "");
     if (!clientId) setClient("");
   }
 
   function submit() {
     const items = rows
       .filter((r) => r.description.trim())
-      .map((r) => ({ description: r.description, quantity: Number(r.quantity) || 1, unit_price: Number(r.unit_price) || 0, vat_rate: Number(r.vat_rate) || 15, discount: 0 }));
+      .map((r) => ({ description: r.description, test_key: r.test_key, quantity: Number(r.quantity) || 1, unit_price: Number(r.unit_price) || 0, vat_rate: Number(r.vat_rate) || 15, discount: 0 }));
     if (!client) return toast.error("اختر العميل");
     if (items.length === 0) return toast.error("أضف بندًا واحدًا على الأقل");
 
@@ -100,6 +106,10 @@ export function InvoiceFormDialog({
           <DialogTitle>{mode === "edit" ? "تعديل الفاتورة" : "فاتورة جديدة"}</DialogTitle>
           <DialogDescription>أضف بنود الخدمات. تُحسب الضريبة والإجمالي تلقائيًا. تُحفظ كمسودة حتى الاعتماد لدى الزكاة.</DialogDescription>
         </DialogHeader>
+
+        {headerNote && (
+          <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">{headerNote}</div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {clients && (
