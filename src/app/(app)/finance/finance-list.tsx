@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Receipt, Wallet, CalendarClock, AlertTriangle, Search } from "lucide-react";
+import { Receipt, Wallet, CalendarClock, AlertTriangle, Search, BarChart3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +60,12 @@ export function FinanceList({
           <h1 className="font-display text-2xl font-bold text-navy">الفوترة والمحاسبة</h1>
           <p className="text-sm text-muted-foreground">الفواتير الضريبية والمبسطة، الاعتماد لدى هيئة الزكاة والضريبة، والمدفوعات.</p>
         </div>
-        {canManage && <InvoiceFormDialog clients={clients} />}
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/finance/reports"><BarChart3 className="h-4 w-4" /> التقارير المالية</Link>
+          </Button>
+          {canManage && <InvoiceFormDialog clients={clients} />}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
