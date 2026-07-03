@@ -239,6 +239,14 @@ export async function resubmitInvoiceCore(invoiceId: string): Promise<IssueResul
   return { ok: outcome.state === "success", invoiceId, zatcaStatus, outcome };
 }
 
+/** Extract the QR TLV (base64) from the QR AdditionalDocumentReference of a UBL invoice. */
+function extractQrFromXml(xml: string): string | null {
+  const m = xml.match(
+    /<cac:AdditionalDocumentReference>\s*<cbc:ID>QR<\/cbc:ID>[\s\S]*?<cbc:EmbeddedDocumentBinaryObject[^>]*>([\s\S]*?)<\/cbc:EmbeddedDocumentBinaryObject>/,
+  );
+  return m?.[1]?.trim() ?? null;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function recordSubmission(admin: any, a: {
   invoiceId: string; egsId: string; env: ZatcaEnv; outcome: SubmissionOutcome; requestXml: string; zatcaStatus: string;
@@ -256,11 +264,19 @@ async function recordSubmission(admin: any, a: {
     request_xml: a.requestXml, response_json: "response" in o ? o.response ?? null : null,
     cleared_xml: clearedXml, status: a.zatcaStatus, http_status: httpStatus, error_summary: errorSummary,
   });
-  await admin
-    .from("invoices")
-    .update({
-      zatca_status: a.zatcaStatus,
-      zatca_cleared_at: a.zatcaStatus === "cleared" || a.zatcaStatus === "reported" ? new Date().toISOString() : null,
-    })
-    .eq("id", a.invoiceId);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const invUpdate: Record<string, any> = {
+    zatca_status: a.zatcaStatus,
+    zatca_cleared_at: a.zatcaStatus === "cleared" || a.zatcaStatus === "reported" ? new Date().toISOString() : null,
+  };
+  // Standard clearance returns a ZATCA-stamped document whose QR is re-generated (verified: it
+  // differs from ours). That cleared doc + its QR are the buyer-facing authoritative artifacts,
+  // so persist them. (The chain's zatca_hash stays OUR hash — it is the next invoice's PIH.)
+  if (o.state === "success" && o.kind === "clearance" && clearedXml) {
+    invUpdate.zatca_xml = clearedXml;
+    const q = extractQrFromXml(clearedXml);
+    if (q) invUpdate.zatca_qr = q;
+  }
+  await admin.from("invoices").update(invUpdate).eq("id", a.invoiceId);
 }
