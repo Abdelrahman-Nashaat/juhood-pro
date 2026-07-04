@@ -1,8 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldCheck, HardHat, FlaskConical, Calculator, ChevronDown } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { demoLogin, type DemoRole } from "@/lib/actions/auth";
+
+const DEMO_ROLES: { role: DemoRole; label: string; desc: string; icon: React.ReactNode }[] = [
+  { role: "manager", label: "مدير", desc: "صلاحيات كاملة", icon: <ShieldCheck className="h-5 w-5" /> },
+  { role: "engineer", label: "مهندس", desc: "اعتماد وشهادات", icon: <HardHat className="h-5 w-5" /> },
+  { role: "technician", label: "فني", desc: "إدخال الاختبارات", icon: <FlaskConical className="h-5 w-5" /> },
+  { role: "accountant", label: "محاسب", desc: "الفوترة والمدفوعات", icon: <Calculator className="h-5 w-5" /> },
+];
 
 export default function LoginForm() {
   const router = useRouter();
@@ -10,6 +19,17 @@ export default function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [showForm, setShowForm] = useState(false);
+
+  function pickRole(role: DemoRole) {
+    setError(null);
+    startTransition(async () => {
+      const res = await demoLogin(role);
+      // on success the server action redirects; only a failure returns here
+      if (res?.error) setError(res.error);
+    });
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,54 +50,76 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <label htmlFor="email" className="text-sm font-medium text-navy">
-          البريد الإلكتروني
-        </label>
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          dir="ltr"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded-lg border border-navy/15 bg-white px-4 py-2.5 text-left text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30"
-          placeholder="name@jpro.sa"
-        />
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <label htmlFor="password" className="text-sm font-medium text-navy">
-          كلمة المرور
-        </label>
-        <input
-          id="password"
-          type="password"
-          required
-          autoComplete="current-password"
-          dir="ltr"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded-lg border border-navy/15 bg-white px-4 py-2.5 text-left text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30"
-          placeholder="••••••••"
-        />
+    <div className="flex flex-col gap-5">
+      {/* ── Quick demo access by role (Eng. Hamza's preview) ── */}
+      <div className="flex flex-col gap-3">
+        <p className="text-center text-sm font-medium text-navy">اختر دورك للدخول للعرض التجريبي</p>
+        <div className="grid grid-cols-2 gap-3">
+          {DEMO_ROLES.map((r) => (
+            <button
+              key={r.role}
+              type="button"
+              onClick={() => pickRole(r.role)}
+              disabled={pending}
+              className="flex flex-col items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-4 text-center transition hover:border-gold hover:bg-gold/5 hover:shadow-sm disabled:opacity-60"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy/5 text-gold-600">{r.icon}</span>
+              <span className="text-sm font-semibold text-navy">{r.label}</span>
+              <span className="text-[11px] text-muted-foreground">{r.desc}</span>
+            </button>
+          ))}
+        </div>
+        {pending && <p className="text-center text-xs text-muted-foreground">جارٍ الدخول…</p>}
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-700">
-          {error}
-        </p>
+        <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-700">{error}</p>
       )}
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="mt-1 rounded-lg bg-navy px-4 py-3 font-semibold text-white transition hover:bg-navy-700 disabled:opacity-60"
-      >
-        {loading ? "جارٍ الدخول…" : "تسجيل الدخول"}
-      </button>
-    </form>
+      {/* ── Divider ── */}
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-navy/10" />
+        <span>أو</span>
+        <span className="h-px flex-1 bg-navy/10" />
+      </div>
+
+      {/* ── Normal email/password login (kept for real accounts) ── */}
+      {!showForm ? (
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-navy/15 px-4 py-2.5 text-sm font-medium text-navy transition hover:bg-navy/5"
+        >
+          تسجيل الدخول بالبريد وكلمة المرور <ChevronDown className="h-4 w-4" />
+        </button>
+      ) : (
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="email" className="text-sm font-medium text-navy">البريد الإلكتروني</label>
+            <input
+              id="email" type="email" required autoComplete="email" dir="ltr"
+              value={email} onChange={(e) => setEmail(e.target.value)}
+              className="rounded-lg border border-navy/15 bg-white px-4 py-2.5 text-left text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30"
+              placeholder="name@jpro.sa"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="password" className="text-sm font-medium text-navy">كلمة المرور</label>
+            <input
+              id="password" type="password" required autoComplete="current-password" dir="ltr"
+              value={password} onChange={(e) => setPassword(e.target.value)}
+              className="rounded-lg border border-navy/15 bg-white px-4 py-2.5 text-left text-navy outline-none transition focus:border-gold focus:ring-2 focus:ring-gold/30"
+              placeholder="••••••••"
+            />
+          </div>
+          <button
+            type="submit" disabled={loading}
+            className="mt-1 rounded-lg bg-navy px-4 py-3 font-semibold text-white transition hover:bg-navy-700 disabled:opacity-60"
+          >
+            {loading ? "جارٍ الدخول…" : "تسجيل الدخول"}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
