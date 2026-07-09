@@ -129,7 +129,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
           <a href={`/reports/${id}/export/docx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Word</a>
           <a href={`/reports/${id}/export/xlsx`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">تصدير Excel</a>
           {canApprove && <ReportApprovalActions reportId={id} status={report.status as ReportStatus} certId={cert?.id ?? null} />}
-          <PrintButton />
+          <PrintButton reportId={id} />
         </div>
       </div>
 

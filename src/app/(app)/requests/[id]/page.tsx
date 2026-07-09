@@ -21,6 +21,7 @@ import { RequestForm } from "../request-form";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
 import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
+import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -60,6 +61,10 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     supabase.from("tests").select("test_key, standard").eq("request_id", id).is("deleted_at", null).order("created_at"),
     supabase.from("invoices").select("invoice_number").eq("service_request_id", id).is("deleted_at", null),
   ]);
+  const { data: attachments } = await supabase
+    .from("attachments").select("id, name, doc_type, mime_type, size_bytes, created_at")
+    .eq("entity_type", "service_request").eq("entity_id", id).is("deleted_at", null)
+    .order("created_at", { ascending: false });
 
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
   const employees = (employeeRows ?? []).map((e) => ({ id: e.id, label: e.full_name }));
@@ -196,6 +201,17 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           )}
         </CardContent>
       </Card>
+
+      {/* Archive: field sheets, site photos, correspondence for this request (spec §4) */}
+      <div className="mt-5">
+        <AttachmentsCard
+          entityType="service_request"
+          entityId={id}
+          items={(attachments ?? []) as AttachmentItem[]}
+          revalidate={`/requests/${id}`}
+          title="أرشيف الطلب (كشوف حقلية ومستندات)"
+        />
+      </div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { IssueTestCertButton } from "./issue-test-cert-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
 import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
 import { calibrationStatus } from "@/lib/equipment";
+import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -85,7 +86,14 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
     .eq("test_id", id);
   const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
 
+  const { data: attachments } = await supabase
+    .from("attachments").select("id, name, doc_type, mime_type, size_bytes, created_at")
+    .eq("entity_type", "test").eq("entity_id", id).is("deleted_at", null)
+    .order("created_at", { ascending: false });
+
   // Proctor references (for the cross-test MDD snapshot in field density / CBR).
+  // Only APPROVED, curve-valid proctors qualify: an RC verdict certified on the certificate
+  // must never rest on an unreviewed test or a Tier-B (invalid-peak) MDD estimate.
   const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
   const proctorRefs = needsProctorRef
     ? (
@@ -93,16 +101,16 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
           .from("tests")
           .select("id, computed, samples(code)")
           .eq("test_key", "proctor")
-          .in("status", ["completed", "reviewed", "approved"])
+          .eq("status", "approved")
           .is("deleted_at", null)
           .order("created_at", { ascending: false })
           .limit(50)).data ?? []
       )
         .map((t) => {
-          const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null };
+          const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; curveValid?: boolean };
           const code = (t as typeof t & { samples: { code: string } | null }).samples?.code;
           const mdd = c.mdd_corrected ?? c.mdd;
-          return mdd ? { id: t.id, label: code ?? t.id.slice(0, 8), mdd } : null;
+          return mdd && c.curveValid === true ? { id: t.id, label: code ?? t.id.slice(0, 8), mdd } : null;
         })
         .filter((x): x is { id: string; label: string; mdd: number } => x !== null)
     : [];
@@ -221,6 +229,15 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
               readOnly={!editable}
             />
           )}
+
+          {/* Archive: test photos + field sheets (approved prototype's «صور الاختبار») */}
+          <AttachmentsCard
+            entityType="test"
+            entityId={test.id}
+            items={(attachments ?? []) as AttachmentItem[]}
+            revalidate={`/tests/${test.id}`}
+            title="صور الاختبار ومرفقاته"
+          />
 
           {reviewable && <ReviewActions testId={test.id} />}
 

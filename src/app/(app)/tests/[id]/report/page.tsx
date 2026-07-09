@@ -89,7 +89,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         {/* Header */}
         <div className="flex items-center justify-between border-b-2 border-navy pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-gold/70 font-display text-base font-bold text-gold">JP</div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
             <div>
               <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
               <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>

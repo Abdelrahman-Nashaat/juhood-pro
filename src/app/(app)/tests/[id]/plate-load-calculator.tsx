@@ -13,14 +13,32 @@ import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
 import { EChart } from "@/components/charts/echart";
 import { runTestCalc } from "@/lib/tests/run";
-import { plateLoadChartOption } from "@/lib/tests/plate_load/chart";
+import { plateLoadChartOption, plateLoadKsChartOption, plateLoadTimeChartOption } from "@/lib/tests/plate_load/chart";
 import { saveTestResultAction } from "@/lib/actions/tests";
 import type { StandardOption } from "@/lib/tests/types";
 
 const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
 const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
-type Row = { load_kN: string; settlement_mm: string };
-type RawShape = Record<string, unknown> & { plate_shape?: "circular" | "square"; soil_type?: "cohesionless" | "cohesive"; ultimate_method?: "settlement_criterion" | "manual"; stages?: { load_kN?: number; settlement_mm?: number }[] };
+
+type StageRow = { load: string; g: string[]; settlement: string };
+type TimeRow = { stage: string; t_min: string; s_mm: string };
+type RawStage = { load_kN?: number | null; ring_div?: number | null; settlement_mm?: number | null; gauge_readings_mm?: (number | null)[] | null; time_settlement?: { t_min: number; s_mm: number }[] | null };
+type RawShape = Record<string, unknown> & {
+  plate_shape?: "circular" | "square"; soil_type?: "cohesionless" | "cohesive";
+  ultimate_method?: "settlement_criterion" | "manual"; procedure?: "slow" | "quick";
+  gauge_count?: number | null; ring_factor_kN_per_div?: number | null; ring_capacity_kN?: number | null;
+  stages?: RawStage[]; unload_stages?: RawStage[] | null;
+};
+
+const emptyStage = (): StageRow => ({ load: "", g: ["", "", "", ""], settlement: "" });
+
+function stageFromRaw(s: RawStage): StageRow {
+  return {
+    load: numStr(s.ring_div ?? s.load_kN),
+    g: [0, 1, 2, 3].map((i) => numStr(s.gauge_readings_mm?.[i])),
+    settlement: numStr(s.settlement_mm),
+  };
+}
 
 export function PlateLoadCalculator({ testId, standard, standards, initialRaw, readOnly }: {
   testId: string; standard: string; standards: StandardOption[]; initialRaw: Record<string, unknown>; readOnly: boolean;
@@ -31,30 +49,78 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
   const [shape, setShape] = React.useState<"circular" | "square">(init.plate_shape ?? "circular");
   const [soil, setSoil] = React.useState<"cohesionless" | "cohesive">(init.soil_type ?? "cohesionless");
   const [ultMethod, setUltMethod] = React.useState<"settlement_criterion" | "manual">(init.ultimate_method ?? "settlement_criterion");
+  const [procedure, setProcedure] = React.useState<"slow" | "quick">(init.procedure ?? "quick");
+  const [gaugeCount, setGaugeCount] = React.useState<string>(String(init.gauge_count ?? (init.stages?.some((s) => s.gauge_readings_mm?.length) ? (init.stages.find((s) => s.gauge_readings_mm?.length)?.gauge_readings_mm?.length ?? 1) : 1)));
+  const [loadMode, setLoadMode] = React.useState<"load" | "ring">(init.ring_factor_kN_per_div != null ? "ring" : "load");
+  const [ringFactor, setRingFactor] = React.useState(numStr(init.ring_factor_kN_per_div));
+  const [ringCapacity, setRingCapacity] = React.useState(numStr(init.ring_capacity_kN));
   const [g, setG] = React.useState<Record<string, string>>({
     plate_size_m: numStr((init.plate_size_m as number) ?? 0.3), fs: numStr((init.fs as number) ?? 2.5),
     ref_settlement_mm: numStr((init.ref_settlement_mm as number) ?? 1.25), foundation_width_m: numStr(init.foundation_width_m as number),
     design_pressure_kpa: numStr(init.design_pressure_kpa as number), design_settlement_mm: numStr(init.design_settlement_mm as number),
     failure_settlement_fraction: numStr((init.failure_settlement_fraction as number) ?? 0.1), q_ult_manual_kpa: numStr(init.q_ult_manual_kpa as number),
   });
-  const [rows, setRows] = React.useState<Row[]>(
-    init.stages?.length ? init.stages.map((s) => ({ load_kN: numStr(s.load_kN), settlement_mm: numStr(s.settlement_mm) })) : [{ load_kN: "", settlement_mm: "" }, { load_kN: "", settlement_mm: "" }, { load_kN: "", settlement_mm: "" }],
+  const [rows, setRows] = React.useState<StageRow[]>(
+    init.stages?.length ? init.stages.map(stageFromRaw) : [emptyStage(), emptyStage(), emptyStage()],
   );
+  const [unloadOn, setUnloadOn] = React.useState(!!init.unload_stages?.length);
+  const [unloadRows, setUnloadRows] = React.useState<StageRow[]>(
+    init.unload_stages?.length ? init.unload_stages.map(stageFromRaw) : [emptyStage(), emptyStage()],
+  );
+  const [timeRows, setTimeRows] = React.useState<TimeRow[]>(
+    init.stages?.flatMap((s, i) => (s.time_settlement ?? []).map((t) => ({ stage: String(i + 1), t_min: numStr(t.t_min), s_mm: numStr(t.s_mm) }))) ?? [],
+  );
+  const [chartTab, setChartTab] = React.useState<"qs" | "ks" | "time">("qs");
   const [pending, start] = React.useTransition();
   const set = (k: string, v: string) => setG((p) => ({ ...p, [k]: v }));
 
+  const gaugeN = Math.min(4, Math.max(1, Number(gaugeCount) || 1));
+  const ringF = num(ringFactor);
+
+  const buildStage = (r: StageRow, timeFor?: { t_min: number; s_mm: number }[]): RawStage | null => {
+    const loadV = num(r.load);
+    if (loadV === undefined) return null;
+    const base: RawStage = loadMode === "ring" ? { ring_div: loadV } : { load_kN: loadV };
+    if (gaugeN === 1) {
+      const s = num(r.settlement);
+      if (s === undefined) return null;
+      base.settlement_mm = s;
+    } else {
+      const reads = r.g.slice(0, gaugeN).map((x) => num(x) ?? null);
+      if (!reads.some((x) => x != null)) return null;
+      base.gauge_readings_mm = reads;
+    }
+    if (timeFor?.length) base.time_settlement = timeFor;
+    return base;
+  };
+
+  // Group time readings by their (1-based) stage index BEFORE filtering incomplete stages.
+  const timeByStage = new Map<number, { t_min: number; s_mm: number }[]>();
+  for (const t of timeRows) {
+    const si = Number(t.stage), tm = num(t.t_min), sm = num(t.s_mm);
+    if (!Number.isInteger(si) || si < 1 || tm === undefined || sm === undefined) continue;
+    const arr = timeByStage.get(si) ?? [];
+    arr.push({ t_min: tm, s_mm: sm });
+    timeByStage.set(si, arr);
+  }
+
   const raw: RawShape = {
     standard: std, plate_shape: shape, plate_size_m: num(g.plate_size_m) ?? 0.3, fs: num(g.fs) ?? 2.5,
+    procedure, gauge_count: gaugeN,
+    ring_factor_kN_per_div: loadMode === "ring" ? ringF ?? null : null,
+    ring_capacity_kN: loadMode === "ring" ? num(ringCapacity) ?? null : null,
     ref_settlement_mm: num(g.ref_settlement_mm) ?? 1.25, soil_type: soil,
     foundation_width_m: num(g.foundation_width_m) ?? null, design_pressure_kpa: num(g.design_pressure_kpa) ?? null,
     design_settlement_mm: num(g.design_settlement_mm) ?? null, ultimate_method: ultMethod,
     failure_settlement_fraction: num(g.failure_settlement_fraction) ?? 0.1, q_ult_manual_kpa: num(g.q_ult_manual_kpa) ?? null,
-    stages: rows.map((r) => ({ load_kN: num(r.load_kN), settlement_mm: num(r.settlement_mm) })).filter((s) => s.load_kN !== undefined && s.settlement_mm !== undefined),
+    stages: rows.map((r, i) => buildStage(r, procedure === "slow" ? timeByStage.get(i + 1) : undefined)).filter((s): s is RawStage => s !== null),
+    unload_stages: unloadOn ? unloadRows.map((r) => buildStage(r)).filter((s): s is RawStage => s !== null) : null,
   };
   const run = runTestCalc("plate_load", raw);
   const result = run.ok ? run.result : null;
   const hasErrors = result ? result.gates.some((x) => x.severity === "error" && !x.passed) : true;
-  const chartOption = result ? plateLoadChartOption(result.summary as Parameters<typeof plateLoadChartOption>[0]) : null;
+  const summary = result ? (result.summary as Parameters<typeof plateLoadChartOption>[0] & { time_series?: unknown[] }) : null;
+  const hasTime = !!summary?.time_series?.length;
 
   function save(finalize: boolean) {
     start(async () => {
@@ -62,6 +128,46 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
       if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); } else toast.error(res.error);
     });
   }
+
+  const meanOf = (r: StageRow) => {
+    const reads = r.g.slice(0, gaugeN).map((x) => num(x)).filter((x): x is number => x !== undefined);
+    return reads.length ? (reads.reduce((a, b) => a + b, 0) / reads.length).toFixed(2) : "—";
+  };
+
+  const stageTable = (list: StageRow[], setList: React.Dispatch<React.SetStateAction<StageRow[]>>, minRows: number) => (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[320px] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted-foreground">
+            <th className="p-2 text-start font-medium">{loadMode === "ring" ? "قراءة الحلقة (قسم)" : "الحمل (kN)"}</th>
+            {gaugeN === 1
+              ? <th className="p-2 text-start font-medium">الهبوط (مم)</th>
+              : Array.from({ length: gaugeN }, (_, gi) => <th key={gi} className="p-2 text-start font-medium">G{gi + 1} (مم)</th>)}
+            {gaugeN > 1 && <th className="p-2 text-start font-medium">المتوسط (مم)</th>}
+            <th className="p-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((r, i) => (
+            <tr key={i} className="border-b border-border/50">
+              <td className="p-1.5"><Input type="number" dir="ltr" value={r.load} onChange={(e) => setList((rs) => rs.map((x, idx) => idx === i ? { ...x, load: e.target.value } : x))} disabled={readOnly} /></td>
+              {gaugeN === 1 ? (
+                <td className="p-1.5"><Input type="number" dir="ltr" value={r.settlement} onChange={(e) => setList((rs) => rs.map((x, idx) => idx === i ? { ...x, settlement: e.target.value } : x))} disabled={readOnly} /></td>
+              ) : (
+                Array.from({ length: gaugeN }, (_, gi) => (
+                  <td key={gi} className="p-1.5">
+                    <Input type="number" dir="ltr" value={r.g[gi] ?? ""} onChange={(e) => setList((rs) => rs.map((x, idx) => idx === i ? { ...x, g: x.g.map((gv, gvi) => gvi === gi ? e.target.value : gv) } : x))} disabled={readOnly} />
+                  </td>
+                ))
+              )}
+              {gaugeN > 1 && <td className="p-1.5 font-mono text-xs text-muted-foreground" dir="ltr">{meanOf(r)}</td>}
+              <td className="p-1.5 text-center">{!readOnly && list.length > minRows && <button type="button" onClick={() => setList((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <>
@@ -82,6 +188,24 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
               <Label>نوع التربة</Label>
               <Select value={soil} onValueChange={(v) => setSoil(v as "cohesionless" | "cohesive")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="cohesionless">غير متماسكة (رمل)</SelectItem><SelectItem value="cohesive">متماسكة (طين)</SelectItem></SelectContent></Select>
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>الإجراء</Label>
+              <Select value={procedure} onValueChange={(v) => setProcedure(v as "slow" | "quick")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="quick">سريع</SelectItem><SelectItem value="slow">بطيء (حمل مثبّت + قراءات زمن)</SelectItem></SelectContent></Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>عدد مقاييس الهبوط</Label>
+              <Select value={gaugeCount} onValueChange={setGaugeCount} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["1", "2", "3", "4"].map((n) => <SelectItem key={n} value={n}>{n === "1" ? "مقياس واحد (متوسط جاهز)" : `${n} مقاييس`}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>طريقة إدخال الحمل</Label>
+              <Select value={loadMode} onValueChange={(v) => setLoadMode(v as "load" | "ring")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="load">حمل مباشر (kN)</SelectItem><SelectItem value="ring">قراءة حلقة / خلية تحميل</SelectItem></SelectContent></Select>
+            </div>
+            {loadMode === "ring" && (
+              <>
+                <FieldN label="معامل الحلقة (kN/قسم)" value={ringFactor} onChange={setRingFactor} readOnly={readOnly} />
+                <FieldN label="سعة الحلقة/الخلية (kN)" value={ringCapacity} onChange={setRingCapacity} readOnly={readOnly} />
+              </>
+            )}
             <FieldN label="عامل الأمان FS" value={g.fs} onChange={(v) => set("fs", v)} readOnly={readOnly} />
             <FieldN label="الهبوط المرجعي Ks (مم)" value={g.ref_settlement_mm} onChange={(v) => set("ref_settlement_mm", v)} readOnly={readOnly} />
             <FieldN label="عرض الأساس Bf (m)" value={g.foundation_width_m} onChange={(v) => set("foundation_width_m", v)} readOnly={readOnly} />
@@ -98,35 +222,94 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
             )}
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[320px] border-collapse text-sm">
-              <thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="p-2 text-start font-medium">الحمل (kN)</th><th className="p-2 text-start font-medium">الهبوط (مم)</th><th className="p-2"></th></tr></thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.load_kN} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, load_kN: e.target.value } : x))} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.settlement_mm} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, settlement_mm: e.target.value } : x))} disabled={readOnly} /></td>
-                    <td className="p-1.5 text-center">{!readOnly && rows.length > 2 && <button type="button" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <p className="text-xs font-semibold text-navy">مراحل التحميل</p>
+          {stageTable(rows, setRows, 2)}
           {!readOnly && (
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, { load_kN: "", settlement_mm: "" }])}><Plus className="h-4 w-4" /> مرحلة</Button>
-              <div className="ms-auto flex gap-2">
-                <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
-                <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setRows((rs) => [...rs, emptyStage()])}><Plus className="h-4 w-4" /> مرحلة تحميل</Button>
+          )}
+
+          {/* Unloading cycle (elastic/permanent settlement) */}
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input type="checkbox" checked={unloadOn} onChange={(e) => setUnloadOn(e.target.checked)} disabled={readOnly} />
+            تسجيل دورة رفع الحمل (الهبوط المرن/الدائم)
+          </label>
+          {unloadOn && (
+            <>
+              <p className="text-xs text-muted-foreground">أدخل مراحل الرفع تنازليًا حتى الحمل صفر — القراءة الأخيرة تحدد الهبوط الدائم.</p>
+              {stageTable(unloadRows, setUnloadRows, 1)}
+              {!readOnly && (
+                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setUnloadRows((rs) => [...rs, emptyStage()])}><Plus className="h-4 w-4" /> مرحلة رفع</Button>
+              )}
+            </>
+          )}
+
+          {/* Settlement–time readings (slow procedure) */}
+          {procedure === "slow" && (
+            <>
+              <p className="text-xs font-semibold text-navy">قراءات الهبوط–الزمن (لكل مرحلة)</p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[320px] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-xs text-muted-foreground">
+                      <th className="p-2 text-start font-medium">رقم المرحلة</th>
+                      <th className="p-2 text-start font-medium">الزمن (دقيقة)</th>
+                      <th className="p-2 text-start font-medium">الهبوط (مم)</th>
+                      <th className="p-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {timeRows.map((r, i) => (
+                      <tr key={i} className="border-b border-border/50">
+                        <td className="p-1.5"><Input type="number" dir="ltr" min={1} max={rows.length} value={r.stage} onChange={(e) => setTimeRows((rs) => rs.map((x, idx) => idx === i ? { ...x, stage: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.t_min} onChange={(e) => setTimeRows((rs) => rs.map((x, idx) => idx === i ? { ...x, t_min: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.s_mm} onChange={(e) => setTimeRows((rs) => rs.map((x, idx) => idx === i ? { ...x, s_mm: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5 text-center">{!readOnly && <button type="button" onClick={() => setTimeRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                      </tr>
+                    ))}
+                    {timeRows.length === 0 && <tr><td colSpan={4} className="p-3 text-center text-xs text-muted-foreground">لا قراءات زمن بعد.</td></tr>}
+                  </tbody>
+                </table>
               </div>
+              {!readOnly && (
+                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setTimeRows((rs) => [...rs, { stage: "1", t_min: "", s_mm: "" }])}><Plus className="h-4 w-4" /> قراءة زمن</Button>
+              )}
+            </>
+          )}
+
+          {!readOnly && (
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
+              <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
             </div>
           )}
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>النتائج ومنحنى الحمل–الهبوط</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>النتائج والمنحنيات</CardTitle>
+          {result && (
+            <div className="flex gap-1.5">
+              {([["qs", "الحمل–الهبوط"], ["ks", "توزيع Ks"], ...(hasTime ? [["time", "هبوط–زمن"] as const] : [])] as [string, string][]).map(([k, label]) => (
+                <button
+                  key={k} type="button" onClick={() => setChartTab(k as typeof chartTab)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${chartTab === k ? "bg-navy text-gold" : "border border-border text-navy hover:bg-muted"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {result ? (<><ResultsGrid fields={result.fields} />{chartOption && <EChart option={chartOption} />}<ValidityGates gates={result.gates} /></>) : (
+          {result && summary ? (
+            <>
+              <ResultsGrid fields={result.fields} />
+              {chartTab === "qs" && <EChart option={plateLoadChartOption(summary)} />}
+              {chartTab === "ks" && <EChart option={plateLoadKsChartOption(summary)} />}
+              {chartTab === "time" && hasTime && <EChart option={plateLoadTimeChartOption(summary)} />}
+              <ValidityGates gates={result.gates} />
+            </>
+          ) : (
             <p className="text-sm text-muted-foreground">أدخل مراحل التحميل والهبوط لعرض المنحنى والنتائج.</p>
           )}
         </CardContent>

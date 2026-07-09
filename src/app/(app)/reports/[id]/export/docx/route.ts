@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import HTMLtoDOCX from "@turbodocx/html-to-docx";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { calibrationStatus } from "@/lib/equipment";
 import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
@@ -101,6 +102,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       : Buffer.from(await (out as Blob).arrayBuffer());
   // turbodocx omits table-level w:bidiVisual → inject it so Arabic table columns lay out RTL.
   const buf = await fixDocxRtlTables(raw);
+
+  // Distribution traceability (spec §4: log who exported which report). Best-effort —
+  // the download must not fail on an audit hiccup; audit_log accepts service-role writes only.
+  try {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "report_export_docx", entity_type: "reports", entity_id: id,
+      summary: `تصدير Word — ${report.serial ?? report.title}`,
+    });
+  } catch { /* ignore */ }
 
   const fileName = `JuhoodPro_${report.serial ?? id.slice(0, 8)}.docx`;
   return new NextResponse(buf as unknown as BodyInit, {

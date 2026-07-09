@@ -42,62 +42,83 @@ export function ReportDocument({ model }: { model: ReportModel }) {
 
   return (
     <div id="report" className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
-      {/* Running header (logo + company) */}
-      <div className="report-header flex items-center justify-between border-b-2 border-navy pb-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-gold/70 font-display text-base font-bold text-gold">JP</div>
-          <div>
-            <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
-            <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
-            <p className="text-[10px] font-semibold text-gold-600">مختبر اختبارات التربة والمواد</p>
-          </div>
-        </div>
-        <div className="text-end text-[11px] text-muted-foreground">
-          <p>{co.phone ?? "+966 55 929 9897"}</p>
-          <p dir="ltr">{co.website ?? "jpro.sa"}</p>
-          <p>{co.address ?? "الدمام، السعودية"}</p>
-        </div>
-      </div>
+      {/* Single-column layout table: browsers repeat <thead>/<tfoot> at the top/bottom of EVERY
+          printed page, which is what puts the branded header + serial footer on each A4 sheet
+          (spec §4.1). On screen it renders as normal stacked flow. DOCX injects its own
+          running header/footer separately. */}
+      <table className="w-full">
+        <thead>
+          <tr>
+            <td>
+              <div className="report-header flex items-center justify-between border-b-2 border-navy pb-4">
+                <div className="flex items-center gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logo.png" alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
+                  <div>
+                    <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
+                    <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
+                    <p className="text-[10px] font-semibold text-gold-600">مختبر اختبارات التربة والمواد</p>
+                  </div>
+                </div>
+                <div className="text-end text-[11px] text-muted-foreground">
+                  <p>{co.phone ?? "+966 55 929 9897"}</p>
+                  <p dir="ltr">{co.website ?? "jpro.sa"}</p>
+                  <p>{co.address ?? "الدمام، السعودية"}</p>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              {/* Title + serial */}
+              <div className="mt-5 text-center">
+                <p className="text-[11px] font-semibold text-gold-600">{REPORT_TYPE_AR[report.report_type as ReportType] ?? ""}</p>
+                <h1 className="font-display text-xl font-bold text-navy">{report.title}</h1>
+                <p className="mt-0.5 font-mono text-xs text-muted-foreground">{report.serial ?? "— مسودة بلا رقم —"}</p>
+                {isDraft && <p className="mt-1 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
+              </div>
 
-      {/* Title + serial */}
-      <div className="mt-5 text-center">
-        <p className="text-[11px] font-semibold text-gold-600">{REPORT_TYPE_AR[report.report_type as ReportType] ?? ""}</p>
-        <h1 className="font-display text-xl font-bold text-navy">{report.title}</h1>
-        <p className="mt-0.5 font-mono text-xs text-muted-foreground">{report.serial ?? "— مسودة بلا رقم —"}</p>
-        {isDraft && <p className="mt-1 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
-      </div>
+              {/* Meta grid */}
+              <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+                <Meta label="العميل" value={model.clientName} />
+                <Meta label="المشروع" value={model.projectName} />
+                <Meta label="رقم الطلب" value={model.requestSerial} />
+                <Meta label="تاريخ الإصدار (ميلادي)" value={formatDate(report.approved_at ?? report.created_at)} />
+                <Meta label="التاريخ الهجري" value={formatHijri(report.approved_at ?? report.created_at)} />
+                <Meta label="الإصدار" value={`${report.version}`} />
+              </dl>
 
-      {/* Meta grid */}
-      <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-        <Meta label="العميل" value={model.clientName} />
-        <Meta label="المشروع" value={model.projectName} />
-        <Meta label="رقم الطلب" value={model.requestSerial} />
-        <Meta label="تاريخ الإصدار (ميلادي)" value={formatDate(report.approved_at ?? report.created_at)} />
-        <Meta label="التاريخ الهجري" value={formatHijri(report.approved_at ?? report.created_at)} />
-        <Meta label="الإصدار" value={`${report.version}`} />
-      </dl>
-
-      {/* Blocks */}
-      <div className="mt-4 space-y-4">
-        {content.blocks.map((b) => (
-          <div key={b.id} className={b.type === "page_break" ? "page-break" : "block-avoid-break"}>
-            {renderBlock(b, model)}
-          </div>
-        ))}
-      </div>
-
-      {/* Running footer */}
-      <div className="report-footer mt-8 flex items-end justify-between border-t border-border pt-4">
-        <div className="text-[11px] text-muted-foreground">
-          <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
-          {cert ? (
-            <p dir="ltr" className="mt-1 font-mono">{verifyUrl(cert.cert_number)}</p>
-          ) : (
-            <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
-          )}
-        </div>
-        {report.serial && <p className="hidden font-mono text-[10px] text-muted-foreground print:block">{report.serial}</p>}
-      </div>
+              {/* Blocks */}
+              <div className="mt-4 space-y-4">
+                {content.blocks.map((b) => (
+                  <div key={b.id} className={b.type === "page_break" ? "page-break" : "block-avoid-break"}>
+                    {renderBlock(b, model)}
+                  </div>
+                ))}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>
+              <div className="report-footer mt-8 flex items-end justify-between border-t border-border pt-4">
+                <div className="text-[11px] text-muted-foreground">
+                  <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
+                  {cert ? (
+                    <p dir="ltr" className="mt-1 font-mono">{verifyUrl(cert.cert_number)}</p>
+                  ) : (
+                    <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
+                  )}
+                </div>
+                {report.serial && <p className="hidden font-mono text-[10px] text-muted-foreground print:block">{report.serial}</p>}
+              </div>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

@@ -28,9 +28,12 @@ const DEFAULT_NEST: { label: string; opening_mm: number }[] = [
 const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
 const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
 
+type SpecRow = { opening_mm: string; min_passing: string; max_passing: string };
 type RawShape = {
   mode?: "soil" | "aggregate"; standard?: string; total_mass_g?: number | null;
   sieves?: { label?: string; opening_mm?: number; mass_retained_g?: number }[];
+  spec_name?: string | null;
+  spec_envelope?: { opening_mm?: number; min_passing?: number | null; max_passing?: number | null }[] | null;
 };
 
 export function SieveCalculator({
@@ -48,6 +51,13 @@ export function SieveCalculator({
       ? init.sieves.map((s) => ({ label: s.label ?? "", opening_mm: numStr(s.opening_mm), mass_retained_g: numStr(s.mass_retained_g) }))
       : DEFAULT_NEST.map((s) => ({ label: s.label, opening_mm: String(s.opening_mm), mass_retained_g: "" })),
   );
+  const [specOn, setSpecOn] = React.useState(!!init.spec_envelope?.length);
+  const [specName, setSpecName] = React.useState(init.spec_name ?? "");
+  const [specRows, setSpecRows] = React.useState<SpecRow[]>(
+    init.spec_envelope?.length
+      ? init.spec_envelope.map((p) => ({ opening_mm: numStr(p.opening_mm), min_passing: numStr(p.min_passing), max_passing: numStr(p.max_passing) }))
+      : [{ opening_mm: "", min_passing: "", max_passing: "" }],
+  );
   const [pending, start] = React.useTransition();
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -60,6 +70,12 @@ export function SieveCalculator({
     sieves: rows
       .map((r) => ({ label: r.label, opening_mm: num(r.opening_mm), mass_retained_g: num(r.mass_retained_g) }))
       .filter((s) => s.opening_mm !== undefined && s.mass_retained_g !== undefined),
+    spec_name: specOn && specName.trim() ? specName.trim() : null,
+    spec_envelope: specOn
+      ? specRows
+          .map((r) => ({ opening_mm: num(r.opening_mm), min_passing: num(r.min_passing) ?? null, max_passing: num(r.max_passing) ?? null }))
+          .filter((p) => p.opening_mm !== undefined && (p.min_passing != null || p.max_passing != null))
+      : null,
   };
   const run = runTestCalc("sieve", raw);
   const result = run.ok ? run.result : null;
@@ -130,6 +146,45 @@ export function SieveCalculator({
               </tbody>
             </table>
           </div>
+
+          {/* Optional project gradation-spec envelope (GEOSYSTEM parity: overlay + pass/fail) */}
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input type="checkbox" checked={specOn} onChange={(e) => setSpecOn(e.target.checked)} disabled={readOnly} />
+            مقارنة بمواصفة تدرّج (حدود min/max % المار)
+          </label>
+          {specOn && (
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
+              <div className="flex flex-col gap-1.5 sm:max-w-sm">
+                <Label className="text-xs">اسم المواصفة (يظهر في التقرير)</Label>
+                <Input value={specName} onChange={(e) => setSpecName(e.target.value)} placeholder="مثال: MOT Base Course Class A" disabled={readOnly} />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[380px] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-xs text-muted-foreground">
+                      <th className="p-2 text-start font-medium">الفتحة (mm)</th>
+                      <th className="p-2 text-start font-medium">أدنى % مار</th>
+                      <th className="p-2 text-start font-medium">أقصى % مار</th>
+                      <th className="p-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {specRows.map((r, i) => (
+                      <tr key={i} className="border-b border-border/50">
+                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.opening_mm} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, opening_mm: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.min_passing} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, min_passing: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.max_passing} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, max_passing: e.target.value } : x))} disabled={readOnly} /></td>
+                        <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!readOnly && (
+                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSpecRows((rs) => [...rs, { opening_mm: "", min_passing: "", max_passing: "" }])}><Plus className="h-4 w-4" /> نقطة مواصفة</Button>
+              )}
+            </div>
+          )}
 
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { notify, roleRecipients } from "@/lib/notify";
 import type { ActionResult } from "./clients";
 
 const ItemSchema = z.object({
@@ -212,8 +213,8 @@ export type PaymentInput = {
 };
 
 export async function recordPaymentAction(input: PaymentInput): Promise<ActionResult> {
-  const { error: permErr } = await requireFinanceManage();
-  if (permErr) return { ok: false, error: permErr };
+  const { ctx, error: permErr } = await requireFinanceManage();
+  if (permErr || !ctx) return { ok: false, error: permErr ?? "غير مصرح." };
 
   const parsed = PaymentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
@@ -231,6 +232,14 @@ export async function recordPaymentAction(input: PaymentInput): Promise<ActionRe
     notes: p.notes || null,
   });
   if (error) return { ok: false, error: error.message };
+
+  // Bell: managers hear incoming money (unless the manager recorded it themselves).
+  await notify({
+    recipients: await roleRecipients(["manager"], ctx.employee.id),
+    kind: "payment_recorded",
+    title: `سُجّلت دفعة بمبلغ ${p.amount} ر.س`,
+    entityType: "payments", href: `/clients/${p.client_id}`,
+  });
 
   revalidatePath(`/clients/${p.client_id}`);
   return { ok: true };

@@ -14,11 +14,14 @@ import {
   UserCog,
   Settings,
   Receipt,
+  ScrollText,
+  Archive,
   LogOut,
   Menu,
   X,
 } from "lucide-react";
 import { signOut } from "@/lib/actions/auth";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { ROLE_LABELS_AR, type Employee } from "@/lib/types";
 
 type NavItem = {
@@ -39,8 +42,10 @@ const NAV: NavItem[] = [
   { href: "/tests", label: "الاختبارات", icon: FlaskConical, enabled: true },
   { href: "/equipment", label: "الأجهزة والمعايرة", icon: Wrench, enabled: true },
   { href: "/reports", label: "التقارير", icon: FileText, enabled: true },
+  { href: "/archive", label: "الأرشيف", icon: Archive, enabled: true },
   { href: "/finance", label: "الفوترة والمحاسبة", icon: Receipt, enabled: true, roles: ["manager", "accountant"] },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
+  { href: "/audit", label: "سجل التدقيق", icon: ScrollText, enabled: true, managerOnly: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, enabled: true, managerOnly: true },
 ];
 
@@ -69,9 +74,8 @@ export default function AppShell({
         }`}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gold/70 font-display text-sm font-bold text-gold">
-            JP
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="جهود برو" className="h-9 w-9 rounded-lg border border-gold/40 object-cover" />
           <div className="leading-tight">
             <p className="font-display text-sm font-bold">جهود برو</p>
             <p className="text-[10px] text-gold-300">نظام المختبر</p>
@@ -137,6 +141,7 @@ export default function AppShell({
           </button>
 
           <div className="ms-auto flex items-center gap-3">
+            <NotificationsBell employeeId={employee.id} />
             <div className="text-end leading-tight">
               <p className="text-sm font-semibold text-navy">{employee.full_name}</p>
               <p className="text-xs text-gold-600">{ROLE_LABELS_AR[employee.role]}</p>

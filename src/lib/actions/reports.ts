@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { notify, roleRecipients } from "@/lib/notify";
 import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
 import { buildReportSkeleton } from "@/lib/reports/study";
 import { buildApprovalSnapshot } from "@/lib/reports/snapshot";
@@ -21,6 +22,19 @@ async function logDenied(actorId: string | null, action: string, entityId: strin
       summary: `${action}: ${reason}`, after: { action, reason },
     });
   } catch { /* logging must never mask the primary rejection */ }
+}
+
+/** Distribution traceability (spec §4): record who printed/saved a report as PDF.
+ *  Fired-and-forgotten from the print button — best-effort by design. */
+export async function logReportPrintAction(reportId: string): Promise<void> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return;
+  try {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "report_print", entity_type: "reports", entity_id: reportId,
+      summary: "طباعة / حفظ PDF من المتصفح",
+    });
+  } catch { /* best-effort */ }
 }
 
 // ── Create ───────────────────────────────────────────────────────────────────
@@ -174,8 +188,22 @@ export async function submitReportForReviewAction(reportId: string): Promise<Act
     return { ok: false, error: "ليست لديك صلاحية تعديل التقارير." };
   }
   const supabase = await createClient();
-  const { error } = await supabase.from("reports").update({ status: "in_review" }).eq("id", reportId).eq("status", "draft");
+  const { data: updated, error } = await supabase
+    .from("reports")
+    .update({ status: "in_review" })
+    .eq("id", reportId).eq("status", "draft")
+    .select("title, serial")
+    .maybeSingle();
   if (error) return { ok: false, error: error.message };
+
+  // Bell: approvers hear a report entered the review queue.
+  await notify({
+    recipients: await roleRecipients(["manager", "engineer"], ctx.employee.id),
+    kind: "report_review",
+    title: `تقرير جاهز للمراجعة — ${updated?.serial ?? updated?.title ?? ""}`.trim(),
+    entityType: "reports", entityId: reportId, href: `/reports/${reportId}`,
+  });
+
   revalidatePath(`/reports/${reportId}`);
   revalidatePath("/reports");
   return { ok: true, id: reportId };
@@ -310,7 +338,7 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
   }
   const supabase = await createClient();
   const { data: report } = await supabase
-    .from("reports").select("id, report_type, title, serial, status, content, reviewed_by")
+    .from("reports").select("id, report_type, title, serial, status, content, reviewed_by, performed_by")
     .eq("id", reportId).is("deleted_at", null).maybeSingle();
   if (!report) return { ok: false, error: "التقرير غير موجود." };
   if (report.status === "approved") return { ok: false, error: "التقرير معتمد بالفعل." };
@@ -333,6 +361,17 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد التقارير." };
     return { ok: false, error: error.message };
   }
+
+  // Bell: the author hears the approval.
+  if (report.performed_by && report.performed_by !== ctx.employee.id) {
+    await notify({
+      recipients: [report.performed_by],
+      kind: "report_decided",
+      title: `اعتُمد التقرير ${report.serial ?? report.title ?? ""}`.trim(),
+      entityType: "reports", entityId: reportId, href: `/reports/${reportId}`,
+    });
+  }
+
   revalidatePath(`/reports/${reportId}`);
   revalidatePath("/reports");
   return { ok: true, id: reportId };
@@ -347,10 +386,24 @@ export async function rejectReportAction(reportId: string, reason: string): Prom
   }
   if (!reason?.trim()) return { ok: false, error: "سبب الرفض مطلوب." };
   const supabase = await createClient();
-  const { error } = await supabase.from("reports")
+  const { data: updated, error } = await supabase.from("reports")
     .update({ status: "rejected", reviewed_by: ctx.employee.id, reviewed_at: new Date().toISOString(), remarks: reason.trim() })
-    .eq("id", reportId);
+    .eq("id", reportId)
+    .select("serial, title, performed_by")
+    .maybeSingle();
   if (error) return { ok: false, error: error.message };
+
+  // Bell: the author hears the rejection + the reason.
+  if (updated?.performed_by && updated.performed_by !== ctx.employee.id) {
+    await notify({
+      recipients: [updated.performed_by],
+      kind: "report_decided",
+      title: `أُعيد التقرير ${updated.serial ?? updated.title ?? ""} للتصحيح`.trim(),
+      body: reason.trim(),
+      entityType: "reports", entityId: reportId, href: `/reports/${reportId}/edit`,
+    });
+  }
+
   revalidatePath(`/reports/${reportId}`);
   revalidatePath("/reports");
   return { ok: true, id: reportId };

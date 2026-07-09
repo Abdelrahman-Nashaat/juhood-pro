@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { notify, roleRecipients } from "@/lib/notify";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -48,8 +49,18 @@ export async function createRequestAction(input: RequestInput): Promise<ActionRe
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("service_requests").insert(clean(parsed.data)).select("id").single();
+  const { data, error } = await supabase.from("service_requests").insert(clean(parsed.data)).select("id, serial, title").single();
   if (error) return { ok: false, error: error.message };
+
+  // Bell: the assigned engineer (or all engineers) + managers hear about new work.
+  const extra = parsed.data.assigned_to ? [parsed.data.assigned_to] : await roleRecipients(["engineer"], ctx.employee.id);
+  await notify({
+    recipients: [...(await roleRecipients(["manager"], ctx.employee.id)), ...extra],
+    kind: "request_created",
+    title: `طلب اختبار جديد ${data.serial ?? ""}`.trim(),
+    body: data.title ?? undefined,
+    entityType: "service_requests", entityId: data.id, href: `/requests/${data.id}`,
+  });
 
   revalidatePath("/requests");
   return { ok: true, id: data.id };

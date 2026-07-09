@@ -17,8 +17,8 @@ import {
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { ClientForm } from "../client-form";
-import { ClientRowActions } from "../client-row-actions";
 import { ClientFinancials } from "./client-financials";
+import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,9 +30,12 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const { data: client } = await supabase.from("clients").select("*").eq("id", id).maybeSingle();
   if (!client) notFound();
 
-  const [{ data: projects }, { data: requests }] = await Promise.all([
+  const [{ data: projects }, { data: requests }, { data: attachments }] = await Promise.all([
     supabase.from("projects").select("*").eq("client_id", id).order("created_at", { ascending: false }),
     supabase.from("service_requests").select("*").eq("client_id", id).order("created_at", { ascending: false }),
+    supabase.from("attachments").select("id, name, doc_type, mime_type, size_bytes, created_at")
+      .eq("entity_type", "client").eq("entity_id", id).is("deleted_at", null)
+      .order("created_at", { ascending: false }),
   ]);
 
   let invoices: Invoice[] = [];
@@ -96,6 +99,17 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
               </div>
             </CardContent>
           </Card>
+
+          {/* Archive: contracts + client documents (spec §4) */}
+          <div className="mt-4">
+            <AttachmentsCard
+              entityType="client"
+              entityId={id}
+              items={(attachments ?? []) as AttachmentItem[]}
+              revalidate={`/clients/${id}`}
+              title="أرشيف العميل (العقود والمستندات)"
+            />
+          </div>
         </TabsContent>
 
         <TabsContent value="requests">

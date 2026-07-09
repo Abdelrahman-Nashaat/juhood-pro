@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2 } from "lucide-react";
+import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2, Activity } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { Card } from "@/components/ui/card";
@@ -8,34 +8,58 @@ import { Badge } from "@/components/ui/badge";
 import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { ROLE_LABELS_AR, REQUEST_STATUS_AR, REQUEST_STATUS_TONE } from "@/lib/types";
+import { ROLE_LABELS_AR, REQUEST_STATUS_AR, REQUEST_STATUS_TONE, TEST_KEY_AR, type TestKey } from "@/lib/types";
 import { formatSAR, formatDate } from "@/lib/utils";
+import { receivablesKpis } from "@/lib/finance/receivables";
+import { AUDIT_ACTION_AR, AUDIT_ENTITY_AR, auditEntityHref } from "@/lib/audit-labels";
+import { TestTypePie, MonthlyBars } from "./dashboard-charts";
 
 export const metadata: Metadata = { title: "لوحة التحكم | جهود برو" };
+
+const MONTHS_BACK = 6;
+
+function timeAgoAr(iso: string): string {
+  const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  const rtf = new Intl.RelativeTimeFormat("ar", { numeric: "auto" });
+  if (s < 60) return rtf.format(-s, "second");
+  const m = Math.round(s / 60);
+  if (m < 60) return rtf.format(-m, "minute");
+  const h = Math.round(m / 60);
+  if (h < 24) return rtf.format(-h, "hour");
+  const d = Math.round(h / 24);
+  if (d < 30) return rtf.format(-d, "day");
+  return formatDate(iso);
+}
 
 export default async function DashboardPage() {
   const ctx = await getEmployeeContext();
   const employee = ctx?.employee;
   const canFinance = ctx?.can("finance.view") ?? false;
+  const canAudit = ctx?.can("audit.view") ?? false;
 
   const supabase = await createClient();
-  const monthStart = (() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
-  })();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+  const chartsStart = new Date(now.getFullYear(), now.getMonth() - (MONTHS_BACK - 1), 1).toISOString();
 
-  const [activeReq, clientsCount, monthReq, recent] = await Promise.all([
+  const [activeReq, clientsCount, monthReq, recent, testRows, reqDates, repDates, auditRes] = await Promise.all([
     supabase.from("service_requests").select("*", { count: "exact", head: true }).in("status", ["new", "in_progress", "under_review"]),
     supabase.from("clients").select("*", { count: "exact", head: true }),
     supabase.from("service_requests").select("*", { count: "exact", head: true }).gte("received_date", monthStart),
     supabase.from("service_requests").select("*, clients(name_ar)").order("created_at", { ascending: false }).limit(8),
+    supabase.from("tests").select("test_key").is("deleted_at", null),
+    supabase.from("service_requests").select("created_at").gte("created_at", chartsStart),
+    supabase.from("reports").select("created_at").is("deleted_at", null).gte("created_at", chartsStart),
+    supabase.from("audit_log").select("id, actor_id, action, entity_type, entity_id, summary, created_at").order("created_at", { ascending: false }).limit(8),
   ]);
 
   let financeValue = "—";
   let financeLabel = "الطلبات المكتملة";
   if (canFinance) {
-    const { data: inv } = await supabase.from("invoices").select("total, paid_amount");
-    const outstanding = (inv ?? []).reduce((s, i) => s + (Number(i.total) - Number(i.paid_amount)), 0);
+    const { data: inv } = await supabase
+      .from("invoices")
+      .select("total, paid_amount, status, zatca_status, note_type");
+    const { outstanding } = receivablesKpis(inv ?? [], new Date().toISOString().slice(0, 10));
     financeValue = formatSAR(outstanding);
     financeLabel = "المبالغ المستحقة";
   } else {
@@ -52,6 +76,37 @@ export default async function DashboardPage() {
     { label: "طلبات هذا الشهر", value: String(monthReq.count ?? 0), icon: CalendarRange, tone: "text-gold-600" },
     { label: financeLabel, value: financeValue, icon: canFinance ? Wallet : CheckCircle2, tone: "text-navy" },
   ];
+
+  // ── Charts data (approved prototype: dashPie + dashBar) ──
+  const testCounts = new Map<string, number>();
+  for (const t of testRows.data ?? []) testCounts.set(t.test_key, (testCounts.get(t.test_key) ?? 0) + 1);
+  const pieData = [...testCounts.entries()]
+    .map(([key, value]) => ({ name: TEST_KEY_AR[key as TestKey] ?? key, value }))
+    .sort((a, b) => b.value - a.value);
+
+  const monthKeys: string[] = [];
+  const monthLabels: string[] = [];
+  for (let i = MONTHS_BACK - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    monthLabels.push(new Intl.DateTimeFormat("ar", { month: "short", year: "2-digit" }).format(d));
+  }
+  const bucket = (rows: { created_at: string }[] | null | undefined) => {
+    const counts = new Map(monthKeys.map((k) => [k, 0]));
+    for (const r of rows ?? []) {
+      const k = (r.created_at ?? "").slice(0, 7);
+      if (counts.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return monthKeys.map((k) => counts.get(k) ?? 0);
+  };
+
+  // ── Activity feed (audit_log; RLS: manager sees all, others their own actions) ──
+  const audit = auditRes.data ?? [];
+  const actorIds = [...new Set(audit.map((a) => a.actor_id).filter(Boolean))] as string[];
+  const { data: actorRows } = actorIds.length
+    ? await supabase.from("employees").select("id, full_name").in("id", actorIds)
+    : { data: [] as { id: string; full_name: string }[] };
+  const actorName = (id: string | null) => actorRows?.find((a) => a.id === id)?.full_name ?? "النظام";
 
   return (
     <div className="space-y-6">
@@ -79,40 +134,87 @@ export default async function DashboardPage() {
         })}
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="font-display text-base font-bold text-navy">أحدث الطلبات</h2>
-          <Link href="/requests" className="text-sm text-gold-600 hover:underline">عرض الكل</Link>
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>الرقم التسلسلي</TableHead>
-              <TableHead>العميل</TableHead>
-              <TableHead>العنوان</TableHead>
-              <TableHead>الحالة</TableHead>
-              <TableHead>التاريخ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(!recent.data || recent.data.length === 0) && <TableEmpty colSpan={5}>لا توجد طلبات بعد.</TableEmpty>}
-            {recent.data?.map((r) => {
-              const client = (r as typeof r & { clients: { name_ar: string } | null }).clients;
+      {/* Charts (spec §4: pie + monthly bars) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="font-display text-base font-bold text-navy">توزيع الاختبارات حسب النوع</h2>
+          </div>
+          <div className="p-4"><TestTypePie data={pieData} /></div>
+        </Card>
+        <Card>
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="font-display text-base font-bold text-navy">الطلبات والتقارير شهريًا</h2>
+          </div>
+          <div className="p-4">
+            <MonthlyBars months={monthLabels} requests={bucket(reqDates.data)} reports={bucket(repDates.data)} />
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4">
+            <h2 className="font-display text-base font-bold text-navy">أحدث الطلبات</h2>
+            <Link href="/requests" className="text-sm text-gold-600 hover:underline">عرض الكل</Link>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>الرقم التسلسلي</TableHead>
+                <TableHead>العميل</TableHead>
+                <TableHead>العنوان</TableHead>
+                <TableHead>الحالة</TableHead>
+                <TableHead>التاريخ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(!recent.data || recent.data.length === 0) && <TableEmpty colSpan={5}>لا توجد طلبات بعد.</TableEmpty>}
+              {recent.data?.map((r) => {
+                const client = (r as typeof r & { clients: { name_ar: string } | null }).clients;
+                return (
+                  <TableRow key={r.id}>
+                    <TableCell className="font-mono text-xs">
+                      <Link href={`/requests/${r.id}`} className="text-navy hover:text-gold-600">{r.serial}</Link>
+                    </TableCell>
+                    <TableCell className="text-sm font-medium">{client?.name_ar ?? "—"}</TableCell>
+                    <TableCell className="text-sm">{r.title ?? "—"}</TableCell>
+                    <TableCell><Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge></TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{formatDate(r.created_at)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+
+        {/* Live activity feed (spec §4; audit_log-backed) */}
+        <Card>
+          <div className="flex items-center justify-between border-b border-border px-5 py-4">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-navy">
+              <Activity className="h-4 w-4 text-gold-600" /> آخر الأنشطة
+            </h2>
+            {canAudit && <Link href="/audit" className="text-sm text-gold-600 hover:underline">سجل التدقيق</Link>}
+          </div>
+          <ul className="divide-y divide-border/60 px-5 py-2">
+            {audit.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">لا نشاط بعد.</li>}
+            {audit.map((a) => {
+              const href = auditEntityHref(a.entity_type, a.entity_id);
+              const line = `${AUDIT_ACTION_AR[a.action] ?? a.action} — ${AUDIT_ENTITY_AR[a.entity_type] ?? a.entity_type}`;
               return (
-                <TableRow key={r.id}>
-                  <TableCell className="font-mono text-xs">
-                    <Link href={`/requests/${r.id}`} className="text-navy hover:text-gold-600">{r.serial}</Link>
-                  </TableCell>
-                  <TableCell className="text-sm font-medium">{client?.name_ar ?? "—"}</TableCell>
-                  <TableCell className="text-sm">{r.title ?? "—"}</TableCell>
-                  <TableCell><Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge></TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(r.created_at)}</TableCell>
-                </TableRow>
+                <li key={a.id} className="py-2.5 text-sm">
+                  <p className="text-navy">
+                    {href ? <Link href={href} className="hover:text-gold-600 hover:underline">{line}</Link> : line}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {actorName(a.actor_id)} · {timeAgoAr(a.created_at)}
+                  </p>
+                </li>
               );
             })}
-          </TableBody>
-        </Table>
-      </Card>
+          </ul>
+        </Card>
+      </div>
     </div>
   );
 }

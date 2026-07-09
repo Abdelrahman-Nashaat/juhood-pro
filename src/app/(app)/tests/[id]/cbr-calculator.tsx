@@ -19,10 +19,14 @@ import type { StandardOption } from "@/lib/tests/types";
 
 const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
 const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
-type Row = { penetration_mm: string; load_kN: string };
+type Row = { penetration_mm: string; load: string };
 const DEFAULT_PEN = [0, 0.64, 1.27, 1.91, 2.54, 3.18, 3.81, 5.08, 7.62, 10.16];
 
-type RawShape = Record<string, unknown> & { points?: { penetration_mm?: number; load_kN?: number }[]; soaked?: boolean };
+type RawShape = Record<string, unknown> & {
+  points?: { penetration_mm?: number; load_kN?: number | null; ring_div?: number | null }[];
+  soaked?: boolean;
+  ring_factor_kN_per_div?: number | null;
+};
 
 export function CbrCalculator({ testId, standard, standards, initialRaw, readOnly }: {
   testId: string; standard: string; standards: StandardOption[]; initialRaw: Record<string, unknown>; readOnly: boolean;
@@ -35,18 +39,27 @@ export function CbrCalculator({ testId, standard, standards, initialRaw, readOnl
   const [soaked, setSoaked] = React.useState(!!init.soaked);
   const [swell, setSwell] = React.useState(numStr(init.swell_change_mm as number));
   const [height, setHeight] = React.useState(numStr((init.specimen_height_mm as number) ?? 116.43));
+  // Load entry mode: direct kN, or proving-ring divisions × calibrated factor (GeoSystem-parity).
+  const [loadMode, setLoadMode] = React.useState<"load" | "ring">(init.ring_factor_kN_per_div != null ? "ring" : "load");
+  const [ringFactor, setRingFactor] = React.useState(numStr(init.ring_factor_kN_per_div));
   const [rows, setRows] = React.useState<Row[]>(
     init.points?.length
-      ? init.points.map((p) => ({ penetration_mm: numStr(p.penetration_mm), load_kN: numStr(p.load_kN) }))
-      : DEFAULT_PEN.map((p) => ({ penetration_mm: String(p), load_kN: "" })),
+      ? init.points.map((p) => ({ penetration_mm: numStr(p.penetration_mm), load: numStr(p.ring_div ?? p.load_kN) }))
+      : DEFAULT_PEN.map((p) => ({ penetration_mm: String(p), load: "" })),
   );
   const [pending, start] = React.useTransition();
 
+  const ringF = num(ringFactor);
   const raw: RawShape = {
     standard: std, piston_area_mm2: num(area) ?? 1935, zero_offset_mm: num(zero) ?? 0,
     soaked, swell_change_mm: num(swell) ?? null, specimen_height_mm: num(height) ?? 116.43,
-    points: rows.map((r) => ({ penetration_mm: num(r.penetration_mm), load_kN: num(r.load_kN) }))
-      .filter((p) => p.penetration_mm !== undefined && p.load_kN !== undefined),
+    ring_factor_kN_per_div: loadMode === "ring" ? ringF ?? null : null,
+    points: rows.map((r) => {
+      const v = num(r.load);
+      return loadMode === "ring"
+        ? { penetration_mm: num(r.penetration_mm), ring_div: v }
+        : { penetration_mm: num(r.penetration_mm), load_kN: v };
+    }).filter((p) => p.penetration_mm !== undefined && (("load_kN" in p ? p.load_kN : p.ring_div) !== undefined)),
   };
   const run = runTestCalc("cbr", raw);
   const result = run.ok ? run.result : null;
@@ -84,14 +97,43 @@ export function CbrCalculator({ testId, standard, standards, initialRaw, readOnl
             </div>
           )}
 
+          {/* Load entry: direct kN, or proving-ring divisions × factor (field-sheet parity) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs">طريقة إدخال الحمل</Label>
+              <Select value={loadMode} onValueChange={(v) => setLoadMode(v as "load" | "ring")} disabled={readOnly}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="load">حمل مباشر (kN)</SelectItem>
+                  <SelectItem value="ring">قراءة حلقة القياس (أقسام)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {loadMode === "ring" && (
+              <FieldN label="معامل الحلقة (kN/قسم) — من شهادة المعايرة" value={ringFactor} onChange={setRingFactor} readOnly={readOnly} />
+            )}
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[320px] border-collapse text-sm">
-              <thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="p-2 text-start font-medium">الاختراق (مم)</th><th className="p-2 text-start font-medium">الحمل (kN)</th><th className="p-2"></th></tr></thead>
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th className="p-2 text-start font-medium">الاختراق (مم)</th>
+                  <th className="p-2 text-start font-medium">{loadMode === "ring" ? "قراءة الحلقة (قسم)" : "الحمل (kN)"}</th>
+                  {loadMode === "ring" && <th className="p-2 text-start font-medium">الحمل المحسوب (kN)</th>}
+                  <th className="p-2"></th>
+                </tr>
+              </thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50">
                     <td className="p-1.5"><Input type="number" dir="ltr" value={r.penetration_mm} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, penetration_mm: e.target.value } : x))} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.load_kN} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, load_kN: e.target.value } : x))} disabled={readOnly} /></td>
+                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.load} onChange={(e) => setRows((rs) => rs.map((x, idx) => idx === i ? { ...x, load: e.target.value } : x))} disabled={readOnly} /></td>
+                    {loadMode === "ring" && (
+                      <td className="p-1.5 font-mono text-xs text-muted-foreground" dir="ltr">
+                        {ringF != null && num(r.load) != null ? (num(r.load)! * ringF).toFixed(3) : "—"}
+                      </td>
+                    )}
                     <td className="p-1.5 text-center">{!readOnly && rows.length > 2 && <button type="button" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
                   </tr>
                 ))}
@@ -100,7 +142,7 @@ export function CbrCalculator({ testId, standard, standards, initialRaw, readOnl
           </div>
           {!readOnly && (
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, { penetration_mm: "", load_kN: "" }])}><Plus className="h-4 w-4" /> صف</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, { penetration_mm: "", load: "" }])}><Plus className="h-4 w-4" /> صف</Button>
               <div className="ms-auto flex gap-2">
                 <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
                 <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>

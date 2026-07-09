@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type ReportType, type TestKey } from "@/lib/types";
@@ -105,6 +106,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       }
     }
   }
+
+  // Distribution traceability (spec §4: log who exported which report). Best-effort.
+  try {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "report_export_xlsx", entity_type: "reports", entity_id: id,
+      summary: `تصدير Excel — ${report.serial ?? report.title}`,
+    });
+  } catch { /* ignore */ }
 
   const buf = await wb.xlsx.writeBuffer();
   const fileName = `JuhoodPro_${report.serial ?? id.slice(0, 8)}.xlsx`;
