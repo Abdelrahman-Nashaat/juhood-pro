@@ -48,6 +48,24 @@ describe("Chemical aggressivity (ASTM C1580 / ACI 318) — known answers", () =>
     expect(r.gates.some((g) => g.id === "sabkha")).toBe(true);
   });
 
+  it("sabkha advisory carries the verified SBC 303-2024 §11.5 prescriptions (370 kg/m³, w/c 0.40/0.45, 75 mm)", () => {
+    const r = calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: 0.5 }));
+    const g = r.gates.find((x) => x.id === "sabkha");
+    expect(g?.labelAr).toContain("SBC 303-2024");
+    expect(g?.labelAr).toContain("370");
+    expect(g?.labelAr).toContain("0.40");
+    expect(g?.labelAr).toContain("75");
+    // advisory only — sabkha needs geotechnical confirmation, so it must stay a gate, not a certified field
+    expect(r.fields.some((f) => f.key === "sabkha")).toBe(false);
+  });
+
+  it("aggressivity is a soil property, not pass/fail — passed stays null even at S2/S3", () => {
+    // A severe-exposure measurement is a CORRECT result; the public /verify page must never
+    // stamp it «غير مطابق». Severity is conveyed by the certified S-class + the sabkha gate.
+    expect(calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: 0.5 })).passed).toBeNull();
+    expect(calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: 0.05 })).passed).toBeNull();
+  });
+
   it("certified outputs satisfy the trust invariant; only intended fields are certified", () => {
     const r = calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: 0.25, chloride_pct: 0.3, ph: 7.4 }));
     expect(trustViolations(r)).toEqual([]);

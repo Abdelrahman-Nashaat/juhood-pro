@@ -48,4 +48,52 @@ describe("Atterberg limits (ASTM D4318) — known answers", () => {
     }));
     expect(trustViolations(r)).toEqual([]);
   });
+
+  it("NP silty sand still classifies: SM + an AASHTO group (D2487 PI=0 path)", () => {
+    const r = calcAtterberg(AtterbergRawSchema.parse({
+      ll_method: "B", ll_trials: [trial(25, 20)], pl_trials: [pl(25)], // PL ≥ LL → NP
+      classify: true, gradation: { fines: 20, gravel: 5, sand: 75 },
+    }));
+    expect(r.summary.pi).toBe("NP");
+    expect(r.fields.find((f) => f.key === "uscs")?.value).toBe("SM");
+    const aashto = r.fields.find((f) => f.key === "aashto");
+    expect(String(aashto?.value ?? "").startsWith("A-")).toBe(true);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("NP silt (fines ≥ 50) → ML per D2487 nonplastic fines", () => {
+    const r = calcAtterberg(AtterbergRawSchema.parse({
+      ll_method: "B", ll_trials: [trial(25, 30)], pl_trials: [pl(32)],
+      classify: true, gradation: { fines: 60, gravel: 5, sand: 35 },
+    }));
+    expect(r.summary.pi).toBe("NP");
+    expect(r.fields.find((f) => f.key === "uscs")?.value).toBe("ML");
+  });
+
+  it("an NP verdict without a single valid trial must NOT classify (garbage input guard)", () => {
+    const r = calcAtterberg(AtterbergRawSchema.parse({
+      // ms = m_cs − m_c = 0 → NaN water content → all trials filtered out
+      ll_method: "B", ll_trials: [{ blows: 25, m_c: 100, m_cs: 100, m_cws: 100 }],
+      pl_trials: [{ m_c: 100, m_cs: 100, m_cws: 100 }],
+      classify: true, gradation: { fines: 20, gravel: 5, sand: 75 },
+    }));
+    expect(r.fields.find((f) => f.key === "uscs")).toBeUndefined();
+    expect(r.fields.find((f) => f.key === "aashto")).toBeUndefined();
+  });
+
+  it("clean sand without Cu/Cc yields no unfounded W/P symbol and raises the uscs_cucc gate", () => {
+    const r = calcAtterberg(AtterbergRawSchema.parse({
+      ll_method: "B", ll_trials: [trial(25, 20)], pl_trials: [pl(25)],
+      classify: true, gradation: { fines: 4, gravel: 6, sand: 90 },
+    }));
+    expect(r.fields.find((f) => f.key === "uscs")).toBeUndefined();
+    expect(r.gates.some((g) => g.id === "uscs_cucc")).toBe(true);
+
+    const withCu = calcAtterberg(AtterbergRawSchema.parse({
+      ll_method: "B", ll_trials: [trial(25, 20)], pl_trials: [pl(25)],
+      classify: true, gradation: { fines: 4, gravel: 6, sand: 90, cu: 3, cc: 1 },
+    }));
+    expect(withCu.fields.find((f) => f.key === "uscs")?.value).toBe("SP");
+    expect(withCu.gates.some((g) => g.id === "uscs_cucc")).toBe(false);
+  });
 });

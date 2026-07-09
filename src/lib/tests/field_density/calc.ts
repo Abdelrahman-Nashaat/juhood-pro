@@ -19,6 +19,9 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     const rhoSand = raw.sand_density_g_cm3 ?? 0;
     if (rhoSand <= 0) gates.push({ id: "sand_density", labelAr: "أدخل الكثافة المعايرة للرمل", severity: "error", passed: false });
     if (inHole <= 0) gates.push({ id: "sand_used", labelAr: "كتلة الرمل في الحفرة غير موجبة — راجع قراءات الرمل ووزن المخروط", severity: "error", passed: false });
+    if (!(raw.wet_soil_mass_g && raw.wet_soil_mass_g > 0)) {
+      gates.push({ id: "wet_mass", labelAr: "أدخل كتلة التربة الرطبة المستخرجة من الحفرة", severity: "error", passed: false });
+    }
     if (rhoSand > 0 && inHole > 0) {
       volume = inHole / rhoSand;
       if (raw.wet_soil_mass_g && volume > 0) wet = raw.wet_soil_mass_g / volume;

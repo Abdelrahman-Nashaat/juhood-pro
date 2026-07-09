@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calcFieldDensity } from "./calc";
 import { FieldDensityRawSchema } from "./schema";
-import { trustViolations } from "../trust";
+import { certifiedFields, trustViolations } from "../trust";
 
 describe("Field density (ASTM D1556 sand cone) — known answer", () => {
   // Construct V=1000 cm³ (1500 g sand in hole at ρ_sand=1.5), wet soil 2118 g, w=9.1%
@@ -38,5 +38,16 @@ describe("Field density (ASTM D1556 sand cone) — known answer", () => {
       sand_before_g: 700, sand_after_g: 500, wet_soil_mass_g: 2118, w_percent: 9.1, // in-hole = -300
     }));
     expect(bad.gates.some((g) => g.severity === "error")).toBe(true);
+  });
+
+  it("missing excavated wet-soil mass → blocking error gate; a null density is never certified", () => {
+    const r2 = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "sand_cone", sand_density_g_cm3: 1.5, cone_sand_mass_g: 500,
+      sand_before_g: 2500, sand_after_g: 500, w_percent: 9.1, // wet_soil_mass_g omitted
+    }));
+    expect(r2.gates.some((g) => g.id === "wet_mass" && g.severity === "error")).toBe(true);
+    expect(r2.summary.dry_density).toBeNull();
+    // certifiedFields drops null values — an official certificate can never show ρd as a dash
+    expect(certifiedFields(r2).some((f) => f.key === "dry_density")).toBe(false);
   });
 });

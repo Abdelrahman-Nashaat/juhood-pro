@@ -41,4 +41,72 @@ describe("Plate Load Test (IS 1888 / Terzaghi-Peck) — known answers", () => {
   it("certified outputs satisfy the trust invariant", () => {
     expect(trustViolations(r)).toEqual([]);
   });
+
+  it("2–4 dial-gauge readings average to the stage settlement (same result as pre-averaged input)", () => {
+    const viaGauges = calcPlateLoad(PlateLoadRawSchema.parse({
+      plate_shape: "circular", plate_size_m: 0.6, soil_type: "cohesionless",
+      foundation_width_m: 3.0, design_pressure_kpa: 120, fs: 2.5,
+      ultimate_method: "manual", q_ult_manual_kpa: 300, gauge_count: 3,
+      stages: [
+        { load_kN: 40 * A, gauge_readings_mm: [1.0, 1.25, 1.5] },   // mean 1.25
+        { load_kN: 60 * A, gauge_readings_mm: [1.8, 2.0, 2.2] },    // mean 2.0
+        { load_kN: 120 * A, gauge_readings_mm: [4.8, 5.0, 5.2] },   // mean 5.0
+      ],
+    }));
+    expect(viaGauges.summary.ks).toBe(r.summary.ks);
+    expect(viaGauges.summary.sf_foundation_mm).toBe(r.summary.sf_foundation_mm);
+    expect(trustViolations(viaGauges)).toEqual([]);
+  });
+
+  it("proving-ring divisions × factor reproduce the direct-kN loads", () => {
+    const factor = 0.5;
+    const viaRing = calcPlateLoad(PlateLoadRawSchema.parse({
+      plate_shape: "circular", plate_size_m: 0.6, soil_type: "cohesionless",
+      foundation_width_m: 3.0, design_pressure_kpa: 120, fs: 2.5,
+      ultimate_method: "manual", q_ult_manual_kpa: 300,
+      ring_factor_kN_per_div: factor,
+      stages: [
+        { ring_div: (40 * A) / factor, settlement_mm: 1.25 },
+        { ring_div: (60 * A) / factor, settlement_mm: 2.0 },
+        { ring_div: (120 * A) / factor, settlement_mm: 5.0 },
+      ],
+    }));
+    expect(viaRing.summary.ks).toBe(r.summary.ks);
+    expect(viaRing.gates.some((g) => g.id === "ring" && g.severity === "info")).toBe(true);
+  });
+
+  it("unloading cycle splits elastic vs permanent settlement (peak 5.0, final 3.2 → elastic 1.8)", () => {
+    const ru = calcPlateLoad(PlateLoadRawSchema.parse({
+      plate_shape: "circular", plate_size_m: 0.6, soil_type: "cohesionless",
+      stages: [stage(40, 1.25), stage(120, 5.0)],
+      unload_stages: [stage(60, 4.6), stage(20, 3.9), { load_kN: 0, settlement_mm: 3.2 }],
+    }));
+    expect(ru.summary.permanent_settlement_mm).toBe(3.2);
+    expect(ru.summary.elastic_settlement_mm).toBe(1.8);
+    expect(ru.fields.find((f) => f.key === "elastic_settlement")?.certified).toBe(true);
+    expect(trustViolations(ru)).toEqual([]);
+  });
+
+  it("warns when the unload cycle does not end at zero load", () => {
+    const ru = calcPlateLoad(PlateLoadRawSchema.parse({
+      plate_shape: "circular", plate_size_m: 0.6,
+      stages: [stage(40, 1.25), stage(120, 5.0)],
+      unload_stages: [stage(60, 4.6)],
+    }));
+    expect(ru.gates.some((g) => g.id === "unload_final" && g.severity === "warning")).toBe(true);
+  });
+
+  it("settlement–time readings surface as per-stage series in the summary", () => {
+    const rt = calcPlateLoad(PlateLoadRawSchema.parse({
+      plate_shape: "circular", plate_size_m: 0.6, procedure: "slow",
+      stages: [
+        { ...stage(40, 1.25), time_settlement: [{ t_min: 0, s_mm: 0.4 }, { t_min: 15, s_mm: 1.0 }, { t_min: 30, s_mm: 1.25 }] },
+        stage(120, 5.0),
+      ],
+    }));
+    const ts = rt.summary.time_series as { stage: number; readings: unknown[] }[];
+    expect(ts).toHaveLength(1);
+    expect(ts[0].stage).toBe(1);
+    expect(ts[0].readings).toHaveLength(3);
+  });
 });

@@ -2,12 +2,17 @@ import { z } from "zod";
 
 export const CbrPointSchema = z.object({
   penetration_mm: z.number().nonnegative(),
-  load_kN: z.number().nonnegative(),
+  /** Direct piston load. Optional when the field sheet records proving-ring divisions instead. */
+  load_kN: z.number().nonnegative().nullable().optional(),
+  /** Proving-ring dial reading (divisions) — converted via ring_factor_kN_per_div. */
+  ring_div: z.number().nonnegative().nullable().optional(),
 });
 
 export const CbrRawSchema = z.object({
   standard: z.string().default("ASTM D1883"),
   piston_area_mm2: z.number().positive().default(1935), // 3 in²
+  /** kN per dial division, from the ring's calibration certificate (ASTM E74). */
+  ring_factor_kN_per_div: z.number().positive().nullable().optional(),
   zero_offset_mm: z.number().min(0).default(0),         // P0 (tangent-shift correction)
   soaked: z.boolean().default(false),
   swell_change_mm: z.number().nullable().optional(),    // dL over the 96 h soak

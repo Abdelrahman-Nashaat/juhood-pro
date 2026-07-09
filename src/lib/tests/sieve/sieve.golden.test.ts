@@ -61,3 +61,88 @@ describe("Sieve analysis (ASTM D6913/C136) — Memphis known answer", () => {
     expect(bad.gates.some((g) => g.id === "mass_balance" && g.severity === "error")).toBe(true);
   });
 });
+
+describe("Gradation spec envelope (project acceptance)", () => {
+  it("within the envelope → passed=true + certified compliance field", () => {
+    const r = calcSieve(SieveRawSchema.parse({
+      ...MEMPHIS,
+      spec_name: "Test Spec",
+      // Memphis: passing(4.75)=95.46, passing(0.075)=3.89
+      spec_envelope: [
+        { opening_mm: 4.75, min_passing: 90, max_passing: 100 },
+        { opening_mm: 0.075, min_passing: 0, max_passing: 10 },
+      ],
+    }));
+    expect(r.passed).toBe(true);
+    const f = r.fields.find((x) => x.key === "spec_compliance");
+    expect(f?.value).toBe("مطابق");
+    expect(f?.certified).toBe(true);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("outside the envelope → passed=false + a gate naming the failing sieve", () => {
+    const r = calcSieve(SieveRawSchema.parse({
+      ...MEMPHIS,
+      spec_envelope: [{ opening_mm: 4.75, min_passing: 97 }], // measured 95.46 < 97
+    }));
+    expect(r.passed).toBe(false);
+    expect(r.gates.some((g) => g.id === "spec_envelope" && g.labelAr.includes("4.75"))).toBe(true);
+  });
+
+  it("spec point outside the tested range is flagged, not silently skipped", () => {
+    const r = calcSieve(SieveRawSchema.parse({
+      ...MEMPHIS,
+      spec_envelope: [{ opening_mm: 50, min_passing: 100 }], // above the top sieve
+    }));
+    expect(r.gates.some((g) => g.id === "spec_range")).toBe(true);
+    expect(r.passed).toBeNull(); // nothing evaluable → no verdict
+  });
+
+  it("no envelope → passed stays null (no intrinsic pass/fail)", () => {
+    expect(calcSieve(SieveRawSchema.parse(MEMPHIS)).passed).toBeNull();
+  });
+});
+
+describe("Fineness modulus (ASTM C136, aggregate mode)", () => {
+  // Fine aggregate over the full standard FM series; cumulative retained
+  // 0 (9.5) + 2 + 15 + 35 + 55 + 75 + 90 = 272 → FM = 2.72.
+  const FA = {
+    mode: "aggregate" as const,
+    total_mass_g: 1000,
+    sieves: [
+      { label: "3/8in", opening_mm: 9.5, mass_retained_g: 0 },
+      { label: "No.4", opening_mm: 4.75, mass_retained_g: 20 },
+      { label: "No.8", opening_mm: 2.36, mass_retained_g: 130 },
+      { label: "No.16", opening_mm: 1.18, mass_retained_g: 200 },
+      { label: "No.30", opening_mm: 0.6, mass_retained_g: 200 },
+      { label: "No.50", opening_mm: 0.3, mass_retained_g: 200 },
+      { label: "No.100", opening_mm: 0.15, mass_retained_g: 150 },
+      { label: "Pan", opening_mm: 0, mass_retained_g: 100 },
+    ],
+  };
+
+  it("complete standard series → FM = 2.72, certified Tier A, no series gate", () => {
+    const r = calcSieve(SieveRawSchema.parse(FA));
+    expect(r.summary.fineness_modulus).toBe(2.72);
+    const fm = r.fields.find((f) => f.key === "fm");
+    expect(fm?.trust).toBe("A");
+    expect(fm?.certified).toBe(true);
+    expect(r.gates.some((g) => g.id === "fm_series")).toBe(false);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("missing intermediate FM sieve → flagged Tier-B estimate (log-interpolated term), never silently understated", () => {
+    const sieves = FA.sieves
+      .filter((s) => s.opening_mm !== 1.18)
+      .map((s) => (s.opening_mm === 0.6 ? { ...s, mass_retained_g: 400 } : s));
+    const r = calcSieve(SieveRawSchema.parse({ ...FA, sieves }));
+    const fm = r.fields.find((f) => f.key === "fm");
+    expect(fm?.trust).toBe("B");
+    expect(fm?.certified).toBeFalsy();
+    expect(r.gates.some((g) => g.id === "fm_series" && g.labelAr.includes("1.18"))).toBe(true);
+    // the interpolated estimate stays close to the true 2.72 instead of dropping the term (−0.35)
+    expect(Number(fm?.value)).toBeGreaterThan(2.6);
+    expect(Number(fm?.value)).toBeLessThan(2.8);
+    expect(trustViolations(r)).toEqual([]);
+  });
+});

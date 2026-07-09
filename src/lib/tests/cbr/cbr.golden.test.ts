@@ -41,4 +41,37 @@ describe("CBR (ASTM D1883 / AASHTO T193) — known answers", () => {
   it("certified outputs satisfy the trust invariant", () => {
     expect(trustViolations(r)).toEqual([]);
   });
+
+  it("proving-ring divisions × factor reproduce the direct-kN result exactly", () => {
+    const direct = calcCbr(CbrRawSchema.parse({
+      points: [
+        { penetration_mm: 0, load_kN: 0 },
+        { penetration_mm: 2.54, load_kN: 6.0 },
+        { penetration_mm: 5.08, load_kN: 9.0 },
+      ],
+    }));
+    const viaRing = calcCbr(CbrRawSchema.parse({
+      ring_factor_kN_per_div: 0.05,
+      points: [
+        { penetration_mm: 0, ring_div: 0 },
+        { penetration_mm: 2.54, ring_div: 120 }, // 120 × 0.05 = 6.0 kN
+        { penetration_mm: 5.08, ring_div: 180 }, // 180 × 0.05 = 9.0 kN
+      ],
+    }));
+    expect(viaRing.summary.cbr).toBe(direct.summary.cbr);
+    expect(viaRing.summary.cbr_0_2).toBe(direct.summary.cbr_0_2);
+    expect(viaRing.gates.some((g) => g.id === "ring" && g.severity === "info")).toBe(true);
+    expect(trustViolations(viaRing)).toEqual([]);
+  });
+
+  it("ring readings without a ring factor block with an error gate", () => {
+    const rr = calcCbr(CbrRawSchema.parse({
+      points: [
+        { penetration_mm: 0, ring_div: 0 },
+        { penetration_mm: 2.54, ring_div: 120 },
+      ],
+    }));
+    expect(rr.gates.some((g) => g.id.endsWith("_load") && g.severity === "error")).toBe(true);
+    expect(rr.summary.cbr).toBeNull();
+  });
 });

@@ -54,12 +54,19 @@ export function calcAtterberg(raw: AtterbergRaw): CalcResult {
   const np = LL == null || PL == null || PL >= LL;
   const PI = np ? null : LL! - PL!;
 
-  // Classification (optional, when gradation present)
+  // Classification (optional, when gradation present).
+  // NP soils classify too (D2487 silty fines / M145 A-3 require PI=0) — ll/pi fall back to 0 for that path.
+  // Guard: an NP verdict must rest on at least one valid trial (all-NaN garbage input must not classify as NP).
+  const npEvidence = np && (llTrials.length > 0 || plW.length > 0);
   let uscs: { symbol: string; nameAr: string } | null = null;
   let aashto: { group: string; groupIndex: number; ratingAr: string } | null = null;
-  if (raw.classify && raw.gradation && LL != null && PI != null) {
-    const c = classifySoil({ ...raw.gradation, ll: LL, pi: PI, organic: raw.organic });
+  if (raw.classify && raw.gradation && ((LL != null && PI != null) || npEvidence)) {
+    const c = classifySoil({ ...raw.gradation, ll: LL ?? 0, pi: PI ?? 0, organic: raw.organic });
     uscs = c.uscs; aashto = c.aashto;
+    const g = raw.gradation;
+    if (!uscs && g.fines <= 12 && (g.cu == null || g.cc == null)) {
+      gates.push({ id: "uscs_cucc", labelAr: "Cu وCc مطلوبان لتحديد جيّد/رديء التدرّج (W/P) في تصنيف USCS عندما تكون النعومات ≤ 12% — أدخلهما من تحليل المناخل", severity: "warning", passed: false });
+    }
   }
 
   const onAbove = LL != null && PI != null ? PI >= aLine(LL) : null;

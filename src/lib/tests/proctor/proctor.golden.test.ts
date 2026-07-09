@@ -88,5 +88,35 @@ describe("Proctor (AASHTO T99/T180, ASTM D698/D1557) — known answers", () => {
     const mdd = r.fields.find((f) => f.key === "mdd");
     expect(mdd?.trust).toBe("B");
     expect(mdd?.certified).toBeFalsy();
+    // without an RC request the fallback is a warning, not a blocker
+    expect(r.gates.find((g) => g.id === "curve")?.severity).toBe("warning");
+  });
+
+  it("RC from an invalid-curve MDD: Tier-B, uncertified, verdict withheld, and the gate escalates to error", () => {
+    const r = calcProctor(ProctorRawSchema.parse({
+      ...base, points: [pt(8, 1.70), pt(10, 1.75), pt(12, 1.80)],
+      field_dry_density: 1.70, required_rc_percent: 95,
+    }));
+    expect(r.summary.curveValid).toBe(false);
+    const rc = r.fields.find((f) => f.key === "rc");
+    expect(rc?.trust).toBe("B");
+    expect(rc?.certified).toBeFalsy();
+    expect(rc?.note).toContain("تقديري");
+    expect(r.passed).toBeNull(); // no مطابق/غير مطابق verdict may leak into a certificate
+    expect(r.gates.find((g) => g.id === "curve")?.severity).toBe("error"); // blocks finalize
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("oversize correction with Pc=0 is a no-op: uncorrected MDD/OMC stay certified, with an explanatory gate", () => {
+    const r = calcProctor(ProctorRawSchema.parse({
+      ...base, points: curvePoints,
+      oversize: { pc_percent: 0, gsb_coarse: 2.697, wc_percent: 2.1 },
+    }));
+    expect(r.summary.mdd_corrected).toBeNull();
+    const mdd = r.fields.find((f) => f.key === "mdd");
+    expect(mdd?.trust).toBe("A");
+    expect(mdd?.certified).toBe(true);
+    expect(r.gates.some((g) => g.id === "oversize_zero")).toBe(true);
+    expect(trustViolations(r)).toEqual([]);
   });
 });

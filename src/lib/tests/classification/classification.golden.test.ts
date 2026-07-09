@@ -57,4 +57,18 @@ describe("USCS classification (ASTM D2487) — known answers", () => {
     const r = classifyUSCS({ fines: 75, gravel: 0, sand: 25, ll: 55, pi: 30 });
     expect(r?.symbol).toBe("CH");
   });
+
+  it("clean coarse soil WITHOUT Cu/Cc is indeterminate (null), never a guessed 'P'", () => {
+    expect(classifyUSCS({ fines: 4, gravel: 6, sand: 90 })).toBeNull();
+    expect(classifyUSCS({ fines: 3, gravel: 70, sand: 27 })).toBeNull();
+  });
+
+  it("5–12% fines dual symbol WITHOUT Cu/Cc is indeterminate (null)", () => {
+    expect(classifyUSCS({ fines: 10, gravel: 5, sand: 85, ll: 0, pi: 0 })).toBeNull();
+  });
+
+  it("coarse soil with >12% fines classifies without Cu/Cc (SC path unaffected)", () => {
+    const r = classifyUSCS({ fines: 30, gravel: 10, sand: 60, ll: 30, pi: 15 });
+    expect(r?.symbol).toBe("SC");
+  });
 });

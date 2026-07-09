@@ -20,8 +20,26 @@ function stressAt(pts: { p: number; s: number }[], target: number): number | nul
 export function calcCbr(raw: CbrRaw): CalcResult {
   const gates: ValidityGate[] = [];
   const area = raw.piston_area_mm2;
+  const factor = raw.ring_factor_kN_per_div ?? null;
+
+  // Effective load per point: an explicit kN wins; else proving-ring divisions × the
+  // calibrated ring factor (removes the hand-multiplication step of the paper field sheet).
+  const anyRing = raw.points.some((p) => p.ring_div != null);
+  const loaded = raw.points.map((p, i) => {
+    const viaRing = p.ring_div != null && factor != null ? p.ring_div * factor : null;
+    const load = p.load_kN ?? viaRing;
+    if (load == null) {
+      gates.push({ id: `pt_${i}_load`, labelAr: `النقطة ${i + 1}: أدخل الحمل (kN) مباشرة أو قراءة حلقة القياس مع معامل الحلقة (kN/قسم)`, severity: "error", passed: false });
+    }
+    return { penetration_mm: p.penetration_mm, load_kN: load };
+  });
+  if (anyRing && factor != null) {
+    gates.push({ id: "ring", labelAr: `حُوّلت قراءات حلقة القياس إلى أحمال: الحمل = القراءة × ${factor} kN/قسم (من شهادة معايرة الحلقة)`, severity: "info", passed: true });
+  }
+
   // corrected penetration (mm) vs piston stress (MPa)
-  const pts = raw.points
+  const pts = loaded
+    .filter((x): x is { penetration_mm: number; load_kN: number } => x.load_kN != null)
     .map((p) => ({ p: p.penetration_mm - raw.zero_offset_mm, s: (p.load_kN * 1000) / area }))
     .filter((x) => x.p >= -1e-9)
     .sort((a, b) => a.p - b.p);
@@ -50,6 +68,7 @@ export function calcCbr(raw: CbrRaw): CalcResult {
 
   const summary = {
     standard: raw.standard, piston_area_mm2: area, zero_offset_mm: raw.zero_offset_mm,
+    ring_factor_kN_per_div: factor,
     cbr_0_1: cbr01 == null ? null : roundTo(cbr01, 1),
     cbr_0_2: cbr02 == null ? null : roundTo(cbr02, 1),
     cbr: governing == null ? null : roundTo(governing, 1),

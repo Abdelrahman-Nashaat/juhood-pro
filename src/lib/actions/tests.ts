@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { getTestDefinition } from "@/lib/tests/registry";
 import { runTestCalc } from "@/lib/tests/run";
+import { notify, roleRecipients } from "@/lib/notify";
 import type { Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -68,6 +69,30 @@ export async function saveTestResultAction(input: {
   if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
   if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديله — أنشئ اختبارًا جديدًا." };
 
+  // Cross-test MDD provenance guard: a linked proctor reference must be APPROVED and
+  // curve-valid, and the frozen mdd_ref must match its stored MDD. The picker already limits
+  // the choices in the UI; re-enforced here so a crafted payload can't smuggle in an
+  // unapproved or Tier-B (invalid-peak) proctor as the basis of a certified RC verdict.
+  if (test.test_key === "field_density" || test.test_key === "cbr") {
+    const ri = input.raw_inputs as { mdd_source_test_id?: string | null; mdd_ref?: number | null } | null;
+    if (ri?.mdd_source_test_id) {
+      const { data: src } = await supabase
+        .from("tests")
+        .select("id, test_key, status, computed")
+        .eq("id", ri.mdd_source_test_id)
+        .is("deleted_at", null)
+        .maybeSingle();
+      const c = (src?.computed ?? {}) as { mdd?: number | null; mdd_corrected?: number | null; curveValid?: boolean };
+      const srcMdd = c.mdd_corrected ?? c.mdd;
+      if (!src || src.test_key !== "proctor" || src.status !== "approved" || c.curveValid !== true || srcMdd == null) {
+        return { ok: false, error: "مرجع بروكتور غير صالح — يجب أن يكون اختبار بروكتور معتمدًا وذا قمة منحنى صالحة." };
+      }
+      if (ri.mdd_ref != null && Math.abs(ri.mdd_ref - srcMdd) > 0.0005) {
+        return { ok: false, error: "قيمة MDD المرجعية لا تطابق نتيجة اختبار بروكتور المرتبط — أعد اختيار المرجع." };
+      }
+    }
+  }
+
   // Authoritative recompute from raw_inputs.
   const run = runTestCalc(test.test_key, input.raw_inputs);
   if (!run.ok) return { ok: false, error: run.error };
@@ -111,6 +136,16 @@ export async function saveTestResultAction(input: {
         })),
       );
     }
+  }
+
+  // Bell: a completed entry lands in the reviewers' queue.
+  if (status === "completed") {
+    await notify({
+      recipients: await roleRecipients(["manager", "engineer"], ctx.employee.id),
+      kind: "test_review",
+      title: `اختبار جاهز للمراجعة — ${getTestDefinition(test.test_key)?.labelAr ?? test.test_key}`,
+      entityType: "tests", entityId: input.testId, href: `/tests/${input.testId}`,
+    });
   }
 
   revalidatePath(`/tests/${input.testId}`);
@@ -187,8 +222,27 @@ export async function reviewTestAction(
       ? { status: "approved" as const, reviewed_by: ctx.employee.id, reviewed_at: now, approved_by: ctx.employee.id, approved_at: now }
       : { status: "rejected" as const, reviewed_by: ctx.employee.id, reviewed_at: now, remarks: remarks?.trim() ?? null };
 
-  const { error } = await supabase.from("tests").update(patch).eq("id", testId);
+  const { data: updated, error } = await supabase
+    .from("tests")
+    .update(patch)
+    .eq("id", testId)
+    .select("performed_by, test_key")
+    .single();
   if (error) return { ok: false, error: error.message };
+
+  // Bell: tell the technician who entered the results what the reviewer decided.
+  if (updated?.performed_by && updated.performed_by !== ctx.employee.id) {
+    await notify({
+      recipients: [updated.performed_by],
+      kind: "test_decided",
+      title: decision === "approve"
+        ? `اعتُمد اختبار ${getTestDefinition(updated.test_key)?.labelAr ?? updated.test_key}`
+        : `أُعيد اختبار ${getTestDefinition(updated.test_key)?.labelAr ?? updated.test_key} للتصحيح`,
+      body: decision === "reject" ? remarks?.trim() : undefined,
+      entityType: "tests", entityId: testId, href: `/tests/${testId}`,
+    });
+  }
+
   revalidatePath(`/tests/${testId}`);
   revalidatePath("/tests");
   return { ok: true, id: testId };

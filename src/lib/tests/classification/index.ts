@@ -64,16 +64,16 @@ export function classifyUSCS(i: ClassificationInput): { symbol: string; nameAr: 
   }
 
   // coarse-grained
-  if (i.ll == null && F >= 5) {
-    // need plasticity to finish (fines present) — partial
-  }
   const isGravel = gravel >= sand;
   const G = isGravel ? "G" : "S";
-  const wellGraded = i.cu != null && i.cc != null && (isGravel ? i.cu >= 4 : i.cu >= 6) && i.cc >= 1 && i.cc <= 3;
+  // D2487 cannot assign W vs P without both Cu and Cc — branches that need the call return null instead of guessing "P".
+  const gradationKnown = i.cu != null && i.cc != null;
+  const wellGraded = gradationKnown && (isGravel ? i.cu! >= 4 : i.cu! >= 6) && i.cc! >= 1 && i.cc! <= 3;
   const gradeSym = `${G}${wellGraded ? "W" : "P"}`;
 
   let symbol: string;
   if (F < 5) {
+    if (!gradationKnown) return null;
     symbol = gradeSym; // clean
   } else if (F > 12) {
     if (i.ll == null || i.pi == null) return null;
@@ -81,7 +81,7 @@ export function classifyUSCS(i: ClassificationInput): { symbol: string; nameAr: 
     symbol = fc === "C" ? `${G}C` : fc === "M" ? `${G}M` : `${G}C-${G}M`;
   } else {
     // 5–12% fines → dual symbol
-    if (i.ll == null || i.pi == null) return null;
+    if (i.ll == null || i.pi == null || !gradationKnown) return null;
     const fc = finesClass(i.ll, i.pi);
     const finesSym = fc === "C" ? `${G}C` : `${G}M`;
     symbol = `${gradeSym}-${finesSym}`;

@@ -64,14 +64,71 @@ export function calcSieve(raw: SieveRaw): CalcResult {
   const sand = pFines != null && pNo4 != null ? pNo4 - pFines : null;
   const gravel = pNo4 != null ? 100 - pNo4 : null;
 
-  // fineness modulus (aggregate)
+  // Fineness modulus (aggregate). ASTM C136 defines FM over the FULL standard series —
+  // a missing intermediate sieve silently understates FM, so absent terms are estimated by
+  // log-linear interpolation and the result downgraded to a flagged Tier-B estimate.
   let fm: number | null = null;
+  let fmComplete = true;
   if (raw.mode === "aggregate") {
-    let s = 0, found = 0;
-    for (const t of table) {
-      if (FM_SIEVES.some((d) => near(d, t.opening_mm))) { s += t.cum_retained; found++; }
+    const withOpen = table.filter((t) => t.opening_mm > 0);
+    const anyFmSieve = table.some((t) => FM_SIEVES.some((d) => near(d, t.opening_mm)));
+    if (withOpen.length && anyFmSieve) {
+      const maxOpen = withOpen[0].opening_mm; // table is sorted coarse→fine
+      const topPassing = withOpen[0].pct_passing;
+      let s = 0;
+      const missing: string[] = [];
+      for (const d of FM_SIEVES) {
+        if (d <= maxOpen + 1e-6) {
+          const row = table.find((t) => near(t.opening_mm, d));
+          if (row) {
+            s += row.cum_retained;
+          } else {
+            missing.push(`${d}`);
+            const p = passingAt(asc, d);
+            if (p != null) s += 100 - p; // estimated term
+          }
+        } else if (topPassing < 100 - 1e-9) {
+          // material is retained on the top sieve — the standard FM sieves above it are unknowable
+          missing.push(`> ${maxOpen}`);
+          break;
+        }
+      }
+      fm = s / 100;
+      fmComplete = missing.length === 0;
+      if (!fmComplete) {
+        gates.push({ id: "fm_series", labelAr: `عقدة المناخل لا تشمل كامل سلسلة معامل النعومة القياسية (ASTM C136) — المفقود (mm): ${missing.join("، ")} — قيمة FM تقديرية`, severity: "warning", passed: false });
+      }
     }
-    if (found > 0) fm = s / 100;
+  }
+
+  // Project gradation-spec envelope (optional): each declared point must satisfy
+  // min ≤ %passing ≤ max. This IS a project acceptance criterion → drives `passed`.
+  let specOk: boolean | null = null;
+  const specResults: { opening_mm: number; passing: number | null; min: number | null; max: number | null; ok: boolean | null }[] = [];
+  if (raw.spec_envelope?.length) {
+    let anyEvaluated = false, allOk = true, anyUnevaluated = false;
+    for (const pt of raw.spec_envelope) {
+      const min = pt.min_passing ?? null, max = pt.max_passing ?? null;
+      if (min == null && max == null) continue;
+      const p = passingAt(asc, pt.opening_mm);
+      if (p == null) {
+        anyUnevaluated = true;
+        specResults.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
+        continue;
+      }
+      const ok = (min == null || p >= min - 1e-9) && (max == null || p <= max + 1e-9);
+      anyEvaluated = true;
+      if (!ok) allOk = false;
+      specResults.push({ opening_mm: pt.opening_mm, passing: roundTo(p, 1), min, max, ok });
+    }
+    if (anyEvaluated) specOk = allOk;
+    if (anyUnevaluated) {
+      gates.push({ id: "spec_range", labelAr: "بعض نقاط مواصفة التدرّج خارج نطاق عقدة المناخل — لم تُقيَّم (أضف المناخل المناسبة)", severity: "warning", passed: false });
+    }
+    if (specOk === false) {
+      const bad = specResults.filter((x) => x.ok === false).map((x) => `${x.opening_mm} مم (المار ${x.passing}%)`);
+      gates.push({ id: "spec_envelope", labelAr: `التدرّج خارج حدود المواصفة${raw.spec_name ? ` «${raw.spec_name}»` : ""} عند: ${bad.join("، ")}`, severity: "warning", passed: false });
+    }
   }
 
   // gates
@@ -96,7 +153,15 @@ export function calcSieve(raw: SieveRaw): CalcResult {
     { key: "sand", labelAr: "% الرمل (Sand)", value: sand == null ? null : roundTo(sand, 1), unit: "%", trust: "A", citation: CITE_FRAC, certified: true },
     { key: "fines", labelAr: "% الناعم (<0.075mm)", value: fines == null ? null : roundTo(fines, 1), unit: "%", trust: "A", citation: CITE_FRAC, certified: true },
   ];
-  if (fm != null) fields.push({ key: "fm", labelAr: "معامل النعومة FM", value: roundTo(fm, 2), trust: "A", citation: CITE_FM, certified: true });
+  if (fm != null) fields.push({ key: "fm", labelAr: "معامل النعومة FM", value: roundTo(fm, 2), trust: fmComplete ? "A" : "B", citation: CITE_FM, certified: fmComplete, note: fmComplete ? undefined : "تقديري — سلسلة مناخل FM غير مكتملة" });
+  if (specOk != null) fields.push({
+    key: "spec_compliance",
+    labelAr: `مطابقة التدرّج للمواصفة${raw.spec_name ? ` «${raw.spec_name}»` : ""}`,
+    value: specOk ? "مطابق" : "غير مطابق",
+    trust: "A",
+    citation: "مقارنة حسابية مباشرة: حدود المواصفة (min/max % مار) مقابل منحنى التدرّج المقاس — حدود المشروع حسب إدخال المختبر.",
+    certified: true,
+  });
 
   const summary = {
     mode: raw.mode, standard: raw.standard, total_mass_g: total,
@@ -105,8 +170,12 @@ export function calcSieve(raw: SieveRaw): CalcResult {
     cu: cu == null ? null : roundTo(cu, 2), cc: cc == null ? null : roundTo(cc, 2),
     gravel: gravel == null ? null : roundTo(gravel, 1), sand: sand == null ? null : roundTo(sand, 1), fines: fines == null ? null : roundTo(fines, 1),
     fineness_modulus: fm == null ? null : roundTo(fm, 2),
+    spec_name: raw.spec_name ?? null,
+    spec_envelope: raw.spec_envelope ?? null,
+    spec_results: specResults.length ? specResults : null,
+    spec_ok: specOk,
     citations: { gradation: CITE_GRAD, d: CITE_D, fractions: CITE_FRAC, fm: CITE_FM },
   };
 
-  return { fields, summary, gates, passed: null };
+  return { fields, summary, gates, passed: specOk };
 }

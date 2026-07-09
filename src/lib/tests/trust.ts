@@ -19,7 +19,12 @@ export function trustViolations(result: CalcResult): string[] {
 /** The Arabic estimate label that Tier-B fields must carry in any report/UI. */
 export const TIER_B_LABEL_AR = "تقديري — غير مُتحقَّق منه مستقلًّا";
 
-/** Only Tier-A, certified-eligible fields may populate a certificate. */
+/**
+ * Only Tier-A, certified-eligible fields may populate a certificate.
+ * Null-valued fields are dropped: a value that could not be computed must never appear
+ * "certified" (as a dash) on an official certificate — callers must refuse issuance
+ * when this list comes back empty.
+ */
 export function certifiedFields(result: CalcResult): ComputedField[] {
-  return result.fields.filter((f) => f.certified && f.trust === "A" && f.citation);
+  return result.fields.filter((f) => f.certified && f.trust === "A" && f.citation && f.value != null);
 }

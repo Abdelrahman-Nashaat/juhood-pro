@@ -7,11 +7,21 @@ export const SieveRowSchema = z.object({
   mass_retained_g: z.number().nonnegative(),
 });
 
+/** One point of a project gradation-spec envelope (min/max % passing at an opening). */
+export const SieveSpecPointSchema = z.object({
+  opening_mm: z.number().positive(),
+  min_passing: z.number().min(0).max(100).nullable().optional(),
+  max_passing: z.number().min(0).max(100).nullable().optional(),
+});
+
 export const SieveRawSchema = z.object({
   mode: z.enum(["soil", "aggregate"]).default("soil"),
   standard: z.string().default("ASTM D6913"),
   total_mass_g: z.number().positive().nullable().optional(), // if null → sum of retentions
   sieves: z.array(SieveRowSchema).min(2, "أدخل منخلين على الأقل"),
+  /** Optional project gradation-spec envelope (e.g. MOT base course class A). */
+  spec_name: z.string().nullable().optional(),
+  spec_envelope: z.array(SieveSpecPointSchema).nullable().optional(),
 });
 
 export type SieveRaw = z.infer<typeof SieveRawSchema>;

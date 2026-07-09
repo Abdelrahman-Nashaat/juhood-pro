@@ -4,14 +4,16 @@ import type { ChemicalRaw } from "./schema";
 
 const CITE_C1580 = "Water-soluble sulfate P = 2.5·M/(A·W) % by mass — ASTM C1580 §9.1 (known answer M=24, A=10, W=30 → 0.20%).";
 // The sulfate-in-soil exposure-CLASS breakpoints (0.10/0.20/2.00%) are IDENTICAL across ACI 318-19
-// Table 19.3.1.1, SBC 304-2007 §4.3 Table 4.3.1, and SBC 304-2018 §19.3 (extract in _spec_source/
-// saudi_codes/) → the class is certifiable. The PRESCRIPTIVE mix numbers (min cementitious content
-// kg/m³, exact f′c MPa) are edition-dependent (SBC-2007: 30 MPa vs ACI-SI: 31 MPa), so we show only
-// the stable cement-type + w/cm and defer the exact mix to the current code edition.
-const CITE_ACI = "فئة التعرّض الكبريتي S0–S3 (العتبات 0.10/0.20/2.00٪) — ACI 318-19 Table 19.3.1.1 و SBC 304 §4.3 (متطابقة). نوع الأسمنت وw/cm قياسيان؛ المحتوى الأسمنتي الأدنى وf′c يُراجَعان وفق SBC 304-18 §19.3.";
+// Table 19.3.1.1, SBC 304-2007 §4.3 Table 4.3.1, and SBC 304-2018 §19.3 → the class is certifiable.
+// Verified against the OFFICIAL SBC 304-AR-2024 full text (2026-07, _spec_source/saudi_codes/):
+// §19.3.2.1 defers the mix-requirements table by reference (ACI 318-19 structure) and does not
+// republish it, so we still show only the stable cement-type + w/cm and point mix specifics at the
+// referenced table; §19.3.4 limits chloride requirements to IN-CONCRETE exposure classes (no Saudi
+// soil-chloride durability class exists in the 2024 code — the 2007 soil-Cl table is superseded).
+const CITE_ACI = "فئة التعرّض الكبريتي S0–S3 (العتبات 0.10/0.20/2.00٪) — ACI 318-19 Table 19.3.1.1 و SBC 304 §4.3/§19.3 (متطابقة). نوع الأسمنت وw/cm قياسيان؛ المحتوى الأسمنتي الأدنى وf′c بحسب جدول متطلبات SBC 304-2024 §19.3.2.1 (بنية ACI 318-19).";
 const CITE_D2974 = "Organic matter = 100 − ash%; ash% = (C/B)×100 — ASTM D2974 Method C (440 °C).";
-const CITE_CL = "الكلوريد الذائب في التربة (ASTM D4327/D512) — قياس. ٪Cl في التربة ليست حد ACI/SBC لكلوريد الخرسانة (٪ من وزن الأسمنت، ASTM C1218)؛ وفئة المتانة السعودية لكلوريد التربة تُراجَع وفق SBC 304-18.";
-const CITE_SABKHA = "بيئة سبخة — SBC 304 §4.6: تتطلّب متطلبات متانة مشددة + حماية سطحية للخرسانة (القيم الدقيقة تُراجَع وفق إصدار SBC 304-18 / SBC 303).";
+const CITE_CL = "الكلوريد الذائب في التربة (ASTM D4327/D512) — قياس. ٪Cl في التربة ليست حد ACI/SBC لكلوريد الخرسانة (٪ من وزن الأسمنت، ASTM C1218)؛ ولا توجد في SBC 304-2024 فئة متانة لكلوريد التربة (§19.3.4 يخص كلوريد الخرسانة) — التقييم النوعي إرشادي.";
+const CITE_SABKHA = "بيئة سبخة — SBC 303-2024 الباب 11 §11.5 (نص 2024 الرسمي): أسمنت مقاوم للكبريتات، محتوى أسمنتي ≥ 370 كجم/م³ للأساسات على السبخة، w/c ≤ 0.40 (تآكل) / 0.45 (كبريتات)، حديد تسليح مغلف بالإيبوكسي، وغطاء خرساني ≥ 75 مم؛ مع متطلبات ديمومة SBC 304. مستخلص التحقق: _spec_source/saudi_codes/SBC303-AR-2024.";
 
 type SulfateClass = { cls: string; nameAr: string; wcm: number | null; cementAr: string };
 
@@ -36,7 +38,6 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
   } else {
     so4 = raw.sulfate_pct ?? null;
   }
-  let passed: boolean | null = null;
   if (so4 != null) {
     const so4r = roundTo(so4, 2);
     const c = sulfateClass(so4r);
@@ -47,12 +48,13 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
       key: "cement", labelAr: "متطلبات الخرسانة (SBC 304 §4.3)",
       value: c.wcm == null ? "لا متطلبات خاصة" : `${c.cementAr} · w/cm ≤ ${c.wcm}`,
       trust: "A", citation: CITE_ACI,
-      note: c.wcm == null ? undefined : "نوع الأسمنت وw/cm قياسيان (ACI 318-19/SBC 304 §4.3). المحتوى الأسمنتي الأدنى وf′c يُراجَعان وفق SBC 304-18 §19.3.",
+      note: c.wcm == null ? undefined : "نوع الأسمنت وw/cm قياسيان (ACI 318-19/SBC 304 §19.3). المحتوى الأسمنتي الأدنى وf′c بحسب جدول SBC 304-2024 §19.3.2.1؛ ولأساسات السبخة انظر SBC 303-2024 §11.5 (≥ 370 كجم/م³).",
     });
-    passed = c.cls === "S0" || c.cls === "S1"; // informational: low aggressivity
-    // Sabkha durability caution (SBC 304 §4.6) on severe/very-severe sulfate — advisory, no edition-fragile mix numbers.
+    // Sabkha durability caution on severe/very-severe sulfate — ADVISORY (high sulfate is one of the
+    // SBC 303-2024 §2 sabkha-suspicion indicators, not proof); the prescriptive numbers are now
+    // verified from the official SBC 303-2024 Chapter 11 text.
     if (c.cls === "S2" || c.cls === "S3") {
-      gates.push({ id: "sabkha", labelAr: "احتمال بيئة سبخة عدوانية — SBC 304 §4.6: متطلبات متانة مشددة + حماية سطحية للخرسانة (تُراجَع التفاصيل وفق SBC 304-18 / SBC 303)", severity: "warning", passed: false, detail: CITE_SABKHA });
+      gates.push({ id: "sabkha", labelAr: "تركيز الكبريتات بمستوى S2/S3 — مؤشر بيئة سبخة محتملة: للأساسات على تربة سبخية يشترط SBC 303-2024 (الباب 11 §11.5) أسمنتًا مقاومًا للكبريتات، ومحتوى أسمنتيًا ≥ 370 كجم/م³، وw/c ≤ 0.40 (تآكل) / 0.45 (كبريتات)، وحديد تسليح مغلفًا بالإيبوكسي، وغطاءً خرسانيًا ≥ 75 مم", severity: "warning", passed: false, detail: CITE_SABKHA });
     }
   }
 
@@ -65,7 +67,7 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
     fields.push({
       key: "chloride", labelAr: "الكلوريد الذائب في التربة Cl⁻", value: cl, unit: "% بالكتلة", trust: "A", citation: CITE_CL, certified: true,
       note: cl >= 0.1
-        ? "مرتفع — خطر تآكل حديد التسليح؛ تُوصى بحماية إضافية. (مقياس تربة؛ فئة المتانة وفق SBC 304-18 قيد التأكيد، وليست حد كلوريد الخرسانة في ACI/SBC)"
+        ? "مرتفع — خطر تآكل حديد التسليح؛ تُوصى بحماية إضافية (لبيئات السبخة: SBC 303-2024 §11.5 — حديد مغلف بالإيبوكسي وغطاء ≥ 75 مم). (مقياس تربة؛ ليست حد كلوريد الخرسانة في ACI/SBC، ولا توجد فئة متانة لكلوريد التربة في SBC 304-2024)"
         : "منخفض. (مقياس تربة؛ ليست حد كلوريد الخرسانة في ACI/SBC)",
     });
   }
@@ -96,8 +98,11 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
     ph: raw.ph == null ? null : roundTo(raw.ph, 1),
     organic_pct: raw.organic_oven_dry_g && raw.organic_ash_g != null ? roundTo(100 - (raw.organic_ash_g / raw.organic_oven_dry_g) * 100, 1) : null,
     citations: { c1580: CITE_C1580, aci_sbc: CITE_ACI, d2974: CITE_D2974, chloride: CITE_CL, sabkha: CITE_SABKHA },
-    note_sbc: "فئة التعرّض الكبريتي (S0–S3): عتباتها متطابقة بين ACI 318-19 وSBC 304 §4.3 ⇒ مُعتمدة. تفاصيل خلطة الخرسانة (المحتوى الأسمنتي الأدنى/f′c) ومتطلبات السبخة تُراجَع وفق SBC 304-18 §19. فئة المتانة لكلوريد التربة وحدود SBC 303 (القدرة التحمّلية/الهبوط/السبخة الجيوتقنية) مؤجَّلة حتى توفير النص الرسمي الحالي — انظر _spec_source/PHASE4-GO-LIVE-CHECKLIST.md.",
+    note_sbc: "فئة التعرّض الكبريتي (S0–S3): عتباتها متطابقة بين ACI 318-19 وSBC 304 §4.3/§19.3 ⇒ مُعتمدة. تحقّق من النص الرسمي 2024 (2026-07): SBC 304-AR-2024 §19.3.2.1 يحيل جدول متطلبات الخلطة بالمرجعية (بنية ACI 318-19) ولا يعيد نشره؛ و§19.3.4 يقصر حدود الكلوريد على الخرسانة — لا فئة متانة لكلوريد التربة في الكود الحالي. متطلبات السبخة مقنّنة في SBC 303-2024 الباب 11 §11.5 (أسمنت مقاوم للكبريتات، ≥ 370 كجم/م³، w/c ≤ 0.40/0.45، حديد مغلف بالإيبوكسي، غطاء ≥ 75 مم) — المستخلصات في _spec_source/saudi_codes/.",
   };
 
-  return { fields, summary, gates, passed };
+  // Aggressivity is a soil PROPERTY, not a project acceptance criterion — an S2/S3 measurement is a
+  // correct result, not a "failed" test. passed=null keeps the public certificate free of a misleading
+  // «غير مطابق» verdict (severity is already conveyed by the certified exposure class + sabkha gate).
+  return { fields, summary, gates, passed: null };
 }
