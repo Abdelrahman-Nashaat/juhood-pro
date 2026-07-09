@@ -62,7 +62,7 @@ _للتفاصيل العميقة: [`PHASE4-GO-LIVE-CHECKLIST.md`](PHASE4-GO-LIVE
 | `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | من مشروع Supabase. |
 | `DATABASE_URL` / `DIRECT_URL` | سلاسل اتصال Supabase. |
 | `DEMO_LOGINS` + `DEMO_LOGINS_ALLOW_PRODUCTION` | **تُحذفان عند الإطلاق الحقيقي** (مضبوطتان مؤقتًا لمعاينة م. حمزة — انظر §1/د). |
-| `CRON_SECRET` | (اختياري موصى به) سرّ عشوائي يحمي مسار التذكيرات اليومية `/api/cron/deadlines` — Vercel Cron يرسله تلقائيًّا متى ضُبط. |
+| `CRON_SECRET` | **إلزامي (مضبوط فعلًا 2026-07-09)** — مسار التذكيرات اليومية `/api/cron/deadlines` يرفض العمل بدونه (fail-closed). Vercel Cron يرسله تلقائيًّا. عند تدوير الأسرار عند الإطلاق، ولِّد قيمة جديدة وحدِّثها في بيئة Vercel. |
 
 **`.env.local` يبقى مُستبعَدًا من git دائمًا** (مفتاح الخدمة + PAT + `ZATCA_ENC_KEY` + أي سرّ ZATCA لا يُلتزم في المستودع أبدًا).
 
