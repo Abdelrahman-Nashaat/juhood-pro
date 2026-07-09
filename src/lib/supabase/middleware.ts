@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 
-const PUBLIC_PREFIXES = ["/login", "/verify", "/auth"];
+// /api/cron is exempt from the SESSION gate only — those routes enforce their own
+// fail-closed CRON_SECRET Bearer auth (Vercel Cron has no browser session).
+const PUBLIC_PREFIXES = ["/login", "/verify", "/auth", "/api/cron"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
