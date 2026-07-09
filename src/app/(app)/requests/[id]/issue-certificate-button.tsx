@@ -19,13 +19,18 @@ export function IssueCertificateButton({
 
   async function issue() {
     setPending(true);
-    const res = await issueCertificateForRequestAction(requestId);
-    setPending(false);
-    if (res.ok && res.id) {
-      toast.success("تم إصدار شهادة الاعتماد بنجاح.");
-      router.push(`/certificates/${res.id}`);
-    } else {
-      toast.error(res.ok ? "تعذّر فتح الشهادة." : res.error);
+    try {
+      const res = await issueCertificateForRequestAction(requestId);
+      if (res.ok && res.id) {
+        toast.success("تم إصدار شهادة الاعتماد بنجاح.");
+        router.push(`/certificates/${res.id}`);
+      } else {
+        toast.error(res.ok ? "تعذّر فتح الشهادة." : res.error);
+      }
+    } catch {
+      toast.error("تعذّر الاتصال بالخادم — أعد المحاولة.");
+    } finally {
+      setPending(false);
     }
   }
 

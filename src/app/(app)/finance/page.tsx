@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { receivablesKpis } from "@/lib/finance/receivables";
 import { FinanceList, type FinanceRow } from "./finance-list";
 
-export const metadata = { title: "الفوترة والمحاسبة — جهود برو" };
+export const metadata: Metadata = { title: "الفوترة والمحاسبة — جهود برو" };
 
 export default async function FinancePage() {
   const ctx = await getEmployeeContext();
@@ -37,17 +39,10 @@ export default async function FinancePage() {
     };
   });
 
-  // "Collectable" = a real, ZATCA-accepted receivable. Excludes drafts and rejected clearances
-  // (issued + zatca_status=rejected is reachable — sign advances draft→issued but clearance can reject).
-  const collectable = (r: FinanceRow) =>
-    ["issued", "partially_paid", "paid", "overdue"].includes(r.status) && ["cleared", "reported"].includes(r.zatca_status ?? "");
+  // Shared receivables semantics (collectable = ZATCA-accepted; credit notes subtract) —
+  // same helper as the dashboard KPI so the two pages can never disagree.
   const today = new Date().toISOString().slice(0, 10);
-  const outstanding = rows.filter(collectable).reduce((s, r) => s + Math.max(0, r.total - r.paid_amount), 0);
-  const overdue = rows
-    .filter((r) => collectable(r) && r.due_date && r.due_date < today && r.paid_amount < r.total)
-    .reduce((s, r) => s + (r.total - r.paid_amount), 0);
-  const monthPrefix = today.slice(0, 7);
-  const thisMonth = rows.filter((r) => collectable(r) && (r.issue_date ?? "").startsWith(monthPrefix)).reduce((s, r) => s + r.total, 0);
+  const { outstanding, overdue, thisMonth } = receivablesKpis(rows, today);
   const needsAttention = rows.filter((r) => r.status === "draft" || r.zatca_status === "rejected" || r.zatca_status === "signed").length;
 
   const clientList = (clients ?? []).map((c) => ({ id: c.id, name: c.name_ar ?? c.name_en ?? "—" }));

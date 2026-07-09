@@ -31,7 +31,8 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
       {/* Header */}
       <div className="flex items-start justify-between border-b-2 border-gold pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-lg border-2 border-gold font-display text-lg font-bold text-gold" style={{ backgroundColor: "#01122C" }}>JP</div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="جهود برو" className="h-14 w-14 rounded-lg border border-gold/40 object-cover" />
           <div>
             <p className="font-display text-lg font-bold" style={{ color: "#01122C" }}>{sellerName}</p>
             <p className="text-xs text-muted-foreground">{seller?.name_en ?? "Juhood Pro Co. Ltd"}</p>

@@ -35,7 +35,7 @@ type Inv = {
   subtotal: number; vat_amount: number; total: number; paid_amount: number; notes: string | null;
   original_invoice_id: string | null; zatca_cleared_at: string | null; client_id: string;
 };
-type Item = { id: string; description: string; quantity: number; unit_price: number; discount: number; vat_rate: number; line_subtotal: number; line_vat: number; line_total: number };
+type Item = { id: string; description: string; test_key: string | null; quantity: number; unit_price: number; discount: number; vat_rate: number; line_subtotal: number; line_vat: number; line_total: number };
 type Client = { id: string; name_ar: string; name_en: string | null; vat_number: string | null; cr_number: string | null; street: string | null; building_no: string | null; district: string | null; city: string | null; postal_code: string | null };
 type Pay = { id: string; receipt_number: string | null; paid_at: string; amount: number; method: PaymentMethod };
 type Inst = { id: string; seq: number; due_date: string; amount: number; status: InstallmentStatus };
@@ -92,7 +92,7 @@ export function InvoiceDetail({
               mode="edit"
               clientId={invoice.client_id}
               invoice={{ id: invoice.id, invoice_type: invoice.invoice_type, supply_date: invoice.supply_date, due_date: invoice.due_date, notes: invoice.notes }}
-              initialItems={items.map((it) => ({ description: it.description, quantity: Number(it.quantity), unit_price: Number(it.unit_price), vat_rate: Number(it.vat_rate) }))}
+              initialItems={items.map((it) => ({ description: it.description, test_key: it.test_key ?? undefined, quantity: Number(it.quantity), unit_price: Number(it.unit_price), vat_rate: Number(it.vat_rate) }))}
               trigger={<Button variant="outline" size="sm"><Pencil className="h-4 w-4" /> تعديل</Button>}
             />
           )}
@@ -342,7 +342,7 @@ function NoteDialog({ invoice, items }: { invoice: Inv; items: Item[] }) {
     start(async () => {
       const res = await createNoteAction({
         original_invoice_id: invoice.id, note_type: noteType, note_reason: reason,
-        items: items.map((it) => ({ description: it.description, quantity: Number(it.quantity), unit_price: Number(it.unit_price), vat_rate: Number(it.vat_rate), discount: Number(it.discount) })),
+        items: items.map((it) => ({ description: it.description, test_key: it.test_key ?? undefined, quantity: Number(it.quantity), unit_price: Number(it.unit_price), vat_rate: Number(it.vat_rate), discount: Number(it.discount) })),
       });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success("تم إنشاء الإشعار كمسودة");
@@ -402,17 +402,37 @@ function ManageInstallmentsCard({ clientId, invoice }: { clientId: string; invoi
 
 function DeleteButton({ invoiceId, clientId }: { invoiceId: string; clientId: string }) {
   const router = useRouter();
+  const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
+
+  function onDelete() {
+    start(async () => {
+      const res = await deleteInvoiceAction(invoiceId, clientId);
+      if (res.ok) { toast.success("تم حذف المسودة"); router.push("/finance"); }
+      else { toast.error(res.error); setOpen(false); }
+    });
+  }
+
   return (
-    <Button
-      variant="outline" size="sm" disabled={pending}
-      onClick={() => start(async () => {
-        const res = await deleteInvoiceAction(invoiceId, clientId);
-        if (res.ok) { toast.success("تم حذف المسودة"); router.push("/finance"); } else toast.error(res.error);
-      })}
-    >
-      <Trash2 className="h-4 w-4 text-destructive" /> حذف
-    </Button>
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <Trash2 className="h-4 w-4 text-destructive" /> حذف
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حذف مسودة الفاتورة</DialogTitle>
+            <DialogDescription>سيتم حذف هذه المسودة وجميع بنودها. هل أنت متأكد؟</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="destructive" onClick={onDelete} disabled={pending}>
+              {pending ? "جارٍ الحذف…" : "نعم، حذف"}
+            </Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

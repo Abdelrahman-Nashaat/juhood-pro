@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent,
 } from "@dnd-kit/core";
@@ -40,6 +39,17 @@ export function ReportEditor({
   const [blocks, setBlocks] = useState<Block[]>(initialContent.blocks);
   const [pending, startTransition] = useTransition();
 
+  // ---- dirty tracking: a monotonic edit version so a save that races further typing
+  // never clears the flag for keystrokes it didn't persist ----
+  const [dirty, setDirty] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const versionRef = useRef(0);
+  const touch = () => { versionRef.current++; setDirty(true); };
+  const stateRef = useRef({ title, blocks, dirty, pending });
+  useEffect(() => {
+    stateRef.current = { title, blocks, dirty, pending };
+  });
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -48,6 +58,7 @@ export function ReportEditor({
   const onDragEnd = (e: DragEndEvent) => {
     const { active, over } = e;
     if (!over || active.id === over.id) return;
+    touch();
     setBlocks((bs) => {
       const oldI = bs.findIndex((b) => b.id === active.id);
       const newI = bs.findIndex((b) => b.id === over.id);
@@ -55,8 +66,8 @@ export function ReportEditor({
     });
   };
 
-  const updateBlock = (id: string, next: Block) => setBlocks((bs) => bs.map((b) => (b.id === id ? next : b)));
-  const removeBlock = (id: string) => setBlocks((bs) => bs.filter((b) => b.id !== id));
+  const updateBlock = (id: string, next: Block) => { touch(); setBlocks((bs) => bs.map((b) => (b.id === id ? next : b))); };
+  const removeBlock = (id: string) => { touch(); setBlocks((bs) => bs.filter((b) => b.id !== id)); };
 
   const addBlock = (type: BlockType) => {
     if (SINGLE_TEST_BOUND.has(type) && tests.length === 0) {
@@ -65,6 +76,7 @@ export function ReportEditor({
     }
     const init = SINGLE_TEST_BOUND.has(type) ? { test_id: tests[0].id } : {};
     try {
+      touch();
       setBlocks((bs) => [...bs, newBlock(type, init)]);
     } catch {
       toast.error("تعذّرت إضافة الكتلة.");
@@ -73,15 +85,62 @@ export function ReportEditor({
 
   const save = (then?: () => void) =>
     startTransition(async () => {
+      const v = versionRef.current;
       const res = await saveReportAction(reportId, { blocks } satisfies ReportContent, { title });
-      if (res.ok) { toast.success("تم الحفظ"); router.refresh(); then?.(); }
-      else toast.error(res.error);
+      if (res.ok) {
+        setDirty(versionRef.current !== v);
+        setLastSavedAt(new Date());
+        toast.success("تم الحفظ");
+        router.refresh();
+        then?.();
+      } else toast.error(res.error);
     });
+
+  // Silent 30s autosave for DRAFTS only (approved reports fork a new version on save —
+  // that must stay an explicit user decision, never a timer's).
+  useEffect(() => {
+    if (status !== "draft") return;
+    const t = setInterval(async () => {
+      const s = stateRef.current;
+      if (!s.dirty || s.pending) return;
+      const v = versionRef.current;
+      try {
+        const res = await saveReportAction(reportId, { blocks: s.blocks } satisfies ReportContent, { title: s.title });
+        if (res.ok) {
+          setDirty(versionRef.current !== v);
+          setLastSavedAt(new Date());
+        }
+      } catch { /* transient network failure — the next tick retries */ }
+    }, 30_000);
+    return () => clearInterval(t);
+  }, [status, reportId]);
+
+  // Warn on tab close/refresh while unsaved edits exist.
+  useEffect(() => {
+    const h = (e: BeforeUnloadEvent) => {
+      if (stateRef.current.dirty) { e.preventDefault(); e.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, []);
+
+  // معاينة must never silently discard edits: drafts save-then-navigate; for an approved
+  // report (where saving forks a new draft version) the fork stays an explicit choice.
+  const preview = () => {
+    const target = `/reports/${reportId}`;
+    if (!dirty) { router.push(target); return; }
+    if (status === "draft") { save(() => router.push(target)); return; }
+    if (window.confirm("لديك تعديلات غير محفوظة، وحفظها سيُنشئ نسخة مسودة جديدة من هذا التقرير. اضغط «موافق» للحفظ ثم المعاينة، أو «إلغاء» للبقاء في المحرر.")) {
+      save(() => router.push(target));
+    }
+  };
 
   const submit = () =>
     startTransition(async () => {
+      const v = versionRef.current;
       const s = await saveReportAction(reportId, { blocks } satisfies ReportContent, { title });
       if (!s.ok) { toast.error(s.error); return; }
+      setDirty(versionRef.current !== v);
       const res = await submitReportForReviewAction(reportId);
       if (res.ok) { toast.success("أُرسل للمراجعة"); router.push(`/reports/${reportId}`); }
       else toast.error(res.error);
@@ -105,13 +164,16 @@ export function ReportEditor({
         <input
           className="min-w-[240px] flex-1 rounded border border-border px-3 py-2 text-sm font-semibold text-navy focus:border-navy focus:outline-none"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { touch(); setTitle(e.target.value); }}
           placeholder="عنوان التقرير"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/reports/${reportId}`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted">
+          <span className="text-[11px] text-muted-foreground">
+            {dirty ? "تعديلات غير محفوظة" : lastSavedAt ? `آخر حفظ ${lastSavedAt.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}` : ""}
+          </span>
+          <button onClick={preview} disabled={pending} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted disabled:opacity-50">
             <Eye className="h-4 w-4" /> معاينة
-          </Link>
+          </button>
           <button onClick={saveAsTemplate} disabled={pending} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted disabled:opacity-50">
             <BookmarkPlus className="h-4 w-4" /> حفظ كقالب
           </button>

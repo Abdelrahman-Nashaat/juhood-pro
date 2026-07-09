@@ -34,14 +34,19 @@ export function CertActions({
       return;
     }
     setPending(true);
-    const res = await revokeCertificateAction(certId, reason);
-    setPending(false);
-    if (res.ok) {
-      toast.success("تم إلغاء الشهادة. صفحة التحقق العامة ستُظهرها كملغاة.");
-      setOpen(false);
-      router.refresh();
-    } else {
-      toast.error(res.error);
+    try {
+      const res = await revokeCertificateAction(certId, reason);
+      if (res.ok) {
+        toast.success("تم إلغاء الشهادة. صفحة التحقق العامة ستُظهرها كملغاة.");
+        setOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    } catch {
+      toast.error("تعذّر الاتصال بالخادم — أعد المحاولة.");
+    } finally {
+      setPending(false);
     }
   }
 

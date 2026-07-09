@@ -57,9 +57,11 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Centering lives on the element's `translate` property (Tailwind -translate-x/y-1/2);
+   animate only opacity + the standalone `scale` property so the two never compose. */
 @keyframes content-in {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  from { opacity: 0; scale: 0.97; }
+  to { opacity: 1; scale: 1; }
 }
 
 body {
@@ -111,5 +113,14 @@ select {
   }
   #report .page-break {
     break-before: page;
+  }
+  /* The report's branded header/footer live in the layout table's thead/tfoot so the
+     browser repeats them on every printed A4 page (spec §4.1). Explicit display keeps
+     the repeat behavior even if a reset touches table elements. */
+  #report > table > thead {
+    display: table-header-group;
+  }
+  #report > table > tfoot {
+    display: table-footer-group;
   }
 }

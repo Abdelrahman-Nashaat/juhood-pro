@@ -12,6 +12,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { SummaryCard } from "@/components/finance/summary-card";
@@ -123,7 +126,7 @@ export function ClientFinancials({ clientId, invoices, payments, installmentsByI
                     <TableCell className="font-semibold text-green-700">{formatSAR(p.amount)}</TableCell>
                     <TableCell className="text-sm">{PAYMENT_METHOD_AR[p.method]}</TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">{inv?.invoice_number ?? "—"}</TableCell>
-                    <TableCell><DeletePaymentButton clientId={clientId} paymentId={p.id} /></TableCell>
+                    <TableCell><DeletePaymentButton clientId={clientId} paymentId={p.id} receipt={p.receipt_number} amount={Number(p.amount)} /></TableCell>
                   </TableRow>
                 );
               })}
@@ -140,13 +143,18 @@ function InvoiceActions({ clientId, invoice, installments }: { clientId: string;
   const router = useRouter();
   const [payOpen, setPayOpen] = React.useState(false);
   const [instOpen, setInstOpen] = React.useState(false);
+  const [delOpen, setDelOpen] = React.useState(false);
   const [delPending, startDel] = React.useTransition();
+
+  // Delete only for a pristine draft (never ZATCA-issued, no payments) — mirrors the
+  // invoice-detail gate and the server-side rule, instead of a dead item that errors.
+  const isPureDraft = invoice.zatca_icv == null && invoice.status === "draft";
 
   function del() {
     startDel(async () => {
       const res = await deleteInvoiceAction(invoice.id, clientId);
-      if (res.ok) { toast.success("تم حذف الفاتورة"); router.refresh(); }
-      else toast.error(res.error);
+      if (res.ok) { toast.success("تم حذف الفاتورة"); setDelOpen(false); router.refresh(); }
+      else { toast.error(res.error); setDelOpen(false); }
     });
   }
 
@@ -163,31 +171,74 @@ function InvoiceActions({ clientId, invoice, installments }: { clientId: string;
           <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setInstOpen(true); }}>
             <CalendarClock className="h-4 w-4" /> إدارة الأقساط
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={(e) => { e.preventDefault(); del(); }} disabled={delPending}>
-            <Trash2 className="h-4 w-4" /> حذف الفاتورة
-          </DropdownMenuItem>
+          {isPureDraft && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={(e) => { e.preventDefault(); setDelOpen(true); }}>
+                <Trash2 className="h-4 w-4" /> حذف الفاتورة
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
       <PaymentDialog clientId={clientId} invoices={[invoice]} defaultInvoiceId={invoice.id} open={payOpen} onOpenChange={setPayOpen} />
       <InstallmentsDialog clientId={clientId} invoice={invoice} installments={installments} open={instOpen} onOpenChange={setInstOpen} />
+
+      <Dialog open={delOpen} onOpenChange={setDelOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حذف مسودة الفاتورة</DialogTitle>
+            <DialogDescription>
+              سيتم حذف المسودة {invoice.invoice_number ? `«${invoice.invoice_number}»` : ""} وجميع بنودها. هل أنت متأكد؟
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="destructive" onClick={del} disabled={delPending}>
+              {delPending ? "جارٍ الحذف…" : "نعم، حذف"}
+            </Button>
+            <Button variant="outline" onClick={() => setDelOpen(false)}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
-function DeletePaymentButton({ clientId, paymentId }: { clientId: string; paymentId: string }) {
+function DeletePaymentButton({ clientId, paymentId, receipt, amount }: { clientId: string; paymentId: string; receipt: string | null; amount: number }) {
   const router = useRouter();
+  const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
+
+  function onDelete() {
+    start(async () => {
+      const res = await deletePaymentAction(paymentId, clientId);
+      if (res.ok) { toast.success("تم حذف الدفعة"); setOpen(false); router.refresh(); }
+      else { toast.error(res.error); setOpen(false); }
+    });
+  }
+
   return (
-    <Button
-      variant="ghost" size="icon" aria-label="حذف الدفعة" disabled={pending}
-      onClick={() => start(async () => {
-        const res = await deletePaymentAction(paymentId, clientId);
-        if (res.ok) { toast.success("تم حذف الدفعة"); router.refresh(); } else toast.error(res.error);
-      })}
-    >
-      <Trash2 className="h-4 w-4 text-destructive" />
-    </Button>
+    <>
+      <Button variant="ghost" size="icon" aria-label="حذف الدفعة" onClick={() => setOpen(true)}>
+        <Trash2 className="h-4 w-4 text-destructive" />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حذف سند القبض</DialogTitle>
+            <DialogDescription>
+              سيتم حذف الدفعة {receipt ? `«${receipt}»` : ""} بمبلغ {formatSAR(amount)} وسيتغيّر رصيد الفاتورة والعميل فورًا. هل أنت متأكد؟
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="destructive" onClick={onDelete} disabled={pending}>
+              {pending ? "جارٍ الحذف…" : "نعم، حذف"}
+            </Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -15,12 +15,17 @@ export function AttachmentsPanel({ reportId, attachments }: { reportId: string; 
 
   const upload = async (file: File) => {
     setBusy(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await addReportAttachmentAction(reportId, fd);
-    setBusy(false);
-    if (res.ok) { toast.success("تمت إضافة المرفق"); router.refresh(); }
-    else toast.error(res.error);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await addReportAttachmentAction(reportId, fd);
+      if (res.ok) { toast.success("تمت إضافة المرفق"); router.refresh(); }
+      else toast.error(res.error);
+    } catch {
+      toast.error("تعذّر رفع الملف — تحقّق من الاتصال وأعد المحاولة.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const remove = (id: string) =>

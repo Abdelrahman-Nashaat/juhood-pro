@@ -63,9 +63,8 @@ export function CertificateDocument({
         {/* header */}
         <div className="relative flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-gold font-display text-xl font-bold text-gold">
-              JP
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="جهود برو" className="h-14 w-14 rounded-xl border border-gold/40 object-cover" />
             <div className="leading-tight">
               <p className="font-display text-lg font-bold text-navy">{company.name_ar ?? "شركة جهود برو المحدودة"}</p>
               <p className="text-xs text-muted-foreground">{company.name_en ?? "Juhood Pro Company Limited"}</p>

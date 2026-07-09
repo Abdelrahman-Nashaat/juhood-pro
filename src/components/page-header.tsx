@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 export function PageHeader({
   title,
@@ -23,7 +23,7 @@ export function PageHeader({
             href={backHref}
             className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-navy"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5" />
             {backLabel ?? "رجوع"}
           </Link>
         )}

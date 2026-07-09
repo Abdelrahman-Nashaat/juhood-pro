@@ -132,6 +132,14 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   const run = runTestCalc(test.test_key, test.raw_inputs);
   if (!run.ok) return { ok: false, error: run.error };
   const certified = certifiedFields(run.result);
+  // An official certificate with zero certified values must never exist (empty/dash-only
+  // snapshot on the public verify page) — refuse and point the issuer at the gates.
+  if (!certified.length) {
+    return {
+      ok: false,
+      error: "لا توجد في هذا الاختبار نتائج معتمدة (Tier A) قابلة للإصدار — أكمل البيانات الناقصة وعالج بوابات الصلاحية ثم أعد المحاولة.",
+    };
+  }
 
   const def = getTestDefinition(test.test_key);
   const sample = (test as typeof test & { samples: { code: string } | null }).samples;
@@ -189,6 +197,9 @@ export async function issueCertificateForReportAction(reportId: string): Promise
 
   const snap = report.approval_snapshot as ApprovalSnapshot | null;
   if (!snap || !snap.tests) return { ok: false, error: "لا توجد لقطة اعتماد للتقرير — أعد الاعتماد أولًا." };
+  if (!snap.tests.some((t) => t.results.length > 0)) {
+    return { ok: false, error: "لقطة الاعتماد لا تتضمن أي نتائج معتمدة (Tier A) — راجع بيانات الاختبارات ثم أعد الاعتماد قبل إصدار الشهادة." };
+  }
 
   const typeAr = REPORT_TYPE_AR[report.report_type as ReportType] ?? report.report_type;
   const snapshot = {

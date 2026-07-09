@@ -279,12 +279,17 @@ function ImageEditor({ block, onChange, reportId }: { block: Extract<Block, { ty
   const [busy, setBusy] = useState(false);
   const upload = async (file: File) => {
     setBusy(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    const res = await uploadReportImageAction(reportId, fd);
-    setBusy(false);
-    if (res.ok) { onChange({ ...block, path: res.path }); toast.success("تم رفع الصورة"); }
-    else toast.error(res.error);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await uploadReportImageAction(reportId, fd);
+      if (res.ok) { onChange({ ...block, path: res.path }); toast.success("تم رفع الصورة"); }
+      else toast.error(res.error);
+    } catch {
+      toast.error("تعذّر رفع الصورة — تحقّق من الاتصال وأعد المحاولة.");
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <div className="space-y-2">

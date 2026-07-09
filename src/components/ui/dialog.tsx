@@ -34,7 +34,10 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed start-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-content-in",
+        // left-1/2 (physical) + -translate-x-1/2 centers in BOTH directions; start-1/2 under
+        // dir=rtl compiles to right:50% which, combined with the physical -translate-x-1/2,
+        // pushed every dialog a full width leftward (near-offscreen on mobile).
+        "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-content-in",
         className
       )}
       {...props}

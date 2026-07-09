@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { qrDataUrl, barcodeDataUrl, verifyUrl } from "@/lib/cert/qr";
@@ -50,7 +50,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
           href="/certificates"
           className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-navy"
         >
-          <ChevronLeft className="h-3.5 w-3.5" /> كل الشهادات
+          <ChevronRight className="h-3.5 w-3.5" /> كل الشهادات
         </Link>
         <CertActions certId={cert.id} status={cert.status} verifyUrl={url} canRevoke={canRevoke} />
       </div>
