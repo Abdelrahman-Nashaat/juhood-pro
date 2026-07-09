@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { demoLoginEnabled } from "@/lib/auth/demo";
 import LoginForm from "./login-form";
 
 export const metadata: Metadata = {
@@ -6,6 +7,7 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
+  const demoEnabled = demoLoginEnabled();
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Brand panel */}
@@ -15,9 +17,8 @@ export default function LoginPage() {
           className="pointer-events-none absolute -top-1/3 left-1/2 h-[50rem] w-[50rem] -translate-x-1/2 rounded-full bg-gold/10 blur-3xl"
         />
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-gold/70 font-display text-xl font-bold text-gold">
-            JP
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="جهود برو" className="h-12 w-12 rounded-xl border border-gold/40 object-cover" />
           <div className="leading-tight">
             <p className="font-display text-lg font-bold">جهود برو</p>
             <p className="text-xs text-gold-300">لاختبار التربة ومواد البناء</p>
@@ -45,9 +46,8 @@ export default function LoginPage() {
       <div className="flex items-center justify-center bg-background p-6">
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center lg:hidden">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl border-2 border-gold/70 font-display text-2xl font-bold text-gold">
-              JP
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="جهود برو" className="mx-auto mb-3 h-14 w-14 rounded-xl border border-gold/40 object-cover" />
             <p className="font-display text-xl font-bold text-navy">جهود برو</p>
           </div>
 
@@ -60,7 +60,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <LoginForm />
+          <LoginForm demoEnabled={demoEnabled} />
         </div>
       </div>
     </div>

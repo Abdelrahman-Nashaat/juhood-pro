@@ -38,16 +38,20 @@ export async function createEmployeeAction(input: CreateEmployeeInput): Promise<
     email: p.email,
     password: p.password,
     email_confirm: true,
-    user_metadata: { full_name: p.full_name, role: p.role },
+    // Deliberately NO role in user_metadata: handle_new_user ignores it (migration 0015) and
+    // nothing may ever trust a client-writable field for privileges.
+    user_metadata: { full_name: p.full_name },
   });
   if (error) return { ok: false, error: error.message };
 
-  // handle_new_user trigger created the employees row; fill the extra fields.
+  // handle_new_user created the row as 'technician' (least privilege); this manager-gated,
+  // service-role UPDATE sets the real role + the extra fields.
   if (data.user) {
-    await admin
+    const { error: updErr } = await admin
       .from("employees")
-      .update({ phone: p.phone || null, job_title: p.job_title || null })
+      .update({ role: p.role, phone: p.phone || null, job_title: p.job_title || null })
       .eq("id", data.user.id);
+    if (updErr) return { ok: false, error: `أُنشئ الحساب لكن تعذّر ضبط الدور (${updErr.message}) — عدّل الموظف يدويًا.` };
   }
 
   revalidatePath("/employees");

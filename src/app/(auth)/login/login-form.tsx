@@ -13,14 +13,14 @@ const DEMO_ROLES: { role: DemoRole; label: string; desc: string; icon: React.Rea
   { role: "accountant", label: "محاسب", desc: "الفوترة والمدفوعات", icon: <Calculator className="h-5 w-5" /> },
 ];
 
-export default function LoginForm() {
+export default function LoginForm({ demoEnabled = false }: { demoEnabled?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pending, startTransition] = useTransition();
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(!demoEnabled);
 
   function pickRole(role: DemoRole) {
     setError(null);
@@ -51,37 +51,43 @@ export default function LoginForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* ── Quick demo access by role (Eng. Hamza's preview) ── */}
-      <div className="flex flex-col gap-3">
-        <p className="text-center text-sm font-medium text-navy">اختر دورك للدخول للعرض التجريبي</p>
-        <div className="grid grid-cols-2 gap-3">
-          {DEMO_ROLES.map((r) => (
-            <button
-              key={r.role}
-              type="button"
-              onClick={() => pickRole(r.role)}
-              disabled={pending}
-              className="flex flex-col items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-4 text-center transition hover:border-gold hover:bg-gold/5 hover:shadow-sm disabled:opacity-60"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy/5 text-gold-600">{r.icon}</span>
-              <span className="text-sm font-semibold text-navy">{r.label}</span>
-              <span className="text-[11px] text-muted-foreground">{r.desc}</span>
-            </button>
-          ))}
-        </div>
-        {pending && <p className="text-center text-xs text-muted-foreground">جارٍ الدخول…</p>}
-      </div>
+      {/* ── Quick demo access by role (Eng. Hamza's preview) — server-gated, hidden in production ── */}
+      {demoEnabled && (
+        <>
+          <div className="flex flex-col gap-3">
+            <p className="text-center text-sm font-medium text-navy">اختر دورك للدخول للعرض التجريبي</p>
+            <div className="grid grid-cols-2 gap-3">
+              {DEMO_ROLES.map((r) => (
+                <button
+                  key={r.role}
+                  type="button"
+                  onClick={() => pickRole(r.role)}
+                  disabled={pending}
+                  className="flex flex-col items-center gap-1.5 rounded-xl border border-navy/15 bg-white px-3 py-4 text-center transition hover:border-gold hover:bg-gold/5 hover:shadow-sm disabled:opacity-60"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-navy/5 text-gold-600">{r.icon}</span>
+                  <span className="text-sm font-semibold text-navy">{r.label}</span>
+                  <span className="text-[11px] text-muted-foreground">{r.desc}</span>
+                </button>
+              ))}
+            </div>
+            {pending && <p className="text-center text-xs text-muted-foreground">جارٍ الدخول…</p>}
+          </div>
+        </>
+      )}
 
       {error && (
         <p className="rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-700">{error}</p>
       )}
 
       {/* ── Divider ── */}
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-navy/10" />
-        <span>أو</span>
-        <span className="h-px flex-1 bg-navy/10" />
-      </div>
+      {demoEnabled && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-navy/10" />
+          <span>أو</span>
+          <span className="h-px flex-1 bg-navy/10" />
+        </div>
+      )}
 
       {/* ── Normal email/password login (kept for real accounts) ── */}
       {!showForm ? (

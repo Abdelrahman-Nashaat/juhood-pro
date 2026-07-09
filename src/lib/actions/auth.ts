@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { demoLoginEnabled } from "@/lib/auth/demo";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -19,8 +20,8 @@ export async function signOut() {
 export type DemoRole = "manager" | "engineer" | "technician" | "accountant";
 
 export async function demoLogin(role: DemoRole): Promise<{ error: string } | never> {
-  const raw = process.env.DEMO_LOGINS;
-  if (!raw) return { error: "الدخول السريع للعرض غير مُفعّل في هذه البيئة." };
+  if (!demoLoginEnabled()) return { error: "الدخول السريع للعرض غير مُفعّل في هذه البيئة." };
+  const raw = process.env.DEMO_LOGINS!;
   let creds: { email?: string; password?: string } | undefined;
   try {
     creds = (JSON.parse(raw) as Record<string, { email: string; password: string }>)[role];
