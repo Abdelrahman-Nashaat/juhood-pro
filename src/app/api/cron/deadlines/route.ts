@@ -10,9 +10,11 @@ export const runtime = "nodejs";
  * due_date is today or already past while still open. Deduped per request per day.
  */
 export async function GET(req: Request) {
-  // Vercel Cron sends Authorization: Bearer ${CRON_SECRET} when the env var is set.
+  // FAIL CLOSED: the route runs with the service role, so it must never execute without
+  // auth. CRON_SECRET is required in every environment (Vercel Cron sends it as
+  // Authorization: Bearer ${CRON_SECRET} once the env var is set; set it locally to test).
   const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
