@@ -12,6 +12,8 @@ import {
 import { DOC_TYPE_AR } from "@/components/attachments-card";
 import { formatDate } from "@/lib/utils";
 
+const DOC_AR: Record<string, string> = { ...DOC_TYPE_AR, report_attachment: "مرفق تقرير" };
+
 export const metadata: Metadata = { title: "الأرشيف | جهود برو" };
 
 const PAGE_SIZE = 50;
@@ -22,6 +24,7 @@ const ENTITY_AR: Record<string, string> = {
   test: "اختبار",
   project: "مشروع",
   sample: "عينة",
+  report: "تقرير",
 };
 
 function entityHref(entityType: string, entityId: string): string | null {
@@ -29,6 +32,7 @@ function entityHref(entityType: string, entityId: string): string | null {
     case "client": return `/clients/${entityId}`;
     case "service_request": return `/requests/${entityId}`;
     case "test": return `/tests/${entityId}`;
+    case "report": return `/reports/${entityId}`;
     default: return null;
   }
 }
@@ -44,10 +48,11 @@ export default async function ArchivePage({
   const page = Math.max(1, Number(sp.page) || 1);
 
   const supabase = await createClient();
+  // archive_items = attachments ∪ report_attachments (security_invoker view; migration 0019) —
+  // the page's «كل المستندات في مكان واحد» promise, with SQL-level pagination.
   let query = supabase
-    .from("attachments")
+    .from("archive_items")
     .select("id, entity_type, entity_id, doc_type, name, size_bytes, created_at, uploaded_by", { count: "exact" })
-    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (sp.entity) query = query.eq("entity_type", sp.entity);
@@ -129,18 +134,19 @@ export default async function ArchivePage({
             <TableBody>
               {(!rows || rows.length === 0) && <TableEmpty colSpan={5}>لا مستندات مطابقة.</TableEmpty>}
               {rows?.map((r) => {
-                const href = entityHref(r.entity_type, r.entity_id);
+                const entityType = r.entity_type ?? "";
+                const href = r.entity_id ? entityHref(entityType, r.entity_id) : null;
                 return (
-                  <TableRow key={r.id}>
-                    <TableCell className="max-w-[260px] truncate text-sm font-medium text-navy" title={r.name}>{r.name}</TableCell>
-                    <TableCell><Badge tone={r.doc_type === "contract" ? "gold" : "neutral"}>{DOC_TYPE_AR[r.doc_type] ?? r.doc_type}</Badge></TableCell>
+                  <TableRow key={r.id ?? `${entityType}-${r.created_at}`}>
+                    <TableCell className="max-w-[260px] truncate text-sm font-medium text-navy" title={r.name ?? ""}>{r.name}</TableCell>
+                    <TableCell><Badge tone={r.doc_type === "contract" ? "gold" : "neutral"}>{DOC_AR[r.doc_type ?? ""] ?? r.doc_type}</Badge></TableCell>
                     <TableCell className="text-sm">
                       {href
-                        ? <Link href={href} className="text-navy hover:text-gold-600 hover:underline">{ENTITY_AR[r.entity_type] ?? r.entity_type}</Link>
-                        : (ENTITY_AR[r.entity_type] ?? r.entity_type)}
+                        ? <Link href={href} className="text-navy hover:text-gold-600 hover:underline">{ENTITY_AR[entityType] ?? entityType}</Link>
+                        : (ENTITY_AR[entityType] ?? entityType)}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{nameOf(r.uploaded_by)}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{formatDate(r.created_at)}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{r.created_at ? formatDate(r.created_at) : "—"}</TableCell>
                   </TableRow>
                 );
               })}

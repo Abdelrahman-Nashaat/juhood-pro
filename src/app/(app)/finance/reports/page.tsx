@@ -26,10 +26,12 @@ export default async function FinanceReportsPage({
   const { from, to } = periodRange(preset, riyadhToday);
 
   const supabase = await createClient();
-  const { data: invoices } = await supabase
+  const { data: invoices, error } = await supabase
     .from("invoices")
     .select("id, invoice_number, issue_date, due_date, note_type, subtotal, vat_amount, total, paid_amount, status, zatca_status, clients(name_ar, name_en)")
     .is("deleted_at", null);
+  // An ignored failure here renders an all-zero VAT return that looks like a real filing figure.
+  if (error) throw new Error("تعذّر قراءة الفواتير لحساب الإقرار الضريبي — أعد تحميل الصفحة.");
 
   const rows = invoices ?? [];
   const vatDocs: VatDoc[] = rows.map((i) => ({

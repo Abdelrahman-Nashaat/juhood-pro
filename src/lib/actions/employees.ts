@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -42,7 +44,7 @@ export async function createEmployeeAction(input: CreateEmployeeInput): Promise<
     // nothing may ever trust a client-writable field for privileges.
     user_metadata: { full_name: p.full_name },
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   // handle_new_user created the row as 'technician' (least privilege); this manager-gated,
   // service-role UPDATE sets the real role + the extra fields.
@@ -51,7 +53,7 @@ export async function createEmployeeAction(input: CreateEmployeeInput): Promise<
       .from("employees")
       .update({ role: p.role, phone: p.phone || null, job_title: p.job_title || null })
       .eq("id", data.user.id);
-    if (updErr) return { ok: false, error: `أُنشئ الحساب لكن تعذّر ضبط الدور (${updErr.message}) — عدّل الموظف يدويًا.` };
+    if (updErr) return { ok: false, error: `أُنشئ الحساب لكن تعذّر ضبط الدور (${arDbError(updErr)}) — عدّل الموظف يدويًا.` };
   }
 
   revalidatePath("/employees");
@@ -87,7 +89,7 @@ export async function updateEmployeeAction(id: string, input: UpdateEmployeeInpu
     .from("employees")
     .update({ full_name: p.full_name, role: p.role, phone: p.phone || null, job_title: p.job_title || null, is_active: p.is_active })
     .eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   revalidatePath("/employees");
   return { ok: true, id };
@@ -100,8 +102,13 @@ export async function setPermissionAction(
   permissionKey: string,
   state: PermState
 ): Promise<ActionResult> {
-  const { error: permErr } = await requireManage();
-  if (permErr) return { ok: false, error: permErr };
+  const { ctx, error: permErr } = await requireManage();
+  if (permErr || !ctx) return { ok: false, error: permErr ?? "غير مصرح." };
+  // Self-lockout guard (mirrors updateEmployeeAction): the per-employee override beats the
+  // role default, so a manager denying themselves employees.manage would be irreversible.
+  if (employeeId === ctx.employee.id && permissionKey === "employees.manage" && state === "deny") {
+    return { ok: false, error: "لا يمكنك سحب صلاحية إدارة الموظفين من نفسك." };
+  }
 
   const supabase = await createClient();
   if (state === "inherit") {
@@ -110,7 +117,7 @@ export async function setPermissionAction(
       .delete()
       .eq("employee_id", employeeId)
       .eq("permission_key", permissionKey);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: arDbError(error) };
   } else {
     const { error } = await supabase
       .from("employee_permissions")
@@ -118,7 +125,7 @@ export async function setPermissionAction(
         { employee_id: employeeId, permission_key: permissionKey, granted: state === "allow" },
         { onConflict: "employee_id,permission_key" }
       );
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: arDbError(error) };
   }
 
   revalidatePath("/employees");

@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
@@ -42,7 +44,7 @@ export async function addAttachmentAction(
   const path = `${input.entityType}/${input.entityId}/${crypto.randomUUID()}-${safeName}`;
   const buf = Buffer.from(await file.arrayBuffer());
   const { error: upErr } = await supabase.storage.from("archive").upload(path, buf, { contentType: file.type, upsert: false });
-  if (upErr) return { ok: false, error: upErr.message };
+  if (upErr) return { ok: false, error: arDbError(upErr) };
 
   const { error } = await supabase.from("attachments").insert({
     entity_type: input.entityType, entity_id: input.entityId, doc_type: input.docType,
@@ -51,7 +53,7 @@ export async function addAttachmentAction(
   });
   if (error) {
     await supabase.storage.from("archive").remove([path]);
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
   if (input.revalidate) revalidatePath(input.revalidate);
   revalidatePath("/archive");
@@ -68,7 +70,7 @@ export async function deleteAttachmentAction(id: string, revalidate?: string): P
     .update({ deleted_at: new Date().toISOString() }, { count: "exact" })
     .eq("id", id)
     .is("deleted_at", null);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   if (!count) return { ok: false, error: "لا يمكنك حذف هذا المرفق (لرافعه أو للمدير فقط)." };
   if (revalidate) revalidatePath(revalidate);
   revalidatePath("/archive");

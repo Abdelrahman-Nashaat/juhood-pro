@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 import {
   LayoutDashboard,
   ClipboardList,
@@ -16,6 +17,7 @@ import {
   Receipt,
   ScrollText,
   Archive,
+  Loader2,
   LogOut,
   Menu,
   X,
@@ -75,7 +77,7 @@ export default function AppShell({
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="جهود برو" className="h-9 w-9 rounded-lg border border-gold/40 object-cover" />
+          <img src="/logo-nav.png" alt="جهود برو" className="h-9 w-9 rounded-lg border border-gold/40 object-cover" />
           <div className="leading-tight">
             <p className="font-display text-sm font-bold">جهود برو</p>
             <p className="text-[10px] text-gold-300">نظام المختبر</p>
@@ -150,13 +152,7 @@ export default function AppShell({
               {employee.full_name.trim().charAt(0)}
             </div>
             <form action={signOut}>
-              <button
-                type="submit"
-                className="flex items-center gap-1.5 rounded-lg border border-navy/15 px-3 py-2 text-sm text-navy transition hover:bg-navy/5"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">خروج</span>
-              </button>
+              <SignOutButton />
             </form>
           </div>
         </header>
@@ -164,5 +160,21 @@ export default function AppShell({
         <main className="flex-1 p-4 lg:p-6 print:p-0">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** Disabled + spinner while the sign-out server action runs (slow networks invited double-clicks). */
+function SignOutButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending}
+      className="flex items-center gap-1.5 rounded-lg border border-navy/15 px-3 py-2 text-sm text-navy transition hover:bg-navy/5 disabled:opacity-60"
+    >
+      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+      <span className="hidden sm:inline">{pending ? "جارٍ الخروج…" : "خروج"}</span>
+    </button>
   );
 }

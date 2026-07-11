@@ -6,13 +6,13 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { NumField, CellNum, CalcBlocked, PartialRowsNote, isPartialRow, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { EChart } from "@/components/charts/echart";
 import { runTestCalc } from "@/lib/tests/run";
 import { proctorChartOption } from "@/lib/tests/proctor/chart";
@@ -81,6 +81,10 @@ export function ProctorCalculator({
   const addRow = () => setRows((rs) => [...rs, { ...EMPTY }]);
   const removeRow = (i: number) => setRows((rs) => (rs.length > 1 ? rs.filter((_, idx) => idx !== i) : rs));
 
+  // A compaction point someone started but didn't finish must block saving — the .filter below
+  // would otherwise drop it from the payload silently (data loss on reload).
+  const partialRows = rows.flatMap((r, i) => (isPartialRow([r.mold_soil_mass_g, r.m_c, r.m_cws, r.m_cs]) ? [i + 1] : []));
+
   const raw: RawShape = {
     method: std,
     gs: num(gs) ?? 2.7,
@@ -103,10 +107,16 @@ export function ProctorCalculator({
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
   const chartOption = result ? proctorChartOption(result.summary as Parameters<typeof proctorChartOption>[0]) : null;
 
+  const { dirty, markClean } = useUnsavedGuard(raw);
+
   function save(finalize: boolean) {
+    if (partialRows.length) {
+      toast.error("توجد نقاط دك غير مكتملة — أكمل خاناتها أو احذفها قبل الحفظ.");
+      return;
+    }
     start(async () => {
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
       else toast.error(res.error);
     });
   }
@@ -124,13 +134,13 @@ export function ProctorCalculator({
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <Field label="حجم القالب V (cm³)" value={moldVol} onChange={setMoldVol} readOnly={readOnly} />
-            <Field label="وزن القالب فارغًا (g)" value={moldMass} onChange={setMoldMass} readOnly={readOnly} />
-            <Field label="الكثافة النوعية Gs" value={gs} onChange={setGs} readOnly={readOnly} />
-            <Field label="عدد الطبقات" value={layers} onChange={setLayers} readOnly={readOnly} />
-            <Field label="ضربات/طبقة" value={blows} onChange={setBlows} readOnly={readOnly} />
-            <Field label="وزن المطرقة (kg)" value={hammer} onChange={setHammer} readOnly={readOnly} />
-            <Field label="ارتفاع السقوط (m)" value={drop} onChange={setDrop} readOnly={readOnly} />
+            <NumField label="حجم القالب V (cm³)" value={moldVol} onChange={setMoldVol} readOnly={readOnly} />
+            <NumField label="وزن القالب فارغًا (g)" value={moldMass} onChange={setMoldMass} readOnly={readOnly} />
+            <NumField label="الكثافة النوعية Gs" value={gs} onChange={setGs} readOnly={readOnly} />
+            <NumField label="عدد الطبقات" value={layers} onChange={setLayers} readOnly={readOnly} />
+            <NumField label="ضربات/طبقة" value={blows} onChange={setBlows} readOnly={readOnly} />
+            <NumField label="وزن المطرقة (kg)" value={hammer} onChange={setHammer} readOnly={readOnly} />
+            <NumField label="ارتفاع السقوط (m)" value={drop} onChange={setDrop} readOnly={readOnly} />
           </div>
 
           <div className="overflow-x-auto">
@@ -146,23 +156,27 @@ export function ProctorCalculator({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="p-1.5 text-xs text-muted-foreground">{i + 1}</td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.mold_soil_mass_g} onChange={(e) => setRow(i, { mold_soil_mass_g: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_c} onChange={(e) => setRow(i, { m_c: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cws} onChange={(e) => setRow(i, { m_cws: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cs} onChange={(e) => setRow(i, { m_cs: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5 text-center">
-                      {!readOnly && rows.length > 1 && (
-                        <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((r, i) => {
+                  const partial = partialRows.includes(i + 1);
+                  return (
+                    <tr key={i} className="border-b border-border/50">
+                      <td className="p-1.5 text-xs text-muted-foreground">{i + 1}</td>
+                      <td className="p-1.5"><CellNum label="قالب+تربة (g)" row={i + 1} value={r.mold_soil_mass_g} onChange={(v) => setRow(i, { mold_soil_mass_g: v })} disabled={readOnly} invalid={partial && r.mold_soil_mass_g.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="وعاء M_c (g)" row={i + 1} value={r.m_c} onChange={(v) => setRow(i, { m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="وعاء+رطب (g)" row={i + 1} value={r.m_cws} onChange={(v) => setRow(i, { m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="وعاء+جاف (g)" row={i + 1} value={r.m_cs} onChange={(v) => setRow(i, { m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
+                      <td className="p-1.5 text-center">
+                        {!readOnly && rows.length > 1 && (
+                          <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة الدك ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <PartialRowsNote rows={partialRows} table="جدول نقاط الدك" />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="rounded-lg border border-border p-3">
@@ -172,17 +186,17 @@ export function ProctorCalculator({
               </label>
               {oversizeOn && (
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  <Field label="% خشنة" value={pc} onChange={setPc} readOnly={readOnly} />
-                  <Field label="Gsb خشنة" value={gsb} onChange={setGsb} readOnly={readOnly} />
-                  <Field label="رطوبة % خشنة" value={wc} onChange={setWc} readOnly={readOnly} />
+                  <NumField label="% خشنة" value={pc} onChange={setPc} readOnly={readOnly} />
+                  <NumField label="Gsb خشنة" value={gsb} onChange={setGsb} readOnly={readOnly} />
+                  <NumField label="رطوبة % خشنة" value={wc} onChange={setWc} readOnly={readOnly} />
                 </div>
               )}
             </div>
             <div className="rounded-lg border border-border p-3">
               <p className="text-sm font-medium text-navy">التحقق الميداني (نسبة الدك)</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <Field label="كثافة جافة ميدانية (g/cm³)" value={fieldDensity} onChange={setFieldDensity} readOnly={readOnly} />
-                <Field label="نسبة الدك المطلوبة %" value={reqRc} onChange={setReqRc} readOnly={readOnly} />
+                <NumField label="كثافة جافة ميدانية (g/cm³)" value={fieldDensity} onChange={setFieldDensity} readOnly={readOnly} />
+                <NumField label="نسبة الدك المطلوبة %" value={reqRc} onChange={setReqRc} readOnly={readOnly} />
               </div>
             </div>
           </div>
@@ -190,7 +204,8 @@ export function ProctorCalculator({
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={addRow}><Plus className="h-4 w-4" /> إضافة نقطة</Button>
-              <div className="ms-auto flex gap-2">
+              <div className="ms-auto flex items-center gap-2">
+                <UnsavedChip dirty={dirty} />
                 <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
                 <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
               </div>
@@ -209,19 +224,14 @@ export function ProctorCalculator({
               <ValidityGates gates={result.gates} />
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">أدخل نقاط الدك (يُنصح بـ 4 نقاط على الأقل تحيط بالأمثل) لعرض المنحنى والنتائج.</p>
+            <CalcBlocked
+              error={run.ok ? undefined : run.error}
+              hasInput={rows.some((r) => [r.mold_soil_mass_g, r.m_c, r.m_cws, r.m_cs].some((s) => s.trim() !== ""))}
+              hint="أدخل نقاط الدك (يُنصح بـ 4 نقاط على الأقل تحيط بالأمثل) لعرض المنحنى والنتائج."
+            />
           )}
         </CardContent>
       </Card>
     </>
-  );
-}
-
-function Field({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly?: boolean }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs">{label}</Label>
-      <Input type="number" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} disabled={readOnly} />
-    </div>
   );
 }

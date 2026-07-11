@@ -113,6 +113,8 @@ export type IssueResult = {
   outcome?: SubmissionOutcome;
   totals?: { taxExclusive: string; taxTotal: string; taxInclusive: string };
   error?: string;
+  /** Arabic notice when ZATCA accepted but a local save failed — surface it, never drop it. */
+  localSaveWarning?: string;
 };
 
 export async function issueInvoiceCore(invoiceId: string, opts?: { env?: ZatcaEnv }): Promise<IssueResult> {
@@ -203,11 +205,11 @@ export async function issueInvoiceCore(invoiceId: string, opts?: { env?: ZatcaEn
     : outcome.state === "rejection" ? "rejected"
     : "signed"; // retryable / indeterminate → keep signed, resubmit later
 
-  await recordSubmission(admin, {
+  const localSaveWarning = await recordSubmission(admin, {
     invoiceId, egsId: egs.id, env, outcome, requestXml: committed.signedXml, zatcaStatus,
   });
 
-  return { ok: outcome.state === "success", invoiceId, zatcaStatus, outcome, totals: committed.totals };
+  return { ok: outcome.state === "success", invoiceId, zatcaStatus, outcome, totals: committed.totals, localSaveWarning: localSaveWarning ?? undefined };
 }
 
 /** Resubmit an already-signed (chain-committed) invoice — NEVER re-signs; reuses the persisted XML. */
@@ -235,8 +237,8 @@ export async function resubmitInvoiceCore(invoiceId: string): Promise<IssueResul
   const zatcaStatus =
     outcome.state === "success" ? (outcome.kind === "clearance" ? "cleared" : "reported")
     : outcome.state === "rejection" ? "rejected" : "signed";
-  await recordSubmission(admin, { invoiceId, egsId: egs.id, env, outcome, requestXml: invoice.zatca_xml, zatcaStatus });
-  return { ok: outcome.state === "success", invoiceId, zatcaStatus, outcome };
+  const localSaveWarning = await recordSubmission(admin, { invoiceId, egsId: egs.id, env, outcome, requestXml: invoice.zatca_xml, zatcaStatus });
+  return { ok: outcome.state === "success", invoiceId, zatcaStatus, outcome, localSaveWarning: localSaveWarning ?? undefined };
 }
 
 /** Extract the QR TLV (base64) from the QR AdditionalDocumentReference of a UBL invoice. */
@@ -247,10 +249,15 @@ function extractQrFromXml(xml: string): string | null {
   return m?.[1]?.trim() ?? null;
 }
 
+/**
+ * Persist the submission log + the invoice's legal status. Returns an Arabic warning when a
+ * write fails: after a SUCCESSFUL clearance the state already exists at ZATCA, so a failed local
+ * save must reach the accountant (resubmit re-syncs — same UUID/XML, idempotent) — never be silent.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function recordSubmission(admin: any, a: {
   invoiceId: string; egsId: string; env: ZatcaEnv; outcome: SubmissionOutcome; requestXml: string; zatcaStatus: string;
-}) {
+}): Promise<string | null> {
   const o = a.outcome;
   const clearedXml = o.state === "success" ? o.clearedXml ?? null : null;
   const errorSummary =
@@ -258,12 +265,17 @@ async function recordSubmission(admin: any, a: {
     : o.state === "retryable" || o.state === "indeterminate" ? o.reason
     : null;
   const httpStatus = "httpStatus" in o ? o.httpStatus ?? null : null;
+  const problems: string[] = [];
 
-  await admin.from("zatca_submissions").insert({
+  const { error: subErr } = await admin.from("zatca_submissions").insert({
     invoice_id: a.invoiceId, egs_id: a.egsId, environment: a.env, kind: o.kind,
     request_xml: a.requestXml, response_json: "response" in o ? o.response ?? null : null,
     cleared_xml: clearedXml, status: a.zatcaStatus, http_status: httpStatus, error_summary: errorSummary,
   });
+  if (subErr) {
+    console.error("[zatca] zatca_submissions insert failed", { invoiceId: a.invoiceId, error: subErr });
+    problems.push("سجل الإرسال");
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const invUpdate: Record<string, any> = {
@@ -278,5 +290,18 @@ async function recordSubmission(admin: any, a: {
     const q = extractQrFromXml(clearedXml);
     if (q) invUpdate.zatca_qr = q;
   }
-  await admin.from("invoices").update(invUpdate).eq("id", a.invoiceId);
+  let { error: invErr } = await admin.from("invoices").update(invUpdate).eq("id", a.invoiceId);
+  if (invErr) {
+    // This write drives the app's legal state — one immediate retry before surfacing.
+    ({ error: invErr } = await admin.from("invoices").update(invUpdate).eq("id", a.invoiceId));
+  }
+  if (invErr) {
+    console.error("[zatca] invoices status update failed", { invoiceId: a.invoiceId, error: invErr });
+    problems.push("حالة الفاتورة");
+  }
+
+  if (!problems.length) return null;
+  return o.state === "success"
+    ? `تنبيه: قُبلت الفاتورة لدى هيئة الزكاة لكن تعذّر حفظ (${problems.join(" و")}) محليًا — استخدم «إعادة الإرسال» لمزامنة الحالة.`
+    : `تنبيه: تعذّر حفظ نتيجة الإرسال (${problems.join(" و")}) محليًا — أعد المحاولة.`;
 }

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import { revokeCertificateAction } from "@/lib/actions/certificates";
+import { revokeCertificateAction, logCertificatePrintAction } from "@/lib/actions/certificates";
 
 export function CertActions({
   certId,
@@ -52,7 +52,7 @@ export function CertActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
-      <Button variant="gold" onClick={() => window.print()}>
+      <Button variant="gold" onClick={() => { void logCertificatePrintAction(certId); window.print(); }}>
         <Printer className="h-4 w-4" /> طباعة الشهادة
       </Button>
       <Button variant="outline" asChild>

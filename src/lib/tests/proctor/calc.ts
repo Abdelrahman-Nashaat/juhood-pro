@@ -55,9 +55,14 @@ export function calcProctor(raw: ProctorRaw): CalcResult {
   const pts = raw.points.map((p, i) => {
     const rt = (p.mold_soil_mass_g - raw.mold_mass_g) / V;          // wet density g/cm³
     const ms = p.m_cs - p.m_c;                                       // dry solids
-    const w = ms > 0 ? pct(p.m_cws - p.m_cs, ms) : NaN;             // water content %
-    const rd = Number.isFinite(w) ? rt / (1 + w / 100) : NaN;       // dry density g/cm³
+    let w = ms > 0 ? pct(p.m_cws - p.m_cs, ms) : NaN;               // water content %
     if (!(ms > 0)) gates.push({ id: `pt_${i}_w`, labelAr: `النقطة ${i + 1}: كتلة المادة الجافة غير موجبة (M_cs > M_c)`, severity: "error", passed: false });
+    else if (p.m_cws < p.m_cs) {
+      gates.push({ id: `pt_${i}_negw`, labelAr: `النقطة ${i + 1}: كتلة الماء سالبة (M_cws أقل من M_cs) — مستحيل فيزيائيًا، استُبعدت النقطة`, severity: "error", passed: false });
+      w = NaN;
+    }
+    if (!(rt > 0)) gates.push({ id: `pt_${i}_rt`, labelAr: `النقطة ${i + 1}: كتلة القالب+التربة لا تتجاوز كتلة القالب — كثافة رطبة غير موجبة، استُبعدت النقطة`, severity: "error", passed: false });
+    const rd = Number.isFinite(w) && rt > 0 ? rt / (1 + w / 100) : NaN; // dry density g/cm³
     if (Number.isFinite(rd) && rd > zav(w, gs) + 1e-6) {
       gates.push({ id: `pt_${i}_zav`, labelAr: `النقطة ${i + 1}: الكثافة الجافة تتجاوز خط انعدام الهواء (مستحيل فيزيائيًا) — راجع القراءات أو Gs`, severity: "error", passed: false });
     }
@@ -65,7 +70,7 @@ export function calcProctor(raw: ProctorRaw): CalcResult {
   });
 
   const valid = pts.filter((p) => Number.isFinite(p.w) && Number.isFinite(p.rd)) as { rt: number; w: number; rd: number }[];
-  if (valid.length < 4) gates.push({ id: "points", labelAr: `يُنصح بـ 4 نقاط على الأقل (نقطتان جافتان ونقطتان رطبتان حول الأمثل)؛ المُدخل ${valid.length}`, severity: valid.length < 3 ? "error" : "warning", passed: false });
+  if (valid.length < 4) gates.push({ id: "points", labelAr: `يتطلب ASTM D698/D1557 أربع نقاط صالحة على الأقل حول الأمثل؛ المتوفر ${valid.length}` + (valid.length === 3 ? " — النتائج تقديرية (Tier B) وغير قابلة للاعتماد" : ""), severity: valid.length < 3 ? "error" : "warning", passed: false });
 
   // MDD / OMC via quadratic peak
   const fit = quadraticFit(valid.map((p) => ({ x: p.w, y: p.rd })));
@@ -86,6 +91,9 @@ export function calcProctor(raw: ProctorRaw): CalcResult {
     const rcRequested = raw.field_dry_density != null && raw.required_rc_percent != null;
     gates.push({ id: "curve", labelAr: "تعذّر إيجاد قمة منحنى صالحة (الأمثل خارج نطاق القراءات أو المنحنى غير مقعّر) — القيم المعروضة تقديرية من أعلى نقطة مقيسة" + (rcRequested ? "، ولا يمكن اعتماد نسبة الدك النسبية (RC) عليها" : ""), severity: rcRequested ? "error" : "warning", passed: false });
   }
+  // D698/D1557 minimum dataset: a 3-point exact parabola has zero redundancy — the peak is
+  // geometrically valid but below the standard's minimum, so it stays Tier B (uncertifiable).
+  const certifiable = curveValid && valid.length >= 4;
 
   // Compactive energy (kN·m/m³)
   const Wkn = (raw.hammer_mass_kg * G) / 1000;
@@ -112,7 +120,7 @@ export function calcProctor(raw: ProctorRaw): CalcResult {
     rc = pct(raw.field_dry_density, refMdd);
     // Pass/fail on the REPORTED (rounded) RC so the verdict matches the certified number.
     // A verdict from an estimated MDD would leak into the certificate snapshot — withhold it.
-    if (raw.required_rc_percent && curveValid) passed = roundTo(rc, 1) >= raw.required_rc_percent;
+    if (raw.required_rc_percent && certifiable) passed = roundTo(rc, 1) >= raw.required_rc_percent;
   }
 
   // chart data
@@ -123,17 +131,20 @@ export function calcProctor(raw: ProctorRaw): CalcResult {
   }));
 
   const dd3 = (v: number | null) => (v == null ? null : roundTo(v, 3));
+  const estNote = curveValid ? "تقديري — أقل من 4 نقاط صالحة (يتطلب D698/D1557 أربعًا)" : "تقديري — قمة منحنى غير صالحة";
   const fields: ComputedField[] = [
-    { key: "mdd", labelAr: "أقصى كثافة جافة (MDD)", labelEn: "Max Dry Density", value: dd3(mdd), unit: "g/cm³", trust: curveValid ? "A" : "B", citation: CITE_PEAK, certified: !hasOversize && curveValid, note: curveValid ? undefined : "تقديري — قمة منحنى غير صالحة" },
-    { key: "omc", labelAr: "المحتوى الرطوبي الأمثل (OMC)", labelEn: "Optimum Moisture", value: omc == null ? null : roundTo(omc, 1), unit: "%", trust: curveValid ? "A" : "B", citation: CITE_PEAK, certified: !hasOversize && curveValid, note: curveValid ? undefined : "تقديري — قمة منحنى غير صالحة" },
+    { key: "mdd", labelAr: "أقصى كثافة جافة (MDD)", labelEn: "Max Dry Density", value: dd3(mdd), unit: "g/cm³", trust: certifiable ? "A" : "B", citation: CITE_PEAK, certified: !hasOversize && certifiable, note: certifiable ? undefined : estNote },
+    { key: "omc", labelAr: "المحتوى الرطوبي الأمثل (OMC)", labelEn: "Optimum Moisture", value: omc == null ? null : roundTo(omc, 1), unit: "%", trust: certifiable ? "A" : "B", citation: CITE_PEAK, certified: !hasOversize && certifiable, note: certifiable ? undefined : estNote },
     { key: "energy", labelAr: "طاقة الدك", labelEn: "Compactive energy", value: roundTo(energy, 0), unit: "kN·m/m³", trust: "A", citation: CITE_ENERGY },
   ];
-  if (mddCorr != null) fields.push({ key: "mdd_corr", labelAr: "MDD مصحّحة للحبيبات الخشنة (D4718)", value: dd3(mddCorr), unit: "g/cm³", trust: curveValid ? "A" : "B", citation: CITE_D4718, certified: curveValid, note: curveValid ? undefined : "تقديري — محسوبة من MDD تقديرية" });
-  if (omcCorr != null) fields.push({ key: "omc_corr", labelAr: "OMC مصحّحة (D4718)", value: roundTo(omcCorr, 1), unit: "%", trust: curveValid ? "A" : "B", citation: CITE_D4718, certified: curveValid, note: curveValid ? undefined : "تقديري — محسوبة من OMC تقديرية" });
-  if (rc != null) fields.push({ key: "rc", labelAr: "نسبة الدك النسبية (RC)", value: roundTo(rc, 1), unit: "%", trust: curveValid ? "A" : "B", citation: CITE_RC, certified: curveValid, note: !curveValid ? "تقديري — محسوبة من MDD تقديرية" : passed == null ? undefined : passed ? "مطابق" : "غير مطابق للحد المطلوب" });
+  if (mddCorr != null) fields.push({ key: "mdd_corr", labelAr: "MDD مصحّحة للحبيبات الخشنة (D4718)", value: dd3(mddCorr), unit: "g/cm³", trust: certifiable ? "A" : "B", citation: CITE_D4718, certified: certifiable, note: certifiable ? undefined : "تقديري — محسوبة من MDD تقديرية" });
+  if (omcCorr != null) fields.push({ key: "omc_corr", labelAr: "OMC مصحّحة (D4718)", value: roundTo(omcCorr, 1), unit: "%", trust: certifiable ? "A" : "B", citation: CITE_D4718, certified: certifiable, note: certifiable ? undefined : "تقديري — محسوبة من OMC تقديرية" });
+  if (rc != null) fields.push({ key: "rc", labelAr: "نسبة الدك النسبية (RC)", value: roundTo(rc, 1), unit: "%", trust: certifiable ? "A" : "B", citation: CITE_RC, certified: certifiable, note: !certifiable ? "تقديري — محسوبة من MDD تقديرية" : passed == null ? undefined : passed ? "مطابق" : "غير مطابق للحد المطلوب" });
 
   const summary = {
-    gs, method: raw.method, energy: roundTo(energy, 0), curveValid,
+    // curveValid here means "referenceable as Tier A": geometric peak + the D698 minimum
+    // dataset. The MDD provenance guard (actions/tests.ts) and proctorRefs filter read it.
+    gs, method: raw.method, energy: roundTo(energy, 0), curveValid: certifiable,
     mdd: dd3(mdd), omc: omc == null ? null : roundTo(omc, 1),
     mdd_corrected: dd3(mddCorr), omc_corrected: omcCorr == null ? null : roundTo(omcCorr, 1),
     rc: rc == null ? null : roundTo(rc, 1),

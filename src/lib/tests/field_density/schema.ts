@@ -11,8 +11,8 @@ export const FieldDensityRawSchema = z.object({
   wet_soil_mass_g: z.number().nonnegative().nullable().optional(),  // excavated wet soil
   // Nuclear (direct wet density)
   wet_density_g_cm3: z.number().positive().nullable().optional(),
-  // Moisture (from D2216 or nuclear probe)
-  w_percent: z.number().min(0),
+  // Moisture (from D2216 or nuclear probe) — REQUIRED: without it ρd silently equals ρt.
+  w_percent: z.number("أدخل نسبة الرطوبة w% — بدونها لا يمكن حساب الكثافة الجافة").min(0, "نسبة الرطوبة لا تكون سالبة"),
   // Compliance — MDD snapshotted from the source Proctor (frozen value)
   mdd_ref: z.number().positive().nullable().optional(),
   mdd_source_test_id: z.string().nullable().optional(),

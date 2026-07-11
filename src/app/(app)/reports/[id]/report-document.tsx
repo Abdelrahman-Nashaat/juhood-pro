@@ -53,7 +53,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
               <div className="report-header flex items-center justify-between border-b-2 border-navy pb-4">
                 <div className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo.png" alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
+                  <img src={co.logo_url ?? "/logo.png"} alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
                   <div>
                     <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
                     <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
@@ -107,6 +107,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
               <div className="report-footer mt-8 flex items-end justify-between border-t border-border pt-4">
                 <div className="text-[11px] text-muted-foreground">
                   <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
+                  {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
                   {cert ? (
                     <p dir="ltr" className="mt-1 font-mono">{verifyUrl(cert.cert_number)}</p>
                   ) : (
@@ -567,7 +568,7 @@ function QrSerial({ block, m }: { block: Extract<Block, { type: "qr_serial" }>; 
         <div className="flex items-center gap-4">
           {block.showBarcode && cert.barcode && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={cert.barcode} alt="barcode" className="h-12" />
+            <img src={cert.barcode} alt="الباركود" className="h-12" />
           )}
           {cert.qr && (
             <div className="text-center">

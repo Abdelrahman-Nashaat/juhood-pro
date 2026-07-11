@@ -47,30 +47,53 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const request = (test as typeof test & { service_requests: { serial: string | null; title: string | null } | null }).service_requests;
 
   const actorIds = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
-  const { data: actors } = actorIds.length
-    ? await supabase.from("employees").select("id, full_name").in("id", actorIds)
-    : { data: [] as { id: string; full_name: string }[] };
-  const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;
-
   const canApprove = ctx?.can("reports.approve") ?? false;
-  const { data: cert } = await supabase
-    .from("certificates")
-    .select("id, cert_number, status, issued_at")
-    .eq("subject_type", "test")
-    .eq("subject_id", id)
-    .order("issued_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
   const editable = canEnter && test.status !== "approved";
   const reviewable = canReview && (test.status === "completed" || test.status === "reviewed");
+  const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
 
-  // Equipment register + this test's linked instruments (ISO 17025 traceability + calibration gate).
-  const { data: eqRows } = await supabase
-    .from("equipment")
-    .select("id, code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at)")
-    .is("deleted_at", null)
-    .order("code");
+  // These six reads depend only on `test` — one parallel round-trip instead of a waterfall.
+  const [
+    { data: actors }, { data: cert }, { data: eqRows }, { data: linkedRows }, { data: attachments }, proctorRes,
+  ] = await Promise.all([
+    actorIds.length
+      ? supabase.from("employees").select("id, full_name").in("id", actorIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    supabase
+      .from("certificates")
+      .select("id, cert_number, status, issued_at")
+      .eq("subject_type", "test")
+      .eq("subject_id", id)
+      .order("issued_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    // Equipment register + this test's linked instruments (ISO 17025 traceability + calibration gate).
+    supabase
+      .from("equipment")
+      .select("id, code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at)")
+      .is("deleted_at", null)
+      .order("code"),
+    supabase.from("test_equipment").select("equipment_id").eq("test_id", id),
+    supabase
+      .from("attachments").select("id, name, doc_type, mime_type, size_bytes, created_at")
+      .eq("entity_type", "test").eq("entity_id", id).is("deleted_at", null)
+      .order("created_at", { ascending: false }),
+    // Proctor references (for the cross-test MDD snapshot in field density / CBR).
+    // Only APPROVED, curve-valid proctors qualify: an RC verdict certified on the certificate
+    // must never rest on an unreviewed test or a Tier-B (invalid-peak) MDD estimate.
+    needsProctorRef
+      ? supabase
+          .from("tests")
+          .select("id, computed, samples(code)")
+          .eq("test_key", "proctor")
+          .eq("status", "approved")
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .limit(50)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;
   const equipmentOptions: EquipmentOption[] = (eqRows ?? []).map((e) => {
     const cals = ((e as typeof e & { calibrations: { calibrated_at: string; due_at: string | null }[] }).calibrations ?? [])
       .slice()
@@ -80,40 +103,14 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
       cal_status: calibrationStatus(e.requires_calibration, cals[0]?.due_at),
     };
   });
-  const { data: linkedRows } = await supabase
-    .from("test_equipment")
-    .select("equipment_id")
-    .eq("test_id", id);
   const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
-
-  const { data: attachments } = await supabase
-    .from("attachments").select("id, name, doc_type, mime_type, size_bytes, created_at")
-    .eq("entity_type", "test").eq("entity_id", id).is("deleted_at", null)
-    .order("created_at", { ascending: false });
-
-  // Proctor references (for the cross-test MDD snapshot in field density / CBR).
-  // Only APPROVED, curve-valid proctors qualify: an RC verdict certified on the certificate
-  // must never rest on an unreviewed test or a Tier-B (invalid-peak) MDD estimate.
-  const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
-  const proctorRefs = needsProctorRef
-    ? (
-        (await supabase
-          .from("tests")
-          .select("id, computed, samples(code)")
-          .eq("test_key", "proctor")
-          .eq("status", "approved")
-          .is("deleted_at", null)
-          .order("created_at", { ascending: false })
-          .limit(50)).data ?? []
-      )
-        .map((t) => {
-          const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; curveValid?: boolean };
-          const code = (t as typeof t & { samples: { code: string } | null }).samples?.code;
-          const mdd = c.mdd_corrected ?? c.mdd;
-          return mdd && c.curveValid === true ? { id: t.id, label: code ?? t.id.slice(0, 8), mdd } : null;
-        })
-        .filter((x): x is { id: string; label: string; mdd: number } => x !== null)
-    : [];
+  const proctorRefs = ((proctorRes.data ?? []) as { id: string; computed: unknown; samples: { code: string } | null }[])
+    .map((t) => {
+      const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; curveValid?: boolean };
+      const mdd = c.mdd_corrected ?? c.mdd;
+      return mdd && c.curveValid === true ? { id: t.id, label: t.samples?.code ?? t.id.slice(0, 8), mdd } : null;
+    })
+    .filter((x): x is { id: string; label: string; mdd: number } => x !== null);
 
   return (
     <div>

@@ -34,6 +34,7 @@ function Btn({ on, active, children, label }: { on: () => void; active?: boolean
       type="button"
       onMouseDown={(e) => { e.preventDefault(); on(); }}
       aria-label={label}
+      aria-pressed={active === undefined ? undefined : active}
       title={label}
       className={`rounded p-1.5 text-navy transition hover:bg-navy/10 ${active ? "bg-navy/15 text-navy" : ""}`}
     >

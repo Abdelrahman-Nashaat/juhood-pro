@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -52,7 +54,7 @@ export async function createClientAction(input: ClientInput): Promise<ActionResu
 
   const supabase = await createClient();
   const { data, error } = await supabase.from("clients").insert(clean(parsed.data)).select("id").single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   revalidatePath("/clients");
   return { ok: true, id: data.id };
@@ -68,7 +70,7 @@ export async function updateClientAction(id: string, input: ClientInput): Promis
 
   const supabase = await createClient();
   const { error } = await supabase.from("clients").update(clean(parsed.data)).eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   revalidatePath("/clients");
   revalidatePath(`/clients/${id}`);
@@ -82,7 +84,7 @@ export async function deleteClientAction(id: string): Promise<ActionResult> {
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "clients", p_id: id });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   revalidatePath("/clients");
   return { ok: true, id };

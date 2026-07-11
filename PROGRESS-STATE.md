@@ -1,0 +1,106 @@
+# PROGRESS-STATE — compact-safe resume file
+
+> **Purpose:** if the session is compacted/interrupted/model-switched, read THIS file + `TodoWrite` list + memory
+> (`project-build-progress.md`) and resume exactly where work stopped. Never lose the mandate below.
+
+## Active mandate (user, 2026-07-10 — supersedes "all done")
+
+User says **«لسه في اشياء كثيرة مش تمام»** and is tired of iterations. Standing orders:
+
+- I am **fully responsible** for the project. Full machine access, install anything, cost/time/tokens irrelevant.
+- **Do NOT stop** until everything is تمام — visual AND non-visual. Iterate with myself repeatedly
+  (find → fix → verify → find again with fresh eyes) instead of stopping for user review.
+- Validation must be **actually useful** (physical plausibility, not just "required"). Keep optional fields optional.
+- Everything verified/trusted: formulas vs SBC 2024 (full latest code in `_spec_source/saudi_codes/`) + ASTM/AASHTO.
+  Formula Trust Model stays in force (Tier A cited+known-answer only certifiable).
+- Care about UI, UX, features, a11y, performance, production-readiness, E2E — **beyond** what was asked.
+- May ask user ONLY for manual things (run /compact, plan mode). Otherwise never block on their opinion.
+- User accidentally ran multiple /compact + switched model to Opus 4.8 → **verified 2026-07-10: zero damage**
+  (tree clean at `3ce9028`, 139/139 vitest, tsc 0, eslint 0).
+
+## Method (rounds until dry)
+
+- **R1 discovery** = 8-dimension Workflow repo audit (validation quality, formulas/standards, security/authz,
+  Arabic copy+formatting, UX states, silent failures, requirements coverage, perf/a11y)
+  **+ my own live browser tour** (all routes × roles, desktop+mobile, console errors).
+- Triage (P0 bug / P1 must-fix / P2 improvement / P3 polish) → fix → full verify chain → deploy → live re-check.
+- **R2+** = fresh-eyes sweep assuming R1 missed things. Stop after 2 consecutive rounds with nothing significant.
+- Verify chain = `npx vitest run` (166) · `npx tsc --noEmit` · `npx eslint src --max-warnings 0` · `npm run build` ·
+  `node scripts/verify-tests.mjs|verify-reports.mjs|verify-zatca.mjs` · live E2E via playwright-core
+  (scratchpad `sbc-reader/` has node_modules) · deploy `npx vercel --prod --yes`.
+
+## Current status (updated 2026-07-11, all R1 batches A–I done + vitest pool fix; entering verify→deploy→R2)
+
+- **Round:** R1 fixes COMPLETE (Batches A–I + tooling). Audit COMPLETE: 8/8 dimensions (81 findings) —
+  full JSON per dimension in scratchpad `audit/*.json`; summary in `_review/R1-findings.md`. Now running
+  the final verify chain before commit/deploy, then R2 fresh-eyes.
+- **DONE — Batch A** (calc modules): proctor negw/rt gates + ≥4-point certify; atterberg trial physics
+  + method A/B gates + flow_index Tier B + `cls_gradation` gate; chemical organic gate + so4 unit warning
+  + unrounded mg/kg; CBR 0.2-in governing + `rerun_confirmed`; plate_load origin (0,0) + qult_manual gate
+  + rounded verdicts + IS 1888 citations; sieve inverted-spec gate + rounded verdicts + cobbles gate;
+  USCS tie→SAND; KSA timezone pinning; zod Arabic locale (`src/lib/zod-ar.ts`). 165 tests green.
+- **DONE — Batch B** (actions/schemas): `arDbError` sweep in all 11 action files; samples/requests zod
+  schemas + date/depth refines; reports logReportPrint UUID+visibility guard; employees self-lockout guard;
+  FD w_percent required (Arabic); atterberg gradation sum≈100 refine; chemical/sieve schema refines.
+- **DONE — Batch C** (calculator UIs): new `src/components/tests/calc-input.tsx` (NumField htmlFor/id +
+  numeric attrs, CellNum aria-labels, CalcBlocked shows the real zod error, PartialRowsNote+isPartialRow);
+  all 8 calculators: P0 `w_percent ?? 0` removed, atterberg gradation `?? 0` removed, partial-row block
+  on save + red-cell highlight, delete-button aria-labels; CBR rerun checkbox; invoice-form-dialog
+  quantity/vat no-fallback validation. tsc 0 / eslint 0 / vitest 165.
+- **DONE — Batch D** (silent failures, 16/16): zatca recordSubmission checks+retry+localSaveWarning
+  (surfaced via issue/resubmit actions + invoice-detail toasts); finance updateInvoice delete checked +
+  create/note rollback checked; reports submit zero-row guard; snapshot throws on incomplete (approve
+  catches); DOCX/XLSX/test exports fail loudly via src/lib/export-error.ts Arabic pages; report-html
+  failNote for chart/classification/summary/special_soils; finance reports+print pages throw on read
+  errors; attachments orphan cleanup + delete-order fix; test_links/equipment/calibrations checked;
+  permissions.ts my_permissions RPC error → throw (not deny-all); zatca onboard deactivate checked.
+- **DONE — Batch E** (UX framework): (app)/loading.tsx skeleton, (app)/error.tsx + global-error.tsx +
+  (app)/not-found.tsx + root not-found.tsx (all Arabic); login ?reason=inactive notice + (app)/layout
+  distinguishes deactivated; tests list search(sample code)+status/type filters+pagination
+  (tests-filters.tsx + components/list-pagination.tsx); requests/clients/certificates/reports paginated
+  (PAGE_SIZE 25, count exact); new-test dialog sample-retry (no duplicate samples); signout pending
+  (useFormStatus); metadata titles tests+equipment; طلبات الخدمة→طلبات الاختبار (requests page).
+- **DONE — Batch F** (perf/a11y): echart.tsx → echarts/core + line/scatter/bar/pie only; gold-600
+  → #856817 (AA 5.3:1 white / 4.8:1 tint; button gold hover → gold-300); tests/[id] 6 queries →
+  Promise.all; logo-nav.png 128px 19KB (shell/login/verify; print docs keep 512px); TipTap aria-pressed;
+  useUnsavedGuard+UnsavedChip in calc-input.tsx wired into ALL 8 calculators (beforeunload + chip,
+  markClean on save). tsc 0 / eslint 0 / 165 tests after each batch.
+- **DONE — Batch G** (migration 0018 + 0019, applied live via Management API + types regenerated):
+  verify_certificate v3 (per-IP 60/24h scan cap → `{found:false,rate_limited:true}`; BY-SERIAL reduced
+  payload — NO cert_number/title/client/results, verified via live key diff); ZATCA immutability triggers
+  (invoice + invoice_items block financial edit/delete of chain-committed invoices, Arabic 42501 — all
+  three paths verified live against a real reported invoice); employees + role/employee_permissions audit
+  triggers (composite-key entity_id); archive_objects_delete owner/owner_id policy; DEFINER REVOKEs on
+  next_counter/gen_serial_*/recompute_*/zatca_commit_issue (verified authenticated insert still generates
+  serials); audit_log + cert_scans indexes; 0019 archive_items security_invoker view (attachments ∪
+  report_attachments) → archive page reads it.
+- **DONE — Batch H** (Arabic): ZATCA kind/status AR maps in invoice-detail submission log; tafqit.ts full
+  tamyiz agreement rewrite (riyal/halala gender+dual+3-10/11-99 forms, 5 goldens); report-editor
+  window.confirm/prompt → shadcn Dialog (fork + save-template); cert status confirmed feminine everywhere
+  (CERTIFICATE_STATUS_AR سارية ومعتمدة/ملغاة/محدّثة، certificate-document ✓معتمدة، verify page).
+- **DONE — Batch I** (coverage): plate_load 11 optional field-sheet metadata fields (schema + metaOn UI,
+  outside every calc); company_settings logo upload (≤300KB PNG/JPG/WebP) + slogan_ar + report_footer_ar
+  (settings form + LogoUploader + zatca actions) wired into ALL documents (cert/report/tax-invoice) +
+  co.logo_url fallback; logCertificatePrintAction audit on cert print; chart PNG export button in
+  echart.tsx (lazy CanvasRenderer); archive page copy/entity/DOC maps incl. report_attachment;
+  GO-LIVE-MASTER-CHECKLIST §1/ج (logo/footer/signatures) + §5 (PDF-print + Univer deferral, dropped done
+  tafqit line) + test-count 107→166.
+- **DONE — vitest pool fix (2026-07-11):** default `npx vitest run` (forks pool) failed on
+  vite8+vitest4+Windows — all 17 files collected 0 tests with "Cannot read properties of undefined
+  (reading 'config')" (phantom failure; single-file runs passed). Pinned `pool:"threads"` in
+  vitest.config.ts → `npm test` green, 166 tests, ~2× faster. This is the exact command in the go-live
+  checklist, so the phantom failure would have alarmed Hamza/CI.
+- **NEXT (in order):** finish verify chain (vitest✓166 tsc✓0 eslint✓0 | pending `npm run build` +
+  verify-tests/reports/zatca.mjs) → commit to `main` → deploy `npx vercel --prod --yes` → live re-check →
+  R2 fresh-eyes sweep (assume R1 missed things) until 2 consecutive clean rounds → final Arabic handoff.
+- Findings log: `_review/R1-findings.md` (+ scratchpad audit/*.json for ux/silent/coverage/perf_a11y detail).
+
+## Fixed context (do not re-derive)
+
+- Prod URL https://juhood-pro.vercel.app · Supabase ref `itrcoxymnqmlpxdlhkrh` (Management API via
+  `SUPABASE_ACCESS_TOKEN` in `.env.local`; migrations 0001–0019 applied). Never print secrets/PAT.
+- Demo role-picker login is INTENTIONALLY on in prod for Hamza's preview (`DEMO_LOGINS` +
+  `DEMO_LOGINS_ALLOW_PRODUCTION`) — remove at real go-live (see GO-LIVE-MASTER-CHECKLIST §د).
+- CRON_SECRET set (fail-closed cron); `/api/cron` exempt from session gate by design.
+- Commits stay on `main` (user authorized autonomous fixing after the 2026-07-04 merge).
+- Awaiting from user (do NOT start): Aramco SAES files; Hamza's go-live manual items.

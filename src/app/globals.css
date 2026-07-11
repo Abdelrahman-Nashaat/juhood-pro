@@ -9,7 +9,9 @@
   --brand-navy-700: #0a1a3a;
   --brand-navy-500: #16284d;
   --brand-gold: #c9a24b;
-  --brand-gold-600: #b8902f;
+  /* Text-on-light gold: #856817 = 5.3:1 on white, 4.8:1 on the /15 tint (WCAG AA).
+     The brighter #c9a24b stays for large marks and dark-navy surfaces only. */
+  --brand-gold-600: #856817;
   --brand-gold-300: #e3c987;
 
   /* Semantic surface/line tokens (brand-tinted) */

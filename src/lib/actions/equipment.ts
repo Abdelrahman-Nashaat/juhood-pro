@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
@@ -37,7 +39,7 @@ export async function createEquipmentAction(input: {
     })
     .select("id")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath("/equipment");
   return { ok: true, id: data.id };
 }
@@ -66,7 +68,7 @@ export async function addCalibrationAction(input: {
     result: input.result || "pass",
     notes: input.notes || null,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath(`/equipment/${input.equipment_id}`);
   revalidatePath("/equipment");
   return { ok: true, id: input.equipment_id };

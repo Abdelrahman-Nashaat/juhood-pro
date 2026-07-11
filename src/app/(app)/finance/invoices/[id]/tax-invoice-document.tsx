@@ -32,7 +32,7 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
       <div className="flex items-start justify-between border-b-2 border-gold pb-4">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="جهود برو" className="h-14 w-14 rounded-lg border border-gold/40 object-cover" />
+          <img src={seller?.logo_url ?? "/logo.png"} alt="جهود برو" className="h-14 w-14 rounded-lg border border-gold/40 object-cover" />
           <div>
             <p className="font-display text-lg font-bold" style={{ color: "#01122C" }}>{sellerName}</p>
             <p className="text-xs text-muted-foreground">{seller?.name_en ?? "Juhood Pro Co. Ltd"}</p>
@@ -102,7 +102,7 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
           {qrDataUrl && (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt="ZATCA QR" width={130} height={130} />
+              <img src={qrDataUrl} alt="رمز QR المعتمد من هيئة الزكاة" width={130} height={130} />
               <p className="text-[9px] text-muted-foreground">امسح للتحقق / Scan to verify</p>
             </>
           )}

@@ -50,4 +50,35 @@ describe("Field density (ASTM D1556 sand cone) — known answer", () => {
     // certifiedFields drops null values — an official certificate can never show ρd as a dash
     expect(certifiedFields(r2).some((f) => f.key === "dry_density")).toBe(false);
   });
+
+  it("missing w_percent is rejected by the schema with an Arabic message (no silent 0)", () => {
+    const p = FieldDensityRawSchema.safeParse({ method: "nuclear", wet_density_g_cm3: 2.1 });
+    expect(p.success).toBe(false);
+    if (!p.success) expect(p.error.issues[0].message).toContain("نسبة الرطوبة");
+  });
+
+  it("w=0 fires the false-PASS guard (dry would equal wet)", () => {
+    const r0 = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "nuclear", wet_density_g_cm3: 2.1, w_percent: 0, mdd_ref: 1.95, required_rc_percent: 95,
+    }));
+    expect(r0.gates.some((g) => g.id === "w_zero" && g.severity === "warning")).toBe(true);
+  });
+
+  it("decimal-slip moisture (91 instead of 9.1) fires the plausibility warning", () => {
+    const r91 = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "nuclear", wet_density_g_cm3: 2.1, w_percent: 91,
+    }));
+    expect(r91.gates.some((g) => g.id === "w_high")).toBe(true);
+  });
+
+  it("RC above the ~110% physical ceiling and an implausible manual MDD both warn", () => {
+    const rHigh = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "nuclear", wet_density_g_cm3: 2.5, w_percent: 5, mdd_ref: 2.0, // RC = 119%
+    }));
+    expect(rHigh.gates.some((g) => g.id === "rc_high")).toBe(true);
+    const rUnit = calcFieldDensity(FieldDensityRawSchema.parse({
+      method: "nuclear", wet_density_g_cm3: 2.1, w_percent: 9.1, mdd_ref: 19.78, // kg-unit slip
+    }));
+    expect(rUnit.gates.some((g) => g.id === "mdd_range")).toBe(true);
+  });
 });

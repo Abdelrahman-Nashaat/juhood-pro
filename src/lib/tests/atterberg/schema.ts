@@ -12,15 +12,20 @@ export const PLTrialSchema = z.object({
   m_cs: z.number().nonnegative(),
 });
 
-export const AtterbergGradationSchema = z.object({
-  fines: z.number().min(0).max(100),
-  gravel: z.number().min(0).max(100),
-  sand: z.number().min(0).max(100),
-  cu: z.number().positive().nullable().optional(),
-  cc: z.number().positive().nullable().optional(),
-  p10: z.number().min(0).max(100).nullable().optional(),
-  p40: z.number().min(0).max(100).nullable().optional(),
-});
+export const AtterbergGradationSchema = z
+  .object({
+    fines: z.number("أدخل نسبة النعومات % (المار من منخل 0.075)").min(0).max(100),
+    gravel: z.number("أدخل نسبة الحصى % — مطلوبة للتصنيف").min(0).max(100),
+    sand: z.number("أدخل نسبة الرمل % — مطلوبة للتصنيف").min(0).max(100),
+    cu: z.number().positive().nullable().optional(),
+    cc: z.number().positive().nullable().optional(),
+    p10: z.number().min(0).max(100).nullable().optional(),
+    p40: z.number().min(0).max(100).nullable().optional(),
+  })
+  // A wrong split silently flips the USCS symbol (G vs S) — require a real 100% split.
+  .refine((g) => Math.abs(g.fines + g.gravel + g.sand - 100) <= 1, {
+    message: "مجموع النسب (نعومات + رمل + حصى) يجب أن يساوي 100% (±1)",
+  });
 
 export const AtterbergRawSchema = z.object({
   ll_method: z.enum(["A", "B"]).default("A"), // A = multipoint, B = one-point

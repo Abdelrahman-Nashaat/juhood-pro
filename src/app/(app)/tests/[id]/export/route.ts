@@ -6,6 +6,7 @@ import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, type TestKey } from "@/lib/types";
 import { CAL_STATUS_AR, calibrationStatus } from "@/lib/equipment";
+import { exportErrorResponse } from "@/lib/export-error";
 
 export const runtime = "nodejs";
 
@@ -20,7 +21,7 @@ const GOLD = "FFC9A24B";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
-  if (!ctx) return NextResponse.json({ error: "غير مصرح." }, { status: 401 });
+  if (!ctx) return exportErrorResponse(401, "انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.");
 
   const supabase = await createClient();
   const { data: test } = await supabase
@@ -29,16 +30,18 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (!test) return NextResponse.json({ error: "غير موجود." }, { status: 404 });
+  if (!test) return exportErrorResponse(404, "الاختبار غير موجود أو حُذف.");
 
   const sample = (test as typeof test & { samples: { code: string } | null }).samples;
   const req = (test as typeof test & { service_requests: { serial: string | null; title: string | null } | null }).service_requests;
   const run = runTestCalc(test.test_key, test.raw_inputs);
 
-  const { data: eqLinks } = await supabase
+  const { data: eqLinks, error: eqErr } = await supabase
     .from("test_equipment")
     .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))")
     .eq("test_id", id);
+  // A failed read here would print «لم تُربط أجهزة بعد» in an official archive — fail instead.
+  if (eqErr) return exportErrorResponse(500, "تعذّر قراءة أجهزة الاختبار المرتبطة — أعد المحاولة.");
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Juhood Pro";

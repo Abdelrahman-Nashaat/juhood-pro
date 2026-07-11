@@ -41,8 +41,11 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
   if (so4 != null) {
     const so4r = roundTo(so4, 2);
     const c = sulfateClass(so4r);
+    // >5% by mass almost always means mg/kg (or gypsum-content %) was typed into the % field.
+    if (so4 > 5) gates.push({ id: "so4_units", labelAr: `كبريتات ${so4r}% بالكتلة قيمة غير معتادة جدًا — إن كان القياس بوحدة mg/kg فالقيمة الصحيحة ${roundTo(so4 / 10000, 2)}% (القسمة على 10000)`, severity: "warning", passed: false });
     fields.push({ key: "so4", labelAr: "الكبريتات الذائبة SO₄", value: so4r, unit: "% بالكتلة", trust: "A", citation: CITE_C1580, certified: true });
-    fields.push({ key: "so4_mgkg", labelAr: "الكبريتات", value: roundTo(so4r * 10000, 0), unit: "mg/kg", trust: "A", citation: CITE_C1580 });
+    // mg/kg from the unrounded % (rounding the % first loses up to ±50 mg/kg).
+    fields.push({ key: "so4_mgkg", labelAr: "الكبريتات", value: roundTo(so4 * 10000, 0), unit: "mg/kg", trust: "A", citation: CITE_C1580 });
     fields.push({ key: "exposure", labelAr: `فئة التعرّض الكبريتي (${c.nameAr})`, value: c.cls, trust: "A", citation: CITE_ACI, certified: true });
     fields.push({
       key: "cement", labelAr: "متطلبات الخرسانة (SBC 304 §4.3)",
@@ -84,9 +87,14 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
 
   // Organic matter (LOI)
   if (raw.organic_oven_dry_g && raw.organic_ash_g != null) {
-    const ash = (raw.organic_ash_g / raw.organic_oven_dry_g) * 100;
-    const om = 100 - ash;
-    fields.push({ key: "organic", labelAr: "المادة العضوية (الفقد بالحرق)", value: roundTo(om, 1), unit: "%", trust: "A", citation: CITE_D2974, certified: true, note: om > 5 ? "مرتفع — قد يؤثر على القوة والمتانة" : om >= 2 ? "متوسط" : "منخفض" });
+    if (raw.organic_ash_g > raw.organic_oven_dry_g) {
+      // ash > oven-dry mass ⇒ negative organic content — physically impossible (swapped entry).
+      gates.push({ id: "organic_mass", labelAr: "كتلة الرماد أكبر من كتلة العيّنة الجافة — مستحيل فيزيائيًا (راجع إدخال B وC في D2974)", severity: "error", passed: false });
+    } else {
+      const ash = (raw.organic_ash_g / raw.organic_oven_dry_g) * 100;
+      const om = 100 - ash;
+      fields.push({ key: "organic", labelAr: "المادة العضوية (الفقد بالحرق)", value: roundTo(om, 1), unit: "%", trust: "A", citation: CITE_D2974, certified: true, note: om > 5 ? "مرتفع — قد يؤثر على القوة والمتانة" : om >= 2 ? "متوسط" : "منخفض" });
+    }
   }
 
   if (!fields.length) gates.push({ id: "empty", labelAr: "أدخل قيمة كيميائية واحدة على الأقل (كبريتات/كلوريد/pH/عضوية)", severity: "error", passed: false });
@@ -96,7 +104,7 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
     exposure_class: so4 == null ? null : sulfateClass(roundTo(so4, 2)).cls,
     chloride_pct: raw.chloride_pct == null ? null : roundTo(raw.chloride_pct, 3),
     ph: raw.ph == null ? null : roundTo(raw.ph, 1),
-    organic_pct: raw.organic_oven_dry_g && raw.organic_ash_g != null ? roundTo(100 - (raw.organic_ash_g / raw.organic_oven_dry_g) * 100, 1) : null,
+    organic_pct: raw.organic_oven_dry_g && raw.organic_ash_g != null && raw.organic_ash_g <= raw.organic_oven_dry_g ? roundTo(100 - (raw.organic_ash_g / raw.organic_oven_dry_g) * 100, 1) : null,
     citations: { c1580: CITE_C1580, aci_sbc: CITE_ACI, d2974: CITE_D2974, chloride: CITE_CL, sabkha: CITE_SABKHA },
     note_sbc: "فئة التعرّض الكبريتي (S0–S3): عتباتها متطابقة بين ACI 318-19 وSBC 304 §4.3/§19.3 ⇒ مُعتمدة. تحقّق من النص الرسمي 2024 (2026-07): SBC 304-AR-2024 §19.3.2.1 يحيل جدول متطلبات الخلطة بالمرجعية (بنية ACI 318-19) ولا يعيد نشره؛ و§19.3.4 يقصر حدود الكلوريد على الخرسانة — لا فئة متانة لكلوريد التربة في الكود الحالي. متطلبات السبخة مقنّنة في SBC 303-2024 الباب 11 §11.5 (أسمنت مقاوم للكبريتات، ≥ 370 كجم/م³، w/c ≤ 0.40/0.45، حديد مغلف بالإيبوكسي، غطاء ≥ 75 مم) — المستخلصات في _spec_source/saudi_codes/.",
   };

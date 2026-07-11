@@ -33,6 +33,11 @@ export type ApprovalSnapshot = {
   narrative: { id: string; type: string; html: string }[];
 };
 
+/**
+ * Throws (Arabic message) instead of freezing an incomplete record: a query failure, a deleted
+ * linked test, or a test whose recompute fails must BLOCK approval — an approved report with
+ * silently-missing certified results is worse than no approval.
+ */
 export async function buildApprovalSnapshot(
   supabase: SupabaseClient,
   report: { id: string; report_type: string; title: string; serial: string | null },
@@ -40,9 +45,17 @@ export async function buildApprovalSnapshot(
   nowIso: string,
 ): Promise<ApprovalSnapshot> {
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
-  const { data: tests } = testIds.length
+  const { data: tests, error: testsErr } = testIds.length
     ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds).is("deleted_at", null)
-    : { data: [] as { id: string; test_key: string; standard: string | null; raw_inputs: unknown; samples: { code: string } | null }[] };
+    : { data: [] as { id: string; test_key: string; standard: string | null; raw_inputs: unknown; samples: { code: string } | null }[], error: null };
+  if (testsErr) {
+    console.error("[snapshot] linked-tests query failed", { reportId: report.id, testsErr });
+    throw new Error("تعذّر قراءة الاختبارات المرتبطة بالتقرير — أعد المحاولة؛ لا يُعتمد تقرير بلقطة ناقصة.");
+  }
+  const found = new Set((tests ?? []).map((t) => t.id));
+  if (testIds.some((id) => !found.has(id))) {
+    throw new Error("بعض الاختبارات المرتبطة بالتقرير محذوفة أو غير متاحة — أزل كتلها من التقرير قبل الاعتماد.");
+  }
 
   const sources: ReportTestSource[] = (tests ?? []).map((t) => ({ id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard }));
   const resolve = makeTestResolver(sources);
@@ -51,7 +64,9 @@ export async function buildApprovalSnapshot(
   const standards = new Set<string>();
   for (const t of tests ?? []) {
     const r = resolve(t.id);
-    if (!r.ok) continue;
+    if (!r.ok) {
+      throw new Error(`تعذّر إعادة حساب نتائج اختبار «${TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}»${r.error ? ` (${r.error})` : ""} — صحّح مدخلات الاختبار قبل الاعتماد.`);
+    }
     const results = certifiedFields(r.result).map((f) => ({ label: f.labelAr, value: f.value, unit: f.unit ?? null }));
     if (t.standard) standards.add(t.standard);
     for (const e of equationsFor(t.test_key)) standards.add(e.ref);

@@ -10,11 +10,11 @@ import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { AUDIT_ACTION_AR, AUDIT_ENTITY_AR, auditEntityHref } from "@/lib/audit-labels";
+import { formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "سجل التدقيق | جهود برو" };
 
 const PAGE_SIZE = 50;
-const dt = new Intl.DateTimeFormat("ar-SA", { dateStyle: "medium", timeStyle: "short" });
 
 import type { BadgeTone } from "@/lib/types";
 
@@ -134,7 +134,7 @@ export default async function AuditPage({
                 const href = auditEntityHref(r.entity_type, r.entity_id);
                 return (
                   <TableRow key={r.id}>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{dt.format(new Date(r.created_at))}</TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatDateTime(r.created_at)}</TableCell>
                     <TableCell className="text-sm font-medium text-navy">{actorName(r.actor_id)}</TableCell>
                     <TableCell>
                       <Badge tone={ACTION_TONE[r.action] ?? "neutral"}>{AUDIT_ACTION_AR[r.action] ?? r.action}</Badge>

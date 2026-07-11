@@ -12,6 +12,8 @@ import { calibrationStatus, CAL_STATUS_AR, CAL_STATUS_TONE } from "@/lib/equipme
 import { formatDate } from "@/lib/utils";
 import { EquipmentForm } from "./equipment-forms";
 
+export const metadata = { title: "الأجهزة والمعايرة — جهود برو" };
+
 export default async function EquipmentPage() {
   const ctx = await getEmployeeContext();
   const canManage = ctx?.can("equipment.manage") ?? false;

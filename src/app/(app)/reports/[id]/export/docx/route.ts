@@ -10,6 +10,7 @@ import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blo
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
 import { reportToHtml, type ExportEq, type ExportModel } from "@/lib/reports/report-html";
 import { fixDocxRtlTables } from "@/lib/reports/docx-postprocess";
+import { exportErrorResponse } from "@/lib/export-error";
 
 export const runtime = "nodejs";
 
@@ -18,24 +19,29 @@ type EqRow = { test_id: string; equipment: { code: string; name_ar: string; cate
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
-  if (!ctx) return NextResponse.json({ error: "غير مصرح." }, { status: 401 });
+  if (!ctx) return exportErrorResponse(401, "انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.");
 
   const supabase = await createClient();
   const { data: report } = await supabase.from("reports").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
-  if (!report) return NextResponse.json({ error: "غير موجود." }, { status: 404 });
+  if (!report) return exportErrorResponse(404, "التقرير غير موجود أو حُذف.");
 
+  // A parse failure must fail the export — an empty-but-valid DOCX with HTTP 200 silently loses
+  // the report's content while looking official.
   const parsed = ReportContentSchema.safeParse(report.content);
-  const content = parsed.success ? parsed.data : { blocks: [] as Block[] };
+  if (!parsed.success) return exportErrorResponse(500, "تعذّر قراءة محتوى التقرير — افتح التقرير في المحرر وأعد حفظه ثم صدِّر مجددًا.");
+  const content = parsed.data;
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
 
-  const [{ data: company }, { data: client }, { data: project }, { data: request }, { data: tests }, { data: eqLinks }] = await Promise.all([
+  const [{ data: company }, { data: client }, { data: project }, { data: request }, { data: tests, error: testsErr }, { data: eqLinks }] = await Promise.all([
     supabase.from("company_settings").select("*").maybeSingle(),
     report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
     report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
     report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
-    testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs").in("id", testIds) : Promise.resolve({ data: [] }),
+    testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs").in("id", testIds) : Promise.resolve({ data: [], error: null }),
     testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds) : Promise.resolve({ data: [] }),
   ]);
+
+  if (testsErr) return exportErrorResponse(500, "تعذّر قراءة نتائج الاختبارات المرتبطة — أعد المحاولة.");
 
   const sources: ReportTestSource[] = (tests ?? []).map((t) => ({ id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard }));
   const resolveTest = makeTestResolver(sources);

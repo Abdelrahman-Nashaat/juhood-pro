@@ -10,6 +10,10 @@ export const dynamic = "force-dynamic";
 
 type VerifyResult = {
   found: boolean;
+  /** Server refused: too many lookups from this IP today. */
+  rate_limited?: boolean;
+  /** Internal-serial lookup → existence/status only (no client/project/results). */
+  reduced?: boolean;
   cert_number?: string;
   status?: "valid" | "revoked" | "superseded";
   title?: string;
@@ -61,6 +65,19 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
     );
   }
 
+  if (result.rate_limited) {
+    return (
+      <ResultShell tone="warn">
+        <Icon tone="warn" />
+        <h1 className="font-display text-xl font-bold text-orange-700">تجاوزت حد الاستعلامات اليومي</h1>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">
+          وصلت عمليات التحقق من هذا الاتصال إلى الحد المسموح خلال 24 ساعة. أعد المحاولة لاحقًا،
+          أو تواصل مع المختبر مباشرة للتحقق من الشهادة.
+        </p>
+      </ResultShell>
+    );
+  }
+
   if (!result.found) {
     return (
       <ResultShell tone="danger">
@@ -99,6 +116,13 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
         <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           سبب الإلغاء: {result.revoke_reason}
           {result.revoked_at ? ` · بتاريخ ${formatDate(result.revoked_at)}` : ""}
+        </div>
+      )}
+
+      {result.reduced && (
+        <div className="mt-4 rounded-lg border border-border bg-muted p-3 text-sm leading-7 text-navy">
+          هذا بحث برقم مرجعي داخلي، لذا تُعرض حالة الاعتماد فقط. للاطلاع على تفاصيل الشهادة ونتائجها
+          امسح رمز QR المطبوع عليها أو أدخل <span className="font-semibold">رقم الشهادة الكامل</span> كما هو مدوّن على المستند.
         </div>
       )}
 

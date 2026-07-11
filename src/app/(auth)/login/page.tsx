@@ -6,8 +6,9 @@ export const metadata: Metadata = {
   title: "تسجيل الدخول | جهود برو",
 };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const demoEnabled = demoLoginEnabled();
+  const { reason } = await searchParams;
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Brand panel */}
@@ -18,7 +19,7 @@ export default function LoginPage() {
         />
         <div className="relative z-10 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="جهود برو" className="h-12 w-12 rounded-xl border border-gold/40 object-cover" />
+          <img src="/logo-nav.png" alt="جهود برو" className="h-12 w-12 rounded-xl border border-gold/40 object-cover" />
           <div className="leading-tight">
             <p className="font-display text-lg font-bold">جهود برو</p>
             <p className="text-xs text-gold-300">لاختبار التربة ومواد البناء</p>
@@ -47,7 +48,7 @@ export default function LoginPage() {
         <div className="w-full max-w-sm">
           <div className="mb-8 text-center lg:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="جهود برو" className="mx-auto mb-3 h-14 w-14 rounded-xl border border-gold/40 object-cover" />
+            <img src="/logo-nav.png" alt="جهود برو" className="mx-auto mb-3 h-14 w-14 rounded-xl border border-gold/40 object-cover" />
             <p className="font-display text-xl font-bold text-navy">جهود برو</p>
           </div>
 
@@ -59,6 +60,12 @@ export default function LoginPage() {
               أدخل بياناتك للوصول إلى نظام المختبر
             </p>
           </div>
+
+          {reason === "inactive" && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900" role="alert">
+              حسابك موقوف أو أُزيل من النظام. تواصل مع مدير المختبر لإعادة تفعيله، أو سجّل الدخول بحساب آخر.
+            </div>
+          )}
 
           <LoginForm demoEnabled={demoEnabled} />
         </div>

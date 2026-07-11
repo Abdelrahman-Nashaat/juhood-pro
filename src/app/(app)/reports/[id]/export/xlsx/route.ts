@@ -6,8 +6,9 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type ReportType, type TestKey } from "@/lib/types";
 import { CAL_STATUS_AR, calibrationStatus } from "@/lib/equipment";
-import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
+import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
+import { exportErrorResponse } from "@/lib/export-error";
 
 export const runtime = "nodejs";
 
@@ -21,19 +22,23 @@ const GOLD = "FFC9A24B";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
-  if (!ctx) return NextResponse.json({ error: "غير مصرح." }, { status: 401 });
+  if (!ctx) return exportErrorResponse(401, "انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.");
 
   const supabase = await createClient();
   const { data: report } = await supabase.from("reports").select("*").eq("id", id).is("deleted_at", null).maybeSingle();
-  if (!report) return NextResponse.json({ error: "غير موجود." }, { status: 404 });
+  if (!report) return exportErrorResponse(404, "التقرير غير موجود أو حُذف.");
 
+  // A parse failure must fail the export — an empty-but-valid XLSX with HTTP 200 silently loses
+  // the report's content while looking official.
   const parsed = ReportContentSchema.safeParse(report.content);
-  const content = parsed.success ? parsed.data : { blocks: [] as Block[] };
+  if (!parsed.success) return exportErrorResponse(500, "تعذّر قراءة محتوى التقرير — افتح التقرير في المحرر وأعد حفظه ثم صدِّر مجددًا.");
+  const content = parsed.data;
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
 
-  const { data: tests } = testIds.length
+  const { data: tests, error: testsErr } = testIds.length
     ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds)
-    : { data: [] };
+    : { data: [], error: null };
+  if (testsErr) return exportErrorResponse(500, "تعذّر قراءة نتائج الاختبارات المرتبطة — أعد المحاولة.");
   const { data: eqLinks } = testIds.length
     ? await supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds)
     : { data: [] };

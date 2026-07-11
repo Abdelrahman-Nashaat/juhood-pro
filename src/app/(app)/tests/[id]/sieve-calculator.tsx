@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { NumField, CellNum, CalcBlocked, PartialRowsNote, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { EChart } from "@/components/charts/echart";
 import { runTestCalc } from "@/lib/tests/run";
 import { sieveChartOption } from "@/lib/tests/sieve/chart";
@@ -64,6 +65,21 @@ export function SieveCalculator({
   const addRow = () => setRows((rs) => [...rs, { label: "", opening_mm: "", mass_retained_g: "" }]);
   const removeRow = (i: number) => setRows((rs) => (rs.length > 2 ? rs.filter((_, idx) => idx !== i) : rs));
 
+  // Rows the .filter below would silently drop (started but incomplete). The pristine nest has
+  // openings pre-filled with empty masses, so an empty mass only counts once ANY mass was typed.
+  const anyMass = rows.some((r) => r.mass_retained_g.trim() !== "");
+  const partialRows = rows.flatMap((r, i) => {
+    const hasOpen = r.opening_mm.trim() !== "", hasMass = r.mass_retained_g.trim() !== "";
+    return (hasMass && !hasOpen) || (anyMass && hasOpen && !hasMass) ? [i + 1] : [];
+  });
+  const specPartial = specOn
+    ? specRows.flatMap((r, i) => {
+        const hasOpen = r.opening_mm.trim() !== "", hasLimit = r.min_passing.trim() !== "" || r.max_passing.trim() !== "";
+        const started = hasOpen || hasLimit;
+        return started && !(hasOpen && hasLimit) ? [i + 1] : [];
+      })
+    : [];
+
   const raw: RawShape = {
     mode, standard: std,
     total_mass_g: num(totalMass) ?? null,
@@ -83,10 +99,16 @@ export function SieveCalculator({
   const chartOption = result ? sieveChartOption(result.summary as Parameters<typeof sieveChartOption>[0]) : null;
   const sumRetained = rows.reduce((s, r) => s + (num(r.mass_retained_g) ?? 0), 0);
 
+  const { dirty, markClean } = useUnsavedGuard(raw);
+
   function save(finalize: boolean) {
+    if (partialRows.length || specPartial.length) {
+      toast.error("توجد صفوف غير مكتملة — أكمل خاناتها (أو اكتب 0 للمنخل الفارغ) أو احذفها قبل الحفظ.");
+      return;
+    }
     start(async () => {
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
       else toast.error(res.error);
     });
   }
@@ -114,10 +136,7 @@ export function SieveCalculator({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>الكتلة الكلية الجافة (g)</Label>
-              <Input type="number" dir="ltr" value={totalMass} onChange={(e) => setTotalMass(e.target.value)} placeholder={`المجموع ${sumRetained || ""}`} disabled={readOnly} />
-            </div>
+            <NumField label="الكتلة الكلية الجافة (g)" value={totalMass} onChange={setTotalMass} readOnly={readOnly} placeholder={`المجموع ${sumRetained || ""}`} />
           </div>
 
           <div className="overflow-x-auto">
@@ -131,21 +150,25 @@ export function SieveCalculator({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="p-1.5"><Input value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.opening_mm} onChange={(e) => setRow(i, { opening_mm: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.mass_retained_g} onChange={(e) => setRow(i, { mass_retained_g: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5 text-center">
-                      {!readOnly && rows.length > 2 && (
-                        <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((r, i) => {
+                  const partial = partialRows.includes(i + 1);
+                  return (
+                    <tr key={i} className="border-b border-border/50">
+                      <td className="p-1.5"><Input aria-label={`اسم المنخل — صف ${i + 1}`} value={r.label} onChange={(e) => setRow(i, { label: e.target.value })} disabled={readOnly} /></td>
+                      <td className="p-1.5"><CellNum label="فتحة المنخل (mm)" row={i + 1} value={r.opening_mm} onChange={(v) => setRow(i, { opening_mm: v })} disabled={readOnly} invalid={partial && r.opening_mm.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="الوزن المحتجز (g)" row={i + 1} value={r.mass_retained_g} onChange={(v) => setRow(i, { mass_retained_g: v })} disabled={readOnly} invalid={partial && r.mass_retained_g.trim() === ""} /></td>
+                      <td className="p-1.5 text-center">
+                        {!readOnly && rows.length > 2 && (
+                          <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label={`حذف منخل الصف ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <PartialRowsNote rows={partialRows} table="جدول المناخل" />
 
           {/* Optional project gradation-spec envelope (GEOSYSTEM parity: overlay + pass/fail) */}
           <label className="flex items-center gap-2 text-sm text-navy">
@@ -169,17 +192,22 @@ export function SieveCalculator({
                     </tr>
                   </thead>
                   <tbody>
-                    {specRows.map((r, i) => (
-                      <tr key={i} className="border-b border-border/50">
-                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.opening_mm} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, opening_mm: e.target.value } : x))} disabled={readOnly} /></td>
-                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.min_passing} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, min_passing: e.target.value } : x))} disabled={readOnly} /></td>
-                        <td className="p-1.5"><Input type="number" dir="ltr" value={r.max_passing} onChange={(e) => setSpecRows((rs) => rs.map((x, idx) => idx === i ? { ...x, max_passing: e.target.value } : x))} disabled={readOnly} /></td>
-                        <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>}</td>
-                      </tr>
-                    ))}
+                    {specRows.map((r, i) => {
+                      const partial = specPartial.includes(i + 1);
+                      const upd = (patch: Partial<SpecRow>) => setSpecRows((rs) => rs.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
+                      return (
+                        <tr key={i} className="border-b border-border/50">
+                          <td className="p-1.5"><CellNum label="فتحة المواصفة (mm)" row={i + 1} value={r.opening_mm} onChange={(v) => upd({ opening_mm: v })} disabled={readOnly} invalid={partial && r.opening_mm.trim() === ""} /></td>
+                          <td className="p-1.5"><CellNum label="أدنى % مار" row={i + 1} value={r.min_passing} onChange={(v) => upd({ min_passing: v })} disabled={readOnly} invalid={partial && r.min_passing.trim() === "" && r.max_passing.trim() === ""} /></td>
+                          <td className="p-1.5"><CellNum label="أقصى % مار" row={i + 1} value={r.max_passing} onChange={(v) => upd({ max_passing: v })} disabled={readOnly} invalid={partial && r.max_passing.trim() === "" && r.min_passing.trim() === ""} /></td>
+                          <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة المواصفة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+              <PartialRowsNote rows={specPartial} table="جدول المواصفة" />
               {!readOnly && (
                 <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSpecRows((rs) => [...rs, { opening_mm: "", min_passing: "", max_passing: "" }])}><Plus className="h-4 w-4" /> نقطة مواصفة</Button>
               )}
@@ -189,7 +217,8 @@ export function SieveCalculator({
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={addRow}><Plus className="h-4 w-4" /> إضافة منخل</Button>
-              <div className="ms-auto flex gap-2">
+              <div className="ms-auto flex items-center gap-2">
+                <UnsavedChip dirty={dirty} />
                 <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
                 <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
               </div>
@@ -208,7 +237,7 @@ export function SieveCalculator({
               <ValidityGates gates={result.gates} />
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">أدخل أوزان المحتجز لكل منخل لعرض المنحنى والنتائج.</p>
+            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={anyMass || totalMass.trim() !== ""} hint="أدخل أوزان المحتجز لكل منخل لعرض المنحنى والنتائج." />
           )}
         </CardContent>
       </Card>

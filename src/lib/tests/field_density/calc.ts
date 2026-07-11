@@ -28,6 +28,11 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     }
   }
 
+  // Moisture plausibility: a forgotten w (0) silently makes ρd = ρt and can flip the RC
+  // verdict to a false PASS — the classic QC slip this test exists to catch.
+  if (raw.w_percent === 0) gates.push({ id: "w_zero", labelAr: "نسبة الرطوبة 0% غير واقعية ميدانيًا — أدخل الرطوبة الفعلية للعينة (بدونها الكثافة الجافة = الرطبة)", severity: "warning", passed: false });
+  else if (raw.w_percent > 50) gates.push({ id: "w_high", labelAr: `نسبة الرطوبة ${raw.w_percent}% مرتفعة جدًا لأعمال الدك — تأكد من القيمة (خطأ عشري شائع: 9.1 تُكتب 91)`, severity: "warning", passed: false });
+
   const dry = wet != null ? wet / (1 + raw.w_percent / 100) : null;
   const mdd = raw.mdd_ref ?? null;
   const rc = dry != null && mdd ? pct(dry, mdd) : null;
@@ -35,6 +40,8 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
   if (rc != null && raw.required_rc_percent) passed = roundTo(rc, 1) >= raw.required_rc_percent;
 
   if (mdd == null) gates.push({ id: "mdd", labelAr: "لم تُربط كثافة بروكتور القصوى (MDD) — لا يمكن حساب نسبة الدك", severity: "warning", passed: false });
+  else if (mdd < 1.0 || mdd > 2.5) gates.push({ id: "mdd_range", labelAr: `MDD المُدخلة (${mdd}) خارج النطاق المعتاد للتربة 1.0–2.5 g/cm³ — تأكد من القيمة والوحدة`, severity: "warning", passed: false });
+  if (rc != null && roundTo(rc, 1) > 110) gates.push({ id: "rc_high", labelAr: `نسبة الدك ${roundTo(rc, 1)}% تتجاوز الحد الفيزيائي المعتاد (~105–110%) — راجع MDD المرجعية أو قياسات الكثافة الميدانية`, severity: "warning", passed: false });
 
   const d3 = (v: number | null) => (v == null ? null : roundTo(v, 3));
   const fields: ComputedField[] = [];

@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
@@ -36,7 +38,7 @@ export async function createTestAction(input: {
     })
     .select("id")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath("/tests");
   if (input.request_id) revalidatePath(`/requests/${input.request_id}`);
   return { ok: true, id: data.id };
@@ -112,29 +114,34 @@ export async function saveTestResultAction(input: {
       status,
     })
     .eq("id", input.testId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   // Replace cross-test provenance links (the frozen values live in raw_inputs.references).
+  // ISO 17025 traceability: a failed write here must surface — the results saved, the links didn't.
   if (input.links) {
-    await supabase.from("test_links").delete().eq("test_id", input.testId);
+    const { error: lDelErr } = await supabase.from("test_links").delete().eq("test_id", input.testId);
+    if (lDelErr) return { ok: false, error: `حُفظت النتائج لكن تعذّر تحديث روابط المصدر (${arDbError(lDelErr)}) — أعد الحفظ.` };
     if (input.links.length) {
-      await supabase.from("test_links").insert(
+      const { error: lInsErr } = await supabase.from("test_links").insert(
         input.links.map((l) => ({ test_id: input.testId, source_test_id: l.source_test_id, relation: l.relation })),
       );
+      if (lInsErr) return { ok: false, error: `حُفظت النتائج لكن تعذّر حفظ روابط المصدر (${arDbError(lInsErr)}) — أعد الحفظ.` };
     }
   }
 
-  // Replace equipment links (traceability feeding the calibration gate).
+  // Replace equipment links (traceability feeding the calibration gate) — same policy.
   if (input.equipment) {
-    await supabase.from("test_equipment").delete().eq("test_id", input.testId);
+    const { error: eDelErr } = await supabase.from("test_equipment").delete().eq("test_id", input.testId);
+    if (eDelErr) return { ok: false, error: `حُفظت النتائج لكن تعذّر تحديث ربط الأجهزة (${arDbError(eDelErr)}) — أعد الحفظ.` };
     if (input.equipment.length) {
-      await supabase.from("test_equipment").insert(
+      const { error: eInsErr } = await supabase.from("test_equipment").insert(
         input.equipment.map((e) => ({
           test_id: input.testId,
           equipment_id: e.equipment_id,
           calibration_id: e.calibration_id ?? null,
         })),
       );
+      if (eInsErr) return { ok: false, error: `حُفظت النتائج لكن تعذّر ربط الأجهزة (${arDbError(eInsErr)}) — أعد الحفظ.` };
     }
   }
 
@@ -180,11 +187,13 @@ export async function setTestEquipmentAction(
   const onDate = test.performed_date ?? new Date().toISOString().slice(0, 10);
   let calByEquipment: Record<string, string | null> = {};
   if (ids.length) {
-    const { data: cals } = await supabase
+    const { data: cals, error: calErr } = await supabase
       .from("calibrations")
       .select("id, equipment_id, calibrated_at, due_at")
       .in("equipment_id", ids)
       .order("calibrated_at", { ascending: false });
+    // Without this the snapshot would silently store calibration_id = null for every instrument.
+    if (calErr) return { ok: false, error: `تعذّر قراءة سجلات المعايرة (${arDbError(calErr)}) — أعد المحاولة.` };
     calByEquipment = ids.reduce<Record<string, string | null>>((acc, eqId) => {
       const eqCals = (cals ?? []).filter((c) => c.equipment_id === eqId);
       const covering = eqCals.find((c) => c.calibrated_at <= onDate && (!c.due_at || c.due_at >= onDate));
@@ -193,12 +202,13 @@ export async function setTestEquipmentAction(
     }, {});
   }
 
-  await supabase.from("test_equipment").delete().eq("test_id", testId);
+  const { error: delErr } = await supabase.from("test_equipment").delete().eq("test_id", testId);
+  if (delErr) return { ok: false, error: arDbError(delErr) };
   if (ids.length) {
     const { error } = await supabase.from("test_equipment").insert(
       ids.map((equipment_id) => ({ test_id: testId, equipment_id, calibration_id: calByEquipment[equipment_id] ?? null })),
     );
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: arDbError(error) };
   }
   revalidatePath(`/tests/${testId}`);
   return { ok: true, id: testId };
@@ -228,7 +238,7 @@ export async function reviewTestAction(
     .eq("id", testId)
     .select("performed_by, test_key")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   // Bell: tell the technician who entered the results what the reviewer decided.
   if (updated?.performed_by && updated.performed_by !== ctx.employee.id) {

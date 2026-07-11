@@ -21,7 +21,13 @@ export const getEmployeeContext = cache(async (): Promise<EmployeeContext | null
   if (!employee) return null;
 
   const supabase = await createClient();
-  const { data } = await supabase.rpc("my_permissions");
+  const { data, error } = await supabase.rpc("my_permissions");
+  if (error) {
+    // A transient DB failure must not masquerade as "denied everything" — that answer looks like
+    // an RBAC decision to every caller. Throw so the page/action fails loudly and retryably.
+    console.error("[auth] my_permissions RPC failed", { employeeId: employee.id, error });
+    throw new Error("تعذّر تحميل الصلاحيات — أعد تحميل الصفحة.");
+  }
   const permissions = new Set<string>((data as string[] | null) ?? []);
 
   return {

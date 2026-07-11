@@ -36,11 +36,14 @@ export function CertificateDocument({
   qr,
   barcode,
   verifyUrl,
+  logoUrl,
 }: {
   cert: CertDocData;
   qr: string;
   barcode: string;
   verifyUrl: string;
+  /** Live company logo (branding, not attested content — the snapshot stays authoritative for facts). */
+  logoUrl?: string | null;
 }) {
   const s = cert.snapshot ?? {};
   const company = s.company ?? {};
@@ -64,7 +67,7 @@ export function CertificateDocument({
         <div className="relative flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="جهود برو" className="h-14 w-14 rounded-xl border border-gold/40 object-cover" />
+            <img src={logoUrl ?? "/logo.png"} alt="جهود برو" className="h-14 w-14 rounded-xl border border-gold/40 object-cover" />
             <div className="leading-tight">
               <p className="font-display text-lg font-bold text-navy">{company.name_ar ?? "شركة جهود برو المحدودة"}</p>
               <p className="text-xs text-muted-foreground">{company.name_en ?? "Juhood Pro Company Limited"}</p>
@@ -98,7 +101,7 @@ export function CertificateDocument({
               isValid ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
             }`}
           >
-            {isValid ? "✓ معتمد" : cert.status === "revoked" ? "✗ ملغاة" : "↻ محدّثة بنسخة أحدث"}
+            {isValid ? "✓ معتمدة" : cert.status === "revoked" ? "✗ ملغاة" : "↻ محدّثة بنسخة أحدث"}
           </span>
         </div>
 

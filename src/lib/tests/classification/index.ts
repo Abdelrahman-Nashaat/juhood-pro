@@ -57,14 +57,14 @@ export function classifyUSCS(i: ClassificationInput): { symbol: string; nameAr: 
     else if (ll < 50) { const fc = finesClass(ll, pi); symbol = fc === "C" ? "CL" : fc === "CL-ML" ? "CL-ML" : "ML"; }
     else symbol = pi >= aLine(ll) ? "CH" : "MH";
     let name = FINE_NAME[symbol] ?? symbol;
-    // name modifiers from coarse content
-    if (plus200 >= 30) name = (gravel >= sand ? "حصوي " : "رملي ") + name;
-    else if (plus200 >= 15) name += gravel >= sand ? " مع حصى" : " مع رمل";
+    // name modifiers from coarse content (tie → sand, per the gravel > sand rule below)
+    if (plus200 >= 30) name = (gravel > sand ? "حصوي " : "رملي ") + name;
+    else if (plus200 >= 15) name += gravel > sand ? " مع حصى" : " مع رمل";
     return { symbol, nameAr: name };
   }
 
-  // coarse-grained
-  const isGravel = gravel >= sand;
+  // coarse-grained — D2487: gravels require % gravel > % sand; the exact tie is a SAND.
+  const isGravel = gravel > sand;
   const G = isGravel ? "G" : "S";
   // D2487 cannot assign W vs P without both Cu and Cc — branches that need the call return null instead of guessing "P".
   const gradationKnown = i.cu != null && i.cc != null;

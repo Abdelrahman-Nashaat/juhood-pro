@@ -14,11 +14,15 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const { data: invoice } = await supabase.from("invoices").select("*").eq("id", id).is("deleted_at", null).single();
   if (!invoice) notFound();
 
-  const [{ data: items }, { data: buyer }, { data: seller }] = await Promise.all([
+  const [itemsRes, buyerRes, sellerRes] = await Promise.all([
     supabase.from("invoice_items").select("*").eq("invoice_id", id).order("sort_order"),
     supabase.from("clients").select("*").eq("id", invoice.client_id).single(),
     supabase.from("company_settings").select("*").eq("id", true).single(),
   ]);
+  // A legally-operative tax invoice must never print with silently-missing lines/VAT identity.
+  if (itemsRes.error) throw new Error("تعذّر قراءة بنود الفاتورة — أعد تحميل الصفحة.");
+  if (buyerRes.error || sellerRes.error) throw new Error("تعذّر قراءة بيانات البائع/المشتري — أعد تحميل الصفحة.");
+  const { data: items } = itemsRes, { data: buyer } = buyerRes, { data: seller } = sellerRes;
 
   const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr, 150) : null;
   const originalNumber = invoice.original_invoice_id

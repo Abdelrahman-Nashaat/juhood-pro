@@ -13,15 +13,19 @@ import {
   REQUEST_STATUS_AR, REQUEST_STATUS_TONE, REQUEST_PRIORITY_AR, PRIORITY_TONE, type RequestStatus,
 } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
+import { ListPagination } from "@/components/list-pagination";
 import { RequestForm } from "./request-form";
 import { RequestRowActions } from "./request-row-actions";
 
-export const metadata = { title: "الطلبات | جهود برو" };
+export const metadata = { title: "طلبات الاختبار | جهود برو" };
 
 const STATUS_FILTERS: (RequestStatus | "all")[] = ["all", "new", "in_progress", "under_review", "completed", "delivered", "cancelled"];
+const PAGE_SIZE = 25;
 
-export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams;
+export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
+  const { status, page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+  const from = (page - 1) * PAGE_SIZE;
   const ctx = await getEmployeeContext();
   const canCreate = ctx?.can("requests.create") ?? false;
   const canEdit = ctx?.can("requests.edit") ?? false;
@@ -31,11 +35,17 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   let query = supabase
     .from("service_requests")
-    .select("*, clients(name_ar, code)")
+    .select("*, clients(name_ar, code)", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(200);
+    .range(from, from + PAGE_SIZE - 1);
   if (status && status !== "all") query = query.eq("status", status as RequestStatus);
-  const { data: requests, error } = await query;
+  const { data: requests, count, error } = await query;
+  const makeHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (status && status !== "all") params.set("status", status);
+    if (p > 1) params.set("page", String(p));
+    return `/requests${params.size ? `?${params}` : ""}`;
+  };
 
   const [{ data: clientRows }, { data: employeeRows }] = await Promise.all([
     supabase.from("clients").select("id, name_ar, code").order("name_ar"),
@@ -46,7 +56,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <PageHeader title="طلبات الخدمة" description="إدارة طلبات الاختبار وتتبّع حالتها">
+      <PageHeader title="طلبات الاختبار" description="إدارة طلبات الاختبار وتتبّع حالتها">
         {canCreate && clients.length > 0 && (
           <RequestForm
             clients={clients}
@@ -89,7 +99,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             </TableRow>
           </TableHeader>
           <TableBody>
-            {error && <TableEmpty colSpan={8}>تعذّر تحميل الطلبات: {error.message}</TableEmpty>}
+            {error && <TableEmpty colSpan={8}>تعذّر تحميل الطلبات — أعد تحميل الصفحة.</TableEmpty>}
             {!error && (!requests || requests.length === 0) && (
               <TableEmpty colSpan={8}>لا توجد طلبات{status && status !== "all" ? " بهذه الحالة" : ""}.</TableEmpty>
             )}
@@ -114,6 +124,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
             })}
           </TableBody>
         </Table>
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={makeHref} />
       </Card>
     </div>
   );

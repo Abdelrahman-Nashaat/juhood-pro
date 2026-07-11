@@ -7,16 +7,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { saveCompanySettingsAction, type CompanySettingsInput } from "@/lib/actions/zatca";
+import { saveCompanySettingsAction, uploadCompanyLogoAction, clearCompanyLogoAction, type CompanySettingsInput } from "@/lib/actions/zatca";
 
 type CompanySettings = {
   name_ar: string | null; name_en: string | null; vat_number: string | null; cr_number: string | null;
   building_no: string | null; street: string | null; district: string | null; city: string | null;
   postal_code: string | null; additional_no: string | null; zatca_industry: string | null;
   phone: string | null; email: string | null; website: string | null;
+  slogan_ar: string | null; report_footer_ar: string | null; logo_url: string | null;
 };
 
-const FIELDS = ["name_ar","name_en","vat_number","cr_number","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website"] as const;
+const FIELDS = ["name_ar","name_en","vat_number","cr_number","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website","slogan_ar","report_footer_ar"] as const;
 type FieldKey = (typeof FIELDS)[number];
 
 export function CompanySettingsForm({ settings }: { settings: CompanySettings | null }) {
@@ -69,6 +70,15 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings | 
           <Field label="الموقع الإلكتروني"><Input dir="ltr" value={form.website} onChange={(e) => set("website", e.target.value)} /></Field>
         </Section>
 
+        <Section title="الهوية والتقارير (تظهر في التقارير والشهادات والفواتير)">
+          <Field label="الشعار النصي (السلوقان)"><Input value={form.slogan_ar} onChange={(e) => set("slogan_ar", e.target.value)} placeholder="جودة نختبرها.. وثقة نبني عليها" /></Field>
+          <Field label="تذييل التقارير" hint={undefined}>
+            <Input value={form.report_footer_ar} onChange={(e) => set("report_footer_ar", e.target.value)} placeholder="نص يظهر أسفل كل تقرير مطبوع (اختياري)" />
+          </Field>
+        </Section>
+
+        <LogoUploader current={settings?.logo_url ?? null} />
+
         <Button onClick={submit} disabled={pending || !form.name_ar.trim()} className="self-start">
           {pending ? "جارٍ الحفظ…" : "حفظ الإعدادات"}
         </Button>
@@ -92,6 +102,61 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
       <Label>{label}</Label>
       {children}
       {hint && <p className="text-xs text-destructive">{hint}</p>}
+    </div>
+  );
+}
+
+/** Company logo: preview + upload (≤300KB PNG/JPG/WebP → stored as data URI) + reset to default. */
+function LogoUploader({ current }: { current: string | null }) {
+  const router = useRouter();
+  const [pending, start] = React.useTransition();
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const onFile = (file: File | null) => {
+    if (!file) return;
+    const fd = new FormData();
+    fd.set("file", file);
+    start(async () => {
+      const res = await uploadCompanyLogoAction(fd);
+      if (res.ok) { toast.success("تم تحديث الشعار"); router.refresh(); }
+      else toast.error(res.error);
+      if (inputRef.current) inputRef.current.value = "";
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold text-navy">شعار الشركة</p>
+      <div className="flex flex-wrap items-center gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={current ?? "/logo.png"} alt="شعار الشركة الحالي" className="h-16 w-16 rounded-xl border border-border object-cover" />
+        <div className="flex flex-col gap-1.5">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="text-sm"
+            aria-label="رفع شعار جديد"
+            disabled={pending}
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          />
+          <p className="text-xs text-muted-foreground">PNG / JPG / WebP حتى 300KB — يُستخدم في كل التقارير والشهادات والفواتير.</p>
+          {current && (
+            <button
+              type="button"
+              disabled={pending}
+              className="self-start text-xs text-destructive hover:underline"
+              onClick={() => start(async () => {
+                const res = await clearCompanyLogoAction();
+                if (res.ok) { toast.success("عاد الشعار الافتراضي"); router.refresh(); }
+                else toast.error(res.error);
+              })}
+            >
+              إزالة الشعار المخصّص (العودة للافتراضي)
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

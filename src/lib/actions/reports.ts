@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,7 +31,13 @@ async function logDenied(actorId: string | null, action: string, entityId: strin
 export async function logReportPrintAction(reportId: string): Promise<void> {
   const ctx = await getEmployeeContext();
   if (!ctx) return;
+  // The admin insert below bypasses RLS — verify the caller can actually read this report
+  // (and that it exists) so the audit trail can't be seeded with fabricated entries.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId)) return;
   try {
+    const supabase = await createClient();
+    const { data: visible } = await supabase.from("reports").select("id").eq("id", reportId).maybeSingle();
+    if (!visible) return;
     await createAdminClient().from("audit_log").insert({
       actor_id: ctx.employee.id, action: "report_print", entity_type: "reports", entity_id: reportId,
       summary: "طباعة / حفظ PDF من المتصفح",
@@ -125,12 +133,14 @@ export async function createReportAction(input: CreateReportInput): Promise<Acti
     })
     .select("id")
     .single();
-  if (error || !report) return { ok: false, error: error?.message ?? "تعذّر إنشاء التقرير." };
+  if (error || !report) return { ok: false, error: error ? arDbError(error) : "تعذّر إنشاء التقرير." };
 
-  // Mirror the linked tests into report_tests for queryability.
+  // Mirror the linked tests into report_tests for queryability (derivable from content, so a
+  // failure is non-fatal — but it must be visible in the server log, not silent).
   const testIds = [...new Set(parsed.data.blocks.flatMap(blockTestIds))];
   if (testIds.length) {
-    await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: report.id, test_id: tid, sort_order: i })));
+    const { error: rtErr } = await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: report.id, test_id: tid, sort_order: i })));
+    if (rtErr) console.error("[reports] report_tests mirror insert failed", { reportId: report.id, rtErr });
   }
 
   revalidatePath("/reports");
@@ -166,13 +176,17 @@ export async function saveReportAction(reportId: string, contentInput: unknown, 
   }
 
   const { error } = await supabase.from("reports").update(patch).eq("id", reportId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
-  // Re-sync report_tests to the current block set.
+  // Re-sync report_tests to the current block set. If the delete fails, keep the old mirror
+  // (inserting anyway would duplicate) — log, don't silently diverge.
   const testIds = [...new Set(parsed.data.blocks.flatMap(blockTestIds))];
-  await supabase.from("report_tests").delete().eq("report_id", reportId);
-  if (testIds.length) {
-    await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: reportId, test_id: tid, sort_order: i })));
+  const { error: rtDelErr } = await supabase.from("report_tests").delete().eq("report_id", reportId);
+  if (rtDelErr) {
+    console.error("[reports] report_tests re-sync delete failed", { reportId, rtDelErr });
+  } else if (testIds.length) {
+    const { error: rtInsErr } = await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: reportId, test_id: tid, sort_order: i })));
+    if (rtInsErr) console.error("[reports] report_tests re-sync insert failed", { reportId, rtInsErr });
   }
 
   revalidatePath("/reports");
@@ -194,13 +208,16 @@ export async function submitReportForReviewAction(reportId: string): Promise<Act
     .eq("id", reportId).eq("status", "draft")
     .select("title, serial")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
+  // Zero rows matched = the report is not a draft (already in review/approved/rejected):
+  // succeeding silently here would notify reviewers about nothing.
+  if (!updated) return { ok: false, error: "لا يمكن إرسال هذا التقرير للمراجعة — حالته الحالية ليست «مسودة»." };
 
   // Bell: approvers hear a report entered the review queue.
   await notify({
     recipients: await roleRecipients(["manager", "engineer"], ctx.employee.id),
     kind: "report_review",
-    title: `تقرير جاهز للمراجعة — ${updated?.serial ?? updated?.title ?? ""}`.trim(),
+    title: `تقرير جاهز للمراجعة — ${updated.serial ?? updated.title ?? ""}`.trim(),
     entityType: "reports", entityId: reportId, href: `/reports/${reportId}`,
   });
 
@@ -224,7 +241,7 @@ export async function saveReportAsTemplateAction(reportId: string, templateName:
     report_type: src.report_type, content: src.content, is_template: true,
     template_name: templateName.trim(), title: templateName.trim(),
   }).select("id").single();
-  if (error || !data) return { ok: false, error: error?.message ?? "تعذّر حفظ القالب." };
+  if (error || !data) return { ok: false, error: error ? arDbError(error) : "تعذّر حفظ القالب." };
   revalidatePath("/reports/new");
   return { ok: true, id: data.id };
 }
@@ -238,7 +255,7 @@ export async function deleteReportAction(reportId: string): Promise<ActionResult
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "reports", p_id: reportId });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath("/reports");
   return { ok: true, id: reportId };
 }
@@ -286,7 +303,7 @@ async function validateAndStore(
   const supabase = await createClient();
   const path = `${reportId}/${crypto.randomUUID()}.${EXT[mime] ?? "bin"}`;
   const { error } = await supabase.storage.from("report-assets").upload(path, buf, { contentType: mime, upsert: false });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   return { ok: true, path, bytes: file.size, mime };
 }
 
@@ -309,7 +326,12 @@ export async function addReportAttachmentAction(reportId: string, formData: Form
   const { error } = await supabase.from("report_attachments").insert({
     report_id: reportId, name: file.name || "مرفق", storage_path: res.path, mime: res.mime, size_bytes: res.bytes,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    // Compensate: without this the uploaded object stays orphaned in storage forever.
+    const { error: rmErr } = await supabase.storage.from("report-assets").remove([res.path]);
+    if (rmErr) console.error("[reports] orphan-upload cleanup failed", { path: res.path, rmErr });
+    return { ok: false, error: arDbError(error) };
+  }
   revalidatePath(`/reports/${reportId}`);
   revalidatePath(`/reports/${reportId}/edit`);
   return { ok: true, id: reportId };
@@ -321,9 +343,14 @@ export async function deleteReportAttachmentAction(attachmentId: string, reportI
   if (!ctx.can("reports.edit")) { await logDenied(ctx.employee.id, "attach_delete", reportId, "missing reports.edit"); return { ok: false, error: "ليست لديك صلاحية حذف المرفقات." }; }
   const supabase = await createClient();
   const { data: att } = await supabase.from("report_attachments").select("storage_path").eq("id", attachmentId).maybeSingle();
-  if (att?.storage_path) await supabase.storage.from("report-assets").remove([att.storage_path]);
+  // DB row first, storage second: if the object removal then fails we get a harmless orphan file
+  // (logged) — the reverse order left a live row pointing at a deleted file.
   const { error } = await supabase.from("report_attachments").delete().eq("id", attachmentId);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
+  if (att?.storage_path) {
+    const { error: rmErr } = await supabase.storage.from("report-assets").remove([att.storage_path]);
+    if (rmErr) console.error("[reports] attachment object removal failed (row already deleted)", { path: att.storage_path, rmErr });
+  }
   revalidatePath(`/reports/${reportId}/edit`);
   return { ok: true, id: reportId };
 }
@@ -346,9 +373,15 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
   const parsed = ReportContentSchema.safeParse(report.content);
   if (!parsed.success) return { ok: false, error: "محتوى التقرير غير صالح." };
 
-  // Freeze recomputed Tier-A numbers + narrative at approval (decision F).
+  // Freeze recomputed Tier-A numbers + narrative at approval (decision F). Throws in Arabic when
+  // the snapshot would be incomplete (query failure / deleted test / failed recompute).
   const now = new Date().toISOString();
-  const snapshot = await buildApprovalSnapshot(supabase, report, parsed.data, now);
+  let snapshot: Awaited<ReturnType<typeof buildApprovalSnapshot>>;
+  try {
+    snapshot = await buildApprovalSnapshot(supabase, report, parsed.data, now);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "تعذّر بناء لقطة الاعتماد." };
+  }
 
   const { error } = await supabase.from("reports").update({
     status: "approved",
@@ -359,7 +392,7 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
   }).eq("id", reportId);
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد التقارير." };
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
 
   // Bell: the author hears the approval.
@@ -391,7 +424,7 @@ export async function rejectReportAction(reportId: string, reason: string): Prom
     .eq("id", reportId)
     .select("serial, title, performed_by")
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   // Bell: the author hears the rejection + the reason.
   if (updated?.performed_by && updated.performed_by !== ctx.employee.id) {

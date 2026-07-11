@@ -1,10 +1,13 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
+import { formatSAR } from "@/lib/utils";
 import type { ActionResult } from "./clients";
 
 const ItemSchema = z.object({
@@ -12,8 +15,8 @@ const ItemSchema = z.object({
   test_key: z.string().trim().optional(),
   quantity: z.coerce.number().positive("الكمية يجب أن تكون أكبر من صفر"),
   unit_price: z.coerce.number().nonnegative("السعر غير صالح"),
-  discount: z.coerce.number().nonnegative().optional().default(0),
-  vat_rate: z.coerce.number().min(0).max(100).optional().default(15),
+  discount: z.coerce.number().nonnegative("الخصم لا يكون سالبًا").optional().default(0),
+  vat_rate: z.coerce.number().min(0, "نسبة الضريبة لا تكون سالبة").max(100, "نسبة الضريبة لا تتجاوز 100%").optional().default(15),
 });
 
 const InvoiceSchema = z.object({
@@ -73,7 +76,7 @@ export async function createInvoiceAction(input: InvoiceInput): Promise<ActionRe
     })
     .select("id, client_id")
     .single();
-  if (invErr) return { ok: false, error: invErr.message };
+  if (invErr) return { ok: false, error: arDbError(invErr) };
 
   const rows = items.map((it, i) => ({
     invoice_id: invoice.id,
@@ -87,9 +90,13 @@ export async function createInvoiceAction(input: InvoiceInput): Promise<ActionRe
   }));
   const { error: itemErr } = await supabase.from("invoice_items").insert(rows);
   if (itemErr) {
-    // roll back the empty invoice to avoid orphans
-    await supabase.from("invoices").delete().eq("id", invoice.id);
-    return { ok: false, error: itemErr.message };
+    // roll back the empty invoice to avoid orphans — and say so if even that fails
+    const { error: rbErr } = await supabase.from("invoices").delete().eq("id", invoice.id);
+    if (rbErr) {
+      console.error("[finance] draft-invoice rollback failed", { invoiceId: invoice.id, rbErr });
+      return { ok: false, error: `${arDbError(itemErr)} — وبقيت مسودة فارغة في قائمة الفواتير؛ احذفها يدويًا.` };
+    }
+    return { ok: false, error: arDbError(itemErr) };
   }
 
   revalidatePath(`/clients/${invoice.client_id}`);
@@ -123,15 +130,18 @@ export async function updateInvoiceAction(id: string, input: InvoiceInput): Prom
       notes: inv.notes || null,
     })
     .eq("id", id);
-  if (upErr) return { ok: false, error: upErr.message };
+  if (upErr) return { ok: false, error: arDbError(upErr) };
 
-  await supabase.from("invoice_items").delete().eq("invoice_id", id);
+  // If this delete fails and we insert anyway, the new items are APPENDED next to the old ones
+  // and the invoice total doubles — abort instead.
+  const { error: delErr } = await supabase.from("invoice_items").delete().eq("invoice_id", id);
+  if (delErr) return { ok: false, error: arDbError(delErr) };
   const rows = items.map((it, i) => ({
     invoice_id: id, description: it.description, test_key: it.test_key || null,
     quantity: it.quantity, unit_price: it.unit_price, discount: it.discount ?? 0, vat_rate: it.vat_rate ?? 15, sort_order: i,
   }));
   const { error: itemErr } = await supabase.from("invoice_items").insert(rows);
-  if (itemErr) return { ok: false, error: itemErr.message };
+  if (itemErr) return { ok: false, error: `تعذّر حفظ البنود الجديدة (${arDbError(itemErr)}) — الفاتورة الآن دون بنود؛ أعد الحفظ.` };
 
   revalidatePath(`/finance/invoices/${id}`);
   revalidatePath("/finance");
@@ -177,14 +187,21 @@ export async function createNoteAction(input: NoteInput): Promise<ActionResult> 
     })
     .select("id")
     .single();
-  if (invErr) return { ok: false, error: invErr.message };
+  if (invErr) return { ok: false, error: arDbError(invErr) };
 
   const rows = n.items.map((it, i) => ({
     invoice_id: note.id, description: it.description, test_key: it.test_key || null,
     quantity: it.quantity, unit_price: it.unit_price, discount: it.discount ?? 0, vat_rate: it.vat_rate ?? 15, sort_order: i,
   }));
   const { error: itemErr } = await supabase.from("invoice_items").insert(rows);
-  if (itemErr) { await supabase.from("invoices").delete().eq("id", note.id); return { ok: false, error: itemErr.message }; }
+  if (itemErr) {
+    const { error: rbErr } = await supabase.from("invoices").delete().eq("id", note.id);
+    if (rbErr) {
+      console.error("[finance] draft-note rollback failed", { invoiceId: note.id, rbErr });
+      return { ok: false, error: `${arDbError(itemErr)} — وبقي إشعار فارغ في قائمة الفواتير؛ احذفه يدويًا.` };
+    }
+    return { ok: false, error: arDbError(itemErr) };
+  }
 
   revalidatePath("/finance");
   return { ok: true, id: note.id };
@@ -231,13 +248,13 @@ export async function recordPaymentAction(input: PaymentInput): Promise<ActionRe
     paid_at: p.paid_at ? new Date(p.paid_at).toISOString() : undefined,
     notes: p.notes || null,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   // Bell: managers hear incoming money (unless the manager recorded it themselves).
   await notify({
     recipients: await roleRecipients(["manager"], ctx.employee.id),
     kind: "payment_recorded",
-    title: `سُجّلت دفعة بمبلغ ${p.amount} ر.س`,
+    title: `سُجّلت دفعة بمبلغ ${formatSAR(p.amount)}`,
     entityType: "payments", href: `/clients/${p.client_id}`,
   });
 
@@ -264,7 +281,7 @@ export async function createInstallmentsAction(
     p_start: startDate,
     p_frequency: frequency,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   revalidatePath(`/clients/${clientId}`);
   return { ok: true };
@@ -280,7 +297,7 @@ export async function deleteInvoiceAction(id: string, clientId: string): Promise
     return { ok: false, error: "لا يمكن حذف فاتورة مُعتمدة لدى الزكاة — أنشئ إشعارًا دائنًا للتصحيح." };
   }
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "invoices", p_id: id });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath(`/clients/${clientId}`);
   revalidatePath("/finance");
   return { ok: true };
@@ -291,7 +308,7 @@ export async function deletePaymentAction(id: string, clientId: string): Promise
   if (permErr) return { ok: false, error: permErr };
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "payments", p_id: id });
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath(`/clients/${clientId}`);
   return { ok: true };
 }

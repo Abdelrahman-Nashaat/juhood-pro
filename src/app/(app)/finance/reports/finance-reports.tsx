@@ -22,10 +22,10 @@ const PRESET_AR: Record<PeriodPreset, string> = {
 
 const BUCKET_AR: Record<AgingBucket, string> = {
   current: "غير مستحقة",
-  d1_30: "متأخرة 1–30 يوم",
-  d31_60: "متأخرة 31–60 يوم",
-  d61_90: "متأخرة 61–90 يوم",
-  d90_plus: "متأخرة أكثر من 90 يوم",
+  d1_30: "متأخرة 1–30 يومًا",
+  d31_60: "متأخرة 31–60 يومًا",
+  d61_90: "متأخرة 61–90 يومًا",
+  d90_plus: "متأخرة أكثر من 90 يومًا",
 };
 
 const BUCKET_TONE: Record<AgingBucket, BadgeTone> = {
@@ -164,7 +164,7 @@ export function FinanceReports({
                   </TableCell>
                   <TableCell className="text-sm">{l.client_name}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{formatDate(l.due_date)}</TableCell>
-                  <TableCell className="text-sm">{l.daysOverdue > 0 ? `${l.daysOverdue} يوم` : "—"}</TableCell>
+                  <TableCell className="text-sm">{l.daysOverdue > 0 ? `${l.daysOverdue} يومًا` : "—"}</TableCell>
                   <TableCell className="text-sm font-semibold">{formatSAR(l.outstanding)}</TableCell>
                   <TableCell><Badge tone={BUCKET_TONE[l.bucket]}>{BUCKET_AR[l.bucket]}</Badge></TableCell>
                 </TableRow>

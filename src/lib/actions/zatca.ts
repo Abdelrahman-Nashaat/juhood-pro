@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
@@ -44,6 +46,8 @@ const SettingsSchema = z.object({
   phone: z.string().trim().optional().default(""),
   email: z.string().trim().optional().default(""),
   website: z.string().trim().optional().default(""),
+  slogan_ar: z.string().trim().max(120, "الشعار النصي حتى 120 حرفًا").optional().default(""),
+  report_footer_ar: z.string().trim().max(400, "تذييل التقارير حتى 400 حرف").optional().default(""),
 });
 export type CompanySettingsInput = z.input<typeof SettingsSchema>;
 
@@ -75,11 +79,55 @@ export async function saveCompanySettingsAction(input: CompanySettingsInput): Pr
       phone: d.phone || null,
       email: d.email || null,
       website: d.website || null,
+      slogan_ar: d.slogan_ar || null,
+      report_footer_ar: d.report_footer_ar || null,
       updated_by: ctx.employee.id,
     })
     .eq("id", true);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+// ============================================================================
+// Company logo → stored as a data URI in company_settings.logo_url so every
+// document surface (print pages, DOCX embeds) renders it without signed URLs.
+// ============================================================================
+const LOGO_MAX_BYTES = 300 * 1024;
+const LOGO_MIME = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+export async function uploadCompanyLogoAction(formData: FormData): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("employees.manage")) {
+    await logDenied(ctx?.employee.id ?? null, "upload_company_logo", "missing employees.manage");
+    return { ok: false, error: "هذه العملية مخصّصة للمدير فقط." };
+  }
+  const file = formData.get("file") as File | null;
+  if (!file || !file.size) return { ok: false, error: "اختر ملف الشعار." };
+  if (!LOGO_MIME.has(file.type)) return { ok: false, error: "صيغة الشعار PNG أو JPG أو WebP فقط." };
+  if (file.size > LOGO_MAX_BYTES) return { ok: false, error: "الحد الأقصى لحجم الشعار 300KB — صغّر الصورة ثم أعد الرفع." };
+
+  const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("company_settings")
+    .update({ logo_url: `data:${file.type};base64,${b64}`, updated_by: ctx.employee.id })
+    .eq("id", true);
+  if (error) return { ok: false, error: arDbError(error) };
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function clearCompanyLogoAction(): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx?.can("employees.manage")) return { ok: false, error: "هذه العملية مخصّصة للمدير فقط." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("company_settings")
+    .update({ logo_url: null, updated_by: ctx.employee.id })
+    .eq("id", true);
+  if (error) return { ok: false, error: arDbError(error) };
   revalidatePath("/settings");
   return { ok: true };
 }
@@ -124,7 +172,10 @@ export async function onboardEgsAction(env: ZatcaEnv, otp?: string): Promise<Act
   }
 
   const admin = createAdminClient();
-  await admin.from("zatca_egs_units").update({ is_active: false }).eq("environment", env).eq("is_active", true);
+  // If this fails and we insert anyway, TWO active units exist for the environment and
+  // issueInvoiceCore's .single() lookup starts failing for every invoice — abort instead.
+  const { error: deactErr } = await admin.from("zatca_egs_units").update({ is_active: false }).eq("environment", env).eq("is_active", true);
+  if (deactErr) return { ok: false, error: `تعذّر إلغاء تفعيل وحدة الإصدار السابقة (${arDbError(deactErr)}) — أعد المحاولة.` };
   const { data: row, error } = await admin
     .from("zatca_egs_units")
     .insert({
@@ -149,7 +200,7 @@ export async function onboardEgsAction(env: ZatcaEnv, otp?: string): Promise<Act
     })
     .select("id")
     .single();
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   await admin.from("audit_log").insert({
     actor_id: ctx.employee.id, action: "zatca_onboard", entity_type: "zatca_egs_units", entity_id: row.id,
@@ -199,7 +250,7 @@ export async function completeProductionOnboardingAction(env: ZatcaEnv): Promise
       onboarding_status: "production",
     })
     .eq("id", egs.id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: arDbError(error) };
 
   await admin.from("audit_log").insert({
     actor_id: ctx.employee.id, action: "zatca_production_onboard", entity_type: "zatca_egs_units", entity_id: egs.id,
@@ -214,7 +265,7 @@ export async function completeProductionOnboardingAction(env: ZatcaEnv): Promise
 // Issue an invoice to ZATCA (sign → chain-commit → clearance/reporting).
 // finance.manage gated. The chain-safe core lives in src/lib/zatca/issue.ts.
 // ============================================================================
-export async function issueInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string }> {
+export async function issueInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string; warning?: string }> {
   const ctx = await getEmployeeContext();
   if (!ctx?.can("finance.manage")) {
     await logDenied(ctx?.employee.id ?? null, "zatca_issue_invoice", "missing finance.manage");
@@ -235,15 +286,15 @@ export async function issueInvoiceAction(invoiceId: string): Promise<ActionResul
   await createAdminClient().from("audit_log").insert({
     actor_id: ctx.employee.id, action: "zatca_issue", entity_type: "invoices", entity_id: invoiceId,
     summary: `اعتماد الفاتورة إلكترونيًا لدى هيئة الزكاة — ${result.zatcaStatus}`,
-    after: { zatca_status: result.zatcaStatus, already_issued: result.alreadyIssued ?? false },
+    after: { zatca_status: result.zatcaStatus, already_issued: result.alreadyIssued ?? false, local_save_warning: result.localSaveWarning ?? null },
   });
   revalidatePath(`/finance/invoices/${invoiceId}`);
   revalidatePath("/finance");
-  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus };
+  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus, warning: result.localSaveWarning };
 }
 
 /** Retry the network submission of an already-signed invoice (resubmits the persisted XML). */
-export async function resubmitInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string }> {
+export async function resubmitInvoiceAction(invoiceId: string): Promise<ActionResult & { zatcaStatus?: string; warning?: string }> {
   const ctx = await getEmployeeContext();
   if (!ctx?.can("finance.manage")) {
     await logDenied(ctx?.employee.id ?? null, "zatca_resubmit_invoice", "missing finance.manage");
@@ -252,5 +303,5 @@ export async function resubmitInvoiceAction(invoiceId: string): Promise<ActionRe
   const result = await resubmitInvoiceCore(invoiceId);
   revalidatePath(`/finance/invoices/${invoiceId}`);
   if (!result.ok) return { ok: false, error: result.error ?? "تعذّرت إعادة الإرسال.", zatcaStatus: result.zatcaStatus };
-  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus };
+  return { ok: true, id: invoiceId, zatcaStatus: result.zatcaStatus, warning: result.localSaveWarning };
 }

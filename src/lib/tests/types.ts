@@ -1,3 +1,4 @@
+import "@/lib/zod-ar";
 import type { ZodType } from "zod";
 import type { TestKey, TrustTier } from "@/lib/types";
 

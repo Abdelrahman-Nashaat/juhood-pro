@@ -1,5 +1,7 @@
 "use server";
 
+import { arDbError } from "@/lib/db-error";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
@@ -16,6 +18,24 @@ import type { ActionResult } from "./clients";
 // The generated RPC arg types don't model SQL NULLability (e.g. project_id / serial can
 // legitimately be null), so we cast the args object to the function's Args type.
 type IssueArgs = Database["public"]["Functions"]["issue_certificate"]["Args"];
+
+/** Distribution traceability (spec §4): record who printed the QR-stamped certificate.
+ *  Mirrors logReportPrintAction — best-effort, RLS-visibility-checked before the admin insert. */
+export async function logCertificatePrintAction(certId: string): Promise<void> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(certId)) return;
+  try {
+    const supabase = await createClient();
+    const { data: visible } = await supabase.from("certificates").select("id, cert_number").eq("id", certId).maybeSingle();
+    if (!visible) return;
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "certificate_print", entity_type: "certificates", entity_id: certId,
+      summary: `طباعة الشهادة ${visible.cert_number ?? ""}`.trim(),
+    });
+  } catch { /* best-effort */ }
+}
 
 /**
  * Issue an official "معتمد" certificate for a subject (currently a service request;
@@ -69,7 +89,7 @@ export async function issueCertificateForRequestAction(
   } as IssueArgs);
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
 
   const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
@@ -166,7 +186,7 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   } as IssueArgs);
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
   const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
   revalidatePath(`/tests/${testId}`);
@@ -223,7 +243,7 @@ export async function issueCertificateForReportAction(reportId: string): Promise
   } as IssueArgs);
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد وإصدار الشهادات." };
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
   const cert = (Array.isArray(data) ? data[0] : data) as { id: string } | null;
   revalidatePath(`/reports/${reportId}`);
@@ -244,7 +264,7 @@ export async function revokeCertificateAction(certId: string, reason: string): P
   const { error } = await supabase.rpc("revoke_certificate", { p_id: certId, p_reason: reason.trim() });
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية إلغاء الشهادات." };
-    return { ok: false, error: error.message };
+    return { ok: false, error: arDbError(error) };
   }
 
   revalidatePath("/certificates");

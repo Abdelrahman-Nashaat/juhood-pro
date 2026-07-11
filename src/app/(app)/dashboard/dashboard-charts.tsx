@@ -14,8 +14,8 @@ export function TestTypePie({ data }: { data: { name: string; value: number }[] 
       height={280}
       option={{
         color: BRAND,
-        tooltip: { trigger: "item", textStyle: { fontFamily: "inherit" } },
-        legend: { bottom: 0, type: "scroll", textStyle: { fontFamily: "inherit", fontSize: 11 } },
+        tooltip: { trigger: "item" },
+        legend: { bottom: 0, type: "scroll", textStyle: { fontSize: 11 } },
         series: [{
           type: "pie",
           radius: ["42%", "68%"],
@@ -38,11 +38,11 @@ export function MonthlyBars({ months, requests, reports }: { months: string[]; r
       height={280}
       option={{
         color: ["#C9A24B", "#01122C"],
-        tooltip: { trigger: "axis", textStyle: { fontFamily: "inherit" } },
-        legend: { bottom: 0, textStyle: { fontFamily: "inherit", fontSize: 11 } },
+        tooltip: { trigger: "axis" },
+        legend: { bottom: 0, textStyle: { fontSize: 11 } },
         grid: { top: 24, bottom: 44, left: 12, right: 12, containLabel: true },
-        xAxis: { type: "category", data: months, axisLabel: { fontFamily: "inherit", fontSize: 11 } },
-        yAxis: { type: "value", minInterval: 1, axisLabel: { fontFamily: "inherit" } },
+        xAxis: { type: "category", data: months, axisLabel: { fontSize: 11 } },
+        yAxis: { type: "value", minInterval: 1, axisLabel: {} },
         series: [
           { name: "الطلبات", type: "bar", data: requests, barMaxWidth: 26, itemStyle: { borderRadius: [4, 4, 0, 0] } },
           { name: "التقارير", type: "bar", data: reports, barMaxWidth: 26, itemStyle: { borderRadius: [4, 4, 0, 0] } },

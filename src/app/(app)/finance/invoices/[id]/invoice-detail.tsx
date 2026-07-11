@@ -20,7 +20,7 @@ import { InstallmentsDialog } from "@/components/finance/installments-dialog";
 import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
 import { formatSAR, formatDate } from "@/lib/utils";
 import { tafqitSAR } from "@/lib/finance/tafqit";
-import { ZATCA_STATUS_AR, ZATCA_STATUS_TONE } from "@/lib/finance/zatca-status";
+import { ZATCA_STATUS_AR, ZATCA_STATUS_TONE, ZATCA_KIND_AR } from "@/lib/finance/zatca-status";
 import {
   INVOICE_STATUS_AR, INVOICE_STATUS_TONE, PAYMENT_METHOD_AR, INSTALLMENT_STATUS_AR,
   type Invoice, type InvoiceStatus, type PaymentMethod, type InstallmentStatus,
@@ -231,15 +231,21 @@ function ZatcaPanel({
   function issue() {
     start(async () => {
       const res = await issueInvoiceAction(invoice.id);
-      if (res.ok) { toast.success(`تم الاعتماد لدى الزكاة — ${ZATCA_STATUS_AR[res.zatcaStatus ?? "cleared"]}`); router.refresh(); }
-      else toast.error(res.error);
+      if (res.ok) {
+        toast.success(`تم الاعتماد لدى الزكاة — ${ZATCA_STATUS_AR[res.zatcaStatus ?? "cleared"]}`);
+        if (res.warning) toast.warning(res.warning, { duration: 12000 });
+        router.refresh();
+      } else toast.error(res.error);
     });
   }
   function resubmit() {
     start(async () => {
       const res = await resubmitInvoiceAction(invoice.id);
-      if (res.ok) { toast.success("تمت إعادة الإرسال بنجاح"); router.refresh(); }
-      else toast.error(res.error);
+      if (res.ok) {
+        toast.success("تمت إعادة الإرسال بنجاح");
+        if (res.warning) toast.warning(res.warning, { duration: 12000 });
+        router.refresh();
+      } else toast.error(res.error);
     });
   }
 
@@ -318,7 +324,10 @@ function ZatcaPanel({
             <ul className="flex flex-col gap-1 text-[11px] text-muted-foreground">
               {submissions.slice(0, 5).map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-2">
-                  <span>{s.kind} — {s.status}{s.http_status ? ` (${s.http_status})` : ""}</span>
+                  <span>
+                    {ZATCA_KIND_AR[s.kind] ?? s.kind} — {ZATCA_STATUS_AR[s.status ?? ""] ?? s.status}
+                    {s.http_status ? <span dir="ltr"> ({s.http_status})</span> : null}
+                  </span>
                   <span className="text-muted-foreground/70">{formatDate(s.created_at)}</span>
                 </li>
               ))}

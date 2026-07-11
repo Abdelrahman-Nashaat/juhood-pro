@@ -16,13 +16,16 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const canRevoke = ctx?.can("reports.approve") ?? false;
 
   const supabase = await createClient();
-  const { data: cert } = await supabase
-    .from("certificates")
-    .select(
-      "id, cert_number, verify_token, subject_serial, title, status, issued_at, content_hash, revoke_reason, revoked_at, snapshot",
-    )
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: cert }, { data: co }] = await Promise.all([
+    supabase
+      .from("certificates")
+      .select(
+        "id, cert_number, verify_token, subject_serial, title, status, issued_at, content_hash, revoke_reason, revoked_at, snapshot",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase.from("company_settings").select("logo_url").maybeSingle(),
+  ]);
   if (!cert) notFound();
 
   const url = verifyUrl(cert.cert_number ?? cert.verify_token);
@@ -55,7 +58,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         <CertActions certId={cert.id} status={cert.status} verifyUrl={url} canRevoke={canRevoke} />
       </div>
 
-      <CertificateDocument cert={docData} qr={qr} barcode={barcode} verifyUrl={url} />
+      <CertificateDocument cert={docData} qr={qr} barcode={barcode} verifyUrl={url} logoUrl={co?.logo_url} />
     </div>
   );
 }

@@ -17,6 +17,8 @@ export const CbrRawSchema = z.object({
   soaked: z.boolean().default(false),
   swell_change_mm: z.number().nullable().optional(),    // dL over the 96 h soak
   specimen_height_mm: z.number().positive().default(116.43),
+  /** D1883 §9: set true only after a rerun confirmed CBR@0.2in > CBR@0.1in — 0.2in then governs. */
+  rerun_confirmed: z.boolean().default(false),
   points: z.array(CbrPointSchema).min(2, "أدخل نقطتي اختراق على الأقل"),
 });
 

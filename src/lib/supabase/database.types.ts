@@ -2105,7 +2105,19 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      archive_items: {
+        Row: {
+          created_at: string | null
+          doc_type: string | null
+          entity_id: string | null
+          entity_type: string | null
+          id: string | null
+          name: string | null
+          size_bytes: number | null
+          uploaded_by: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       _entity_delete_perm: { Args: { p_entity: string }; Returns: string }

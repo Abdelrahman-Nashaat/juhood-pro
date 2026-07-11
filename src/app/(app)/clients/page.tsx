@@ -18,30 +18,41 @@ import {
 } from "@/components/ui/table";
 import { CLIENT_TYPE_AR } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { ListPagination } from "@/components/list-pagination";
 import { ClientForm } from "./client-form";
 import { ClientRowActions } from "./client-row-actions";
 
 export const metadata = { title: "العملاء | جهود برو" };
 
+const PAGE_SIZE = 25;
+
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, page: pageParam } = await searchParams;
   const term = q?.replace(/[,()%*]/g, "").trim();
+  const page = Math.max(1, Number(pageParam) || 1);
+  const from = (page - 1) * PAGE_SIZE;
 
   const ctx = await getEmployeeContext();
   const canManage = ctx?.can("clients.manage") ?? false;
 
   const supabase = await createClient();
-  let query = supabase.from("clients").select("*").order("created_at", { ascending: false }).limit(200);
+  let query = supabase.from("clients").select("*", { count: "exact" }).order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
   if (term) {
     query = query.or(
       `name_ar.ilike.%${term}%,name_en.ilike.%${term}%,code.ilike.%${term}%,phone.ilike.%${term}%,cr_number.ilike.%${term}%`
     );
   }
-  const { data: clients, error } = await query;
+  const { data: clients, count, error } = await query;
+  const makeHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (p > 1) params.set("page", String(p));
+    return `/clients${params.size ? `?${params}` : ""}`;
+  };
 
   return (
     <div>
@@ -69,7 +80,7 @@ export default async function ClientsPage({
             />
           </form>
           <p className="text-sm text-muted-foreground">
-            {clients?.length ?? 0} عميل{term ? ` — نتائج البحث عن «${term}»` : ""}
+            {count ?? clients?.length ?? 0} عميل{term ? ` — نتائج البحث عن «${term}»` : ""}
           </p>
         </div>
 
@@ -87,7 +98,7 @@ export default async function ClientsPage({
           </TableHeader>
           <TableBody>
             {error && (
-              <TableEmpty colSpan={7}>تعذّر تحميل العملاء: {error.message}</TableEmpty>
+              <TableEmpty colSpan={7}>تعذّر تحميل العملاء — أعد تحميل الصفحة.</TableEmpty>
             )}
             {!error && (!clients || clients.length === 0) && (
               <TableEmpty colSpan={7}>
@@ -116,6 +127,7 @@ export default async function ClientsPage({
             ))}
           </TableBody>
         </Table>
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={makeHref} />
       </Card>
     </div>
   );

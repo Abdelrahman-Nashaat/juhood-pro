@@ -64,6 +64,13 @@ export function calcSieve(raw: SieveRaw): CalcResult {
   const sand = pFines != null && pNo4 != null ? pNo4 - pFines : null;
   const gravel = pNo4 != null ? 100 - pNo4 : null;
 
+  // D2487 defines gravel as 75–4.75 mm on the minus-75 mm basis: cobbles in the nest would
+  // silently inflate the certified gravel % and distort classification.
+  const p75 = passingAt(asc, 75);
+  if (p75 != null && p75 < 100 - 0.05) {
+    gates.push({ id: "cobbles", labelAr: `توجد حبيبات أكبر من 75 مم (المار عند 75 مم ≈ ${roundTo(p75, 1)}%) — تُعرَّف نسب الحصى/الرمل والتصنيف على أساس الجزء الأصغر من 75 مم (D2487)، فاستبعد الحصى الكبير قبل الاعتماد على النسب في التصنيف`, severity: "warning", passed: false });
+  }
+
   // Fineness modulus (aggregate). ASTM C136 defines FM over the FULL standard series —
   // a missing intermediate sieve silently understates FM, so absent terms are estimated by
   // log-linear interpolation and the result downgraded to a flagged Tier-B estimate.
@@ -110,16 +117,24 @@ export function calcSieve(raw: SieveRaw): CalcResult {
     for (const pt of raw.spec_envelope) {
       const min = pt.min_passing ?? null, max = pt.max_passing ?? null;
       if (min == null && max == null) continue;
+      if (min != null && max != null && min > max) {
+        // swapped columns would flunk every point — refuse to evaluate instead
+        gates.push({ id: `spec_inv_${pt.opening_mm}`, labelAr: `حدود المواصفة عند منخل ${pt.opening_mm} مم معكوسة (الأدنى ${min}% أكبر من الأقصى ${max}%) — صحّح الإدخال`, severity: "error", passed: false });
+        specResults.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
+        continue;
+      }
       const p = passingAt(asc, pt.opening_mm);
       if (p == null) {
         anyUnevaluated = true;
         specResults.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
         continue;
       }
-      const ok = (min == null || p >= min - 1e-9) && (max == null || p <= max + 1e-9);
+      // evaluate on the REPORTED (1-dp) passing so the verdict matches the certified table
+      const pr = roundTo(p, 1);
+      const ok = (min == null || pr >= min - 1e-9) && (max == null || pr <= max + 1e-9);
       anyEvaluated = true;
       if (!ok) allOk = false;
-      specResults.push({ opening_mm: pt.opening_mm, passing: roundTo(p, 1), min, max, ok });
+      specResults.push({ opening_mm: pt.opening_mm, passing: pr, min, max, ok });
     }
     if (anyEvaluated) specOk = allOk;
     if (anyUnevaluated) {

@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { NumField, CalcBlocked, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { runTestCalc } from "@/lib/tests/run";
 import { saveTestResultAction } from "@/lib/actions/tests";
 import type { StandardOption } from "@/lib/tests/types";
@@ -45,10 +45,12 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
   const result = run.ok ? run.result : null;
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
 
+  const { dirty, markClean } = useUnsavedGuard(raw);
+
   function save(finalize: boolean) {
     start(async () => {
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); } else toast.error(res.error);
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); } else toast.error(res.error);
     });
   }
 
@@ -74,22 +76,22 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
               </Select>
             </div>
             {sulMode === "direct" ? (
-              <FieldN label="SO₄ (% بالكتلة)" value={f.sulfate_pct} onChange={(v) => set("sulfate_pct", v)} readOnly={readOnly} />
+              <NumField label="SO₄ (% بالكتلة)" value={f.sulfate_pct} onChange={(v) => set("sulfate_pct", v)} readOnly={readOnly} />
             ) : (
               <div className="grid grid-cols-3 gap-2">
-                <FieldN label="التركيز M (mg/L)" value={f.c1580_M} onChange={(v) => set("c1580_M", v)} readOnly={readOnly} />
-                <FieldN label="العيّنة A (mL)" value={f.c1580_A} onChange={(v) => set("c1580_A", v)} readOnly={readOnly} />
-                <FieldN label="التربة W (g)" value={f.c1580_W} onChange={(v) => set("c1580_W", v)} readOnly={readOnly} />
+                <NumField label="التركيز M (mg/L)" value={f.c1580_M} onChange={(v) => set("c1580_M", v)} readOnly={readOnly} />
+                <NumField label="العيّنة A (mL)" value={f.c1580_A} onChange={(v) => set("c1580_A", v)} readOnly={readOnly} />
+                <NumField label="التربة W (g)" value={f.c1580_W} onChange={(v) => set("c1580_W", v)} readOnly={readOnly} />
               </div>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-lg border border-border p-3">
-              <FieldN label="الكلوريد Cl⁻ (% بالكتلة)" value={f.chloride_pct} onChange={(v) => set("chloride_pct", v)} readOnly={readOnly} />
+              <NumField label="الكلوريد Cl⁻ (% بالكتلة)" value={f.chloride_pct} onChange={(v) => set("chloride_pct", v)} readOnly={readOnly} />
             </div>
             <div className="rounded-lg border border-border p-3 flex gap-2">
-              <FieldN label="الأس الهيدروجيني pH" value={f.ph} onChange={(v) => set("ph", v)} readOnly={readOnly} />
+              <NumField label="الأس الهيدروجيني pH" value={f.ph} onChange={(v) => set("ph", v)} readOnly={readOnly} />
               <div className="flex flex-col gap-1.5">
                 <Label className="text-xs">الوسط</Label>
                 <Select value={phMedium} onValueChange={(v) => setPhMedium(v as "water" | "cacl2")} disabled={readOnly}>
@@ -103,13 +105,14 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
           <div className="rounded-lg border border-border p-3">
             <p className="mb-2 text-sm font-medium text-navy">المادة العضوية (الفقد بالحرق D2974)</p>
             <div className="grid grid-cols-2 gap-2">
-              <FieldN label="الكتلة الجافة B (g)" value={f.organic_oven_dry_g} onChange={(v) => set("organic_oven_dry_g", v)} readOnly={readOnly} />
-              <FieldN label="كتلة الرماد C (g)" value={f.organic_ash_g} onChange={(v) => set("organic_ash_g", v)} readOnly={readOnly} />
+              <NumField label="الكتلة الجافة B (g)" value={f.organic_oven_dry_g} onChange={(v) => set("organic_oven_dry_g", v)} readOnly={readOnly} />
+              <NumField label="كتلة الرماد C (g)" value={f.organic_ash_g} onChange={(v) => set("organic_ash_g", v)} readOnly={readOnly} />
             </div>
           </div>
 
           {!readOnly && (
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <UnsavedChip dirty={dirty} />
               <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
               <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
             </div>
@@ -120,14 +123,14 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
         <CardHeader><CardTitle>النتائج والتصنيف</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
           {result ? (<><ResultsGrid fields={result.fields} /><ValidityGates gates={result.gates} /></>) : (
-            <p className="text-sm text-muted-foreground">أدخل قيمة كيميائية واحدة على الأقل لعرض النتائج وفئة التعرّض.</p>
+            <CalcBlocked
+              error={run.ok ? undefined : run.error}
+              hasInput={Object.values(f).some((s) => s.trim() !== "")}
+              hint="أدخل قيمة كيميائية واحدة على الأقل لعرض النتائج وفئة التعرّض."
+            />
           )}
         </CardContent>
       </Card>
     </>
   );
-}
-
-function FieldN({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly?: boolean }) {
-  return <div className="flex flex-col gap-1.5"><Label className="text-xs">{label}</Label><Input type="number" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} disabled={readOnly} /></div>;
 }

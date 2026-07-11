@@ -6,13 +6,13 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { NumField, CellNum, CalcBlocked, PartialRowsNote, isPartialRow, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { EChart } from "@/components/charts/echart";
 import { runTestCalc } from "@/lib/tests/run";
 import { plasticityChartOption, flowChartOption } from "@/lib/tests/atterberg/chart";
@@ -62,6 +62,11 @@ export function AtterbergCalculator({
   const [cc, setCc] = React.useState(numStr(init.gradation?.cc));
   const [pending, start] = React.useTransition();
 
+  // A row someone started but didn't finish must block saving — the .filter below would
+  // otherwise drop it from the payload silently (data loss on reload).
+  const llPartial = llRows.flatMap((r, i) => (isPartialRow([r.blows, r.m_c, r.m_cws, r.m_cs]) ? [i + 1] : []));
+  const plPartial = plRows.flatMap((r, i) => (isPartialRow([r.m_c, r.m_cws, r.m_cs]) ? [i + 1] : []));
+
   const raw: RawShape = {
     ll_method: method,
     ll_trials: llRows.map((r) => ({ blows: num(r.blows), m_c: num(r.m_c), m_cws: num(r.m_cws), m_cs: num(r.m_cs) }))
@@ -69,21 +74,33 @@ export function AtterbergCalculator({
     pl_trials: plRows.map((r) => ({ m_c: num(r.m_c), m_cws: num(r.m_cws), m_cs: num(r.m_cs) }))
       .filter((t) => t.m_c !== undefined && t.m_cws !== undefined && t.m_cs !== undefined),
     classify,
-    gradation: classify && num(fines) !== undefined
-      ? { fines: num(fines), gravel: num(gravel) ?? 0, sand: num(sand) ?? 0, cu: num(cu) ?? null, cc: num(cc) ?? null }
+    // gravel/sand stay undefined when blank so the schema's Arabic messages fire —
+    // defaulting them to 0 flipped the certified USCS symbol (G vs S) for sand-only entries.
+    gradation: classify && [fines, gravel, sand].some((s) => s.trim() !== "")
+      ? { fines: num(fines), gravel: num(gravel), sand: num(sand), cu: num(cu) ?? null, cc: num(cc) ?? null }
       : null,
   };
 
   const run = runTestCalc("atterberg", raw);
   const result = run.ok ? run.result : null;
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
+  const hasInput =
+    llRows.some((r) => [r.blows, r.m_c, r.m_cws, r.m_cs].some((s) => s.trim() !== "")) ||
+    plRows.some((r) => [r.m_c, r.m_cws, r.m_cs].some((s) => s.trim() !== "")) ||
+    [fines, gravel, sand, cu, cc].some((s) => s.trim() !== "");
   const plasticity = result ? plasticityChartOption(result.summary as Parameters<typeof plasticityChartOption>[0]) : null;
   const flow = result ? flowChartOption(result.summary as Parameters<typeof flowChartOption>[0]) : null;
 
+  const { dirty, markClean } = useUnsavedGuard(raw);
+
   function save(finalize: boolean) {
+    if (llPartial.length || plPartial.length) {
+      toast.error("توجد صفوف غير مكتملة في الجداول — أكمل خاناتها أو احذفها قبل الحفظ.");
+      return;
+    }
     start(async () => {
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
       else toast.error(res.error);
     });
   }
@@ -113,18 +130,23 @@ export function AtterbergCalculator({
                   <th className="p-2"></th>
                 </tr></thead>
                 <tbody>
-                  {llRows.map((r, i) => (
-                    <tr key={i} className="border-b border-border/50">
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.blows} onChange={(e) => setLlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, blows: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_c} onChange={(e) => setLlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_c: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cws} onChange={(e) => setLlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_cws: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cs} onChange={(e) => setLlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_cs: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5 text-center">{!readOnly && llRows.length > 1 && <button type="button" onClick={() => setLlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
-                    </tr>
-                  ))}
+                  {llRows.map((r, i) => {
+                    const partial = llPartial.includes(i + 1);
+                    const upd = (patch: Partial<LLRow>) => setLlRows((rs) => rs.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
+                    return (
+                      <tr key={i} className="border-b border-border/50">
+                        <td className="p-1.5"><CellNum label="الضربات N" row={i + 1} min={1} value={r.blows} onChange={(v) => upd({ blows: v })} disabled={readOnly} invalid={partial && r.blows.trim() === ""} /></td>
+                        <td className="p-1.5"><CellNum label="وعاء M_c" row={i + 1} value={r.m_c} onChange={(v) => upd({ m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
+                        <td className="p-1.5"><CellNum label="وعاء+رطب" row={i + 1} value={r.m_cws} onChange={(v) => upd({ m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
+                        <td className="p-1.5"><CellNum label="وعاء+جاف" row={i + 1} value={r.m_cs} onChange={(v) => upd({ m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
+                        <td className="p-1.5 text-center">{!readOnly && llRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد السيولة ${i + 1}`} onClick={() => setLlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+            <PartialRowsNote rows={llPartial} table="جدول حد السيولة" />
             {!readOnly && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setLlRows((rs) => [...rs, { ...LL_EMPTY }])}><Plus className="h-4 w-4" /> تجربة LL</Button>}
           </div>
 
@@ -139,17 +161,22 @@ export function AtterbergCalculator({
                   <th className="p-2"></th>
                 </tr></thead>
                 <tbody>
-                  {plRows.map((r, i) => (
-                    <tr key={i} className="border-b border-border/50">
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_c} onChange={(e) => setPlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_c: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cws} onChange={(e) => setPlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_cws: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cs} onChange={(e) => setPlRows((rs) => rs.map((x, idx) => idx === i ? { ...x, m_cs: e.target.value } : x))} disabled={readOnly} /></td>
-                      <td className="p-1.5 text-center">{!readOnly && plRows.length > 1 && <button type="button" onClick={() => setPlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
-                    </tr>
-                  ))}
+                  {plRows.map((r, i) => {
+                    const partial = plPartial.includes(i + 1);
+                    const upd = (patch: Partial<PLRow>) => setPlRows((rs) => rs.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
+                    return (
+                      <tr key={i} className="border-b border-border/50">
+                        <td className="p-1.5"><CellNum label="وعاء M_c" row={i + 1} value={r.m_c} onChange={(v) => upd({ m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
+                        <td className="p-1.5"><CellNum label="وعاء+رطب" row={i + 1} value={r.m_cws} onChange={(v) => upd({ m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
+                        <td className="p-1.5"><CellNum label="وعاء+جاف" row={i + 1} value={r.m_cs} onChange={(v) => upd({ m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
+                        <td className="p-1.5 text-center">{!readOnly && plRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد اللدونة ${i + 1}`} onClick={() => setPlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+            <PartialRowsNote rows={plPartial} table="جدول حد اللدونة" />
             {!readOnly && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setPlRows((rs) => [...rs, { ...PL_EMPTY }])}><Plus className="h-4 w-4" /> تجربة PL</Button>}
           </div>
 
@@ -160,17 +187,18 @@ export function AtterbergCalculator({
             </label>
             {classify && (
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <F label="% ناعم <0.075" value={fines} onChange={setFines} readOnly={readOnly} />
-                <F label="% حصى" value={gravel} onChange={setGravel} readOnly={readOnly} />
-                <F label="% رمل" value={sand} onChange={setSand} readOnly={readOnly} />
-                <F label="Cu" value={cu} onChange={setCu} readOnly={readOnly} />
-                <F label="Cc" value={cc} onChange={setCc} readOnly={readOnly} />
+                <NumField label="% ناعم <0.075" value={fines} onChange={setFines} readOnly={readOnly} />
+                <NumField label="% حصى" value={gravel} onChange={setGravel} readOnly={readOnly} />
+                <NumField label="% رمل" value={sand} onChange={setSand} readOnly={readOnly} />
+                <NumField label="Cu" value={cu} onChange={setCu} readOnly={readOnly} />
+                <NumField label="Cc" value={cc} onChange={setCc} readOnly={readOnly} />
               </div>
             )}
           </div>
 
           {!readOnly && (
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <UnsavedChip dirty={dirty} />
               <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
               <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
             </div>
@@ -191,19 +219,10 @@ export function AtterbergCalculator({
               <ValidityGates gates={result.gates} />
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">أدخل تجارب LL وPL لعرض النتائج والمخططات.</p>
+            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={hasInput} hint="أدخل تجارب LL وPL لعرض النتائج والمخططات." />
           )}
         </CardContent>
       </Card>
     </>
-  );
-}
-
-function F({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly?: boolean }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs">{label}</Label>
-      <Input type="number" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} disabled={readOnly} />
-    </div>
   );
 }

@@ -2,8 +2,8 @@ import { mean, roundTo } from "../num";
 import type { CalcResult, ComputedField, ValidityGate } from "../types";
 import type { PlateLoadRaw } from "./schema";
 
-const CITE_Q = "q=P/A; mean settlement; Ks=q/s at s=1.25 mm — IS 1888 / Structville.";
-const CITE_QULT = "q_ult by settlement criterion (s=fraction·plate) or graphical (double-tangent/log-log); q_safe=q_ult/FS — IS 1888 / TheConstructor.";
+const CITE_Q = "q=P/A; mean settlement; Ks=q/s at s=1.25 mm — IS 1888-1982 (reaffirmed) §4; DIN 18134 (modulus at reference settlement).";
+const CITE_QULT = "q_ult by settlement criterion (s=fraction·plate width) or graphical (double-tangent/log-log); q_safe=q_ult/FS — IS 1888-1982; Terzaghi & Peck (settlement criterion).";
 const CITE_SCALE = "Settlement scale: cohesionless S_f=S_p·[B_f(B_p+0.3)/(B_p(B_f+0.3))]² (general form), cohesive S_f=S_p·(B_f/B_p); Ks reciprocal — Terzaghi & Peck 1948 / Terzaghi 1955 (worked example 0.6→3.0 m: 5→9.3 mm).";
 const CITE_RING = "Load = dial divisions × ring factor (kN/div) — linear proving-ring/load-cell calibration relation (enter the factor from the calibration certificate).";
 const CITE_REBOUND = "Elastic (rebound) settlement = s(peak load) − s(after full unload); permanent = s(after full unload) — load–unload cycle, IS 1888 §4 / standard plate-load practice.";
@@ -62,8 +62,10 @@ export function calcPlateLoad(raw: PlateLoadRaw): CalcResult {
   }
 
   const stages = stagesR.map((st) => ({ q: st.load_kN / area, s: st.s })); // q in kPa
-  const qVsS = stages.map((x) => ({ x: x.s, y: x.q }));
-  const sVsQ = stages.map((x) => ({ x: x.q, y: x.s }));
+  // Gauges are zeroed after seating, so the corrected curve passes through the origin by
+  // definition — include (0,0) so targets below the first recorded stage still interpolate.
+  const qVsS = [{ x: 0, y: 0 }, ...stages.map((x) => ({ x: x.s, y: x.q }))];
+  const sVsQ = [{ x: 0, y: 0 }, ...stages.map((x) => ({ x: x.q, y: x.s }))];
 
   // ── Modulus of subgrade reaction at reference settlement ──
   const qRef = interp(qVsS, raw.ref_settlement_mm);
@@ -74,6 +76,7 @@ export function calcPlateLoad(raw: PlateLoadRaw): CalcResult {
   let qUlt: number | null = null;
   if (raw.ultimate_method === "manual") {
     qUlt = raw.q_ult_manual_kpa ?? null;
+    if (qUlt == null) gates.push({ id: "qult_manual", labelAr: "اخترت الطريقة الرسومية اليدوية دون إدخال q_ult — أدخل القيمة من الرسم (المماس المزدوج / log-log) أو بدّل إلى معيار الهبوط", severity: "error", passed: false });
   } else {
     const failS = raw.failure_settlement_fraction * Bp * 1000; // mm
     qUlt = interp(qVsS, failS);
@@ -122,11 +125,12 @@ export function calcPlateLoad(raw: PlateLoadRaw): CalcResult {
     }
   }
 
-  // ── Compliance ──
+  // ── Compliance — evaluated on the REPORTED (rounded) values so the verdict always
+  // matches the certified numbers (same policy as proctor RC / field_density). ──
   let passed: boolean | null = null;
-  if (qAllow != null && raw.design_pressure_kpa) passed = qAllow >= raw.design_pressure_kpa;
+  if (qAllow != null && raw.design_pressure_kpa) passed = roundTo(qAllow, 1) >= raw.design_pressure_kpa;
   if (sfFoundation != null && raw.design_settlement_mm) {
-    const settleOk = sfFoundation <= raw.design_settlement_mm;
+    const settleOk = roundTo(sfFoundation, 1) <= raw.design_settlement_mm;
     passed = passed == null ? settleOk : passed && settleOk;
   }
 

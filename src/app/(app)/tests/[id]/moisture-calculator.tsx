@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { CellNum, CalcBlocked, PartialRowsNote, isPartialRow, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { runTestCalc } from "@/lib/tests/run";
 import { saveTestResultAction } from "@/lib/actions/tests";
 import type { StandardOption } from "@/lib/tests/types";
@@ -63,15 +64,25 @@ export function MoistureCalculator({
   const run = runTestCalc("moisture", raw);
   const result = run.ok ? run.result : null;
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
+  // A determination someone started but didn't finish must block saving — buildRaw's filter
+  // would otherwise drop it from the payload silently (data loss on reload).
+  const partialRows = rows.flatMap((r, i) => (isPartialRow([r.m_c, r.m_cws, r.m_cs]) ? [i + 1] : []));
+  const hasInput = rows.some((r) => [r.m_c, r.m_cws, r.m_cs].some((s) => s.trim() !== ""));
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   const addRow = () => setRows((rs) => [...rs, { ...EMPTY }]);
   const removeRow = (i: number) => setRows((rs) => (rs.length > 1 ? rs.filter((_, idx) => idx !== i) : rs));
 
+  const { dirty, markClean } = useUnsavedGuard(raw);
+
   function save(finalize: boolean) {
+    if (partialRows.length) {
+      toast.error("توجد قراءات غير مكتملة — أكمل أوزانها الثلاثة أو احذفها قبل الحفظ.");
+      return;
+    }
     start(async () => {
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
       else toast.error(res.error);
     });
   }
@@ -93,11 +104,11 @@ export function MoistureCalculator({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="oven">حرارة الفرن (°م)</Label>
-              <Input id="oven" type="number" dir="ltr" value={oven} onChange={(e) => setOven(e.target.value)} disabled={readOnly} />
+              <Input id="oven" type="number" dir="ltr" min={0} step="any" inputMode="decimal" value={oven} onChange={(e) => setOven(e.target.value)} disabled={readOnly} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="maxsize">أقصى حجم حبيبات (mm)</Label>
-              <Input id="maxsize" type="number" dir="ltr" value={maxSize} onChange={(e) => setMaxSize(e.target.value)} placeholder="اختياري" disabled={readOnly} />
+              <Input id="maxsize" type="number" dir="ltr" min={0} step="any" inputMode="decimal" value={maxSize} onChange={(e) => setMaxSize(e.target.value)} placeholder="اختياري" disabled={readOnly} />
             </div>
           </div>
 
@@ -113,27 +124,32 @@ export function MoistureCalculator({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-border/50">
-                    <td className="p-1.5"><Input value={r.container_id} onChange={(e) => setRow(i, { container_id: e.target.value })} placeholder={`#${i + 1}`} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_c} onChange={(e) => setRow(i, { m_c: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cws} onChange={(e) => setRow(i, { m_cws: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5"><Input type="number" dir="ltr" value={r.m_cs} onChange={(e) => setRow(i, { m_cs: e.target.value })} disabled={readOnly} /></td>
-                    <td className="p-1.5 text-center">
-                      {!readOnly && rows.length > 1 && (
-                        <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((r, i) => {
+                  const partial = partialRows.includes(i + 1);
+                  return (
+                    <tr key={i} className="border-b border-border/50">
+                      <td className="p-1.5"><Input aria-label={`رقم الوعاء — صف ${i + 1}`} value={r.container_id} onChange={(e) => setRow(i, { container_id: e.target.value })} placeholder={`#${i + 1}`} disabled={readOnly} /></td>
+                      <td className="p-1.5"><CellNum label="وزن الوعاء M_c (g)" row={i + 1} value={r.m_c} onChange={(v) => setRow(i, { m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="وعاء+رطب M_cws (g)" row={i + 1} value={r.m_cws} onChange={(v) => setRow(i, { m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
+                      <td className="p-1.5"><CellNum label="وعاء+جاف M_cs (g)" row={i + 1} value={r.m_cs} onChange={(v) => setRow(i, { m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
+                      <td className="p-1.5 text-center">
+                        {!readOnly && rows.length > 1 && (
+                          <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label={`حذف قراءة الصف ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          <PartialRowsNote rows={partialRows} table="جدول القراءات" />
 
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={addRow}><Plus className="h-4 w-4" /> إضافة قراءة</Button>
-              <div className="ms-auto flex gap-2">
+              <div className="ms-auto flex items-center gap-2">
+                <UnsavedChip dirty={dirty} />
                 <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
                 <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
               </div>
@@ -151,7 +167,7 @@ export function MoistureCalculator({
               <ValidityGates gates={result.gates} />
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">أدخل قراءة واحدة صحيحة على الأقل (الأوزان الثلاثة) لعرض النتائج.</p>
+            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={hasInput} hint="أدخل قراءة واحدة صحيحة على الأقل (الأوزان الثلاثة) لعرض النتائج." />
           )}
         </CardContent>
       </Card>

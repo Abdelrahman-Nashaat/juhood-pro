@@ -14,6 +14,7 @@ import {
   type ReportStatus, type ReportType,
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { ListPagination } from "@/components/list-pagination";
 
 export const metadata: Metadata = { title: "التقارير ودراسات التربة | جهود برو" };
 export const dynamic = "force-dynamic";
@@ -24,23 +25,32 @@ const STATUS_FILTERS = [
   { key: "in_review", label: "قيد المراجعة" },
   { key: "approved", label: "معتمد" },
 ];
+const PAGE_SIZE = 25;
 
-export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const { status } = await searchParams;
+export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
+  const { status, page: pageParam } = await searchParams;
   const active = status && ["draft", "in_review", "approved", "rejected"].includes(status) ? status : "all";
+  const page = Math.max(1, Number(pageParam) || 1);
+  const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
   const ctx = await getEmployeeContext();
 
   let query = supabase
     .from("reports")
-    .select("id, serial, title, report_type, status, created_at, clients(name_ar), projects(name_ar)")
+    .select("id, serial, title, report_type, status, created_at, clients(name_ar), projects(name_ar)", { count: "exact" })
     .eq("is_template", false)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
-    .limit(300);
+    .range(from, from + PAGE_SIZE - 1);
   if (active !== "all") query = query.eq("status", active);
-  const { data: reports } = await query;
+  const { data: reports, count } = await query;
+  const makeHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (active !== "all") params.set("status", active);
+    if (p > 1) params.set("page", String(p));
+    return `/reports${params.size ? `?${params}` : ""}`;
+  };
 
   const canCreate = ctx?.can("reports.edit") ?? false;
 
@@ -109,6 +119,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             })}
           </TableBody>
         </Table>
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={makeHref} />
       </Card>
     </div>
   );

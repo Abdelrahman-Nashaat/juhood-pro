@@ -73,10 +73,18 @@ export function InvoiceFormDialog({
   }
 
   function submit() {
-    const items = rows
-      .filter((r) => r.description.trim())
-      .map((r) => ({ description: r.description, test_key: r.test_key, quantity: Number(r.quantity) || 1, unit_price: Number(r.unit_price) || 0, vat_rate: Number(r.vat_rate) || 15, discount: 0 }));
     if (!client) return toast.error("اختر العميل");
+    // No || fallbacks here: a deliberate 0 quantity or 0% VAT (zero-rated) must reach the server
+    // as entered — the schema rejects what is invalid, instead of silently billing 1 × 15%.
+    const items: { description: string; test_key?: string; quantity: number; unit_price: number; vat_rate: number; discount: number }[] = [];
+    for (const [i, r] of rows.entries()) {
+      if (!r.description.trim()) continue;
+      const quantity = Number(r.quantity), unit_price = Number(r.unit_price), vat_rate = Number(r.vat_rate);
+      if (r.quantity.trim() === "" || !Number.isFinite(quantity)) return toast.error(`البند ${i + 1}: أدخل الكمية`);
+      if (r.unit_price.trim() === "" || !Number.isFinite(unit_price)) return toast.error(`البند ${i + 1}: أدخل سعر الوحدة`);
+      if (r.vat_rate.trim() === "" || !Number.isFinite(vat_rate)) return toast.error(`البند ${i + 1}: أدخل نسبة الضريبة`);
+      items.push({ description: r.description, test_key: r.test_key, quantity, unit_price, vat_rate, discount: 0 });
+    }
     if (items.length === 0) return toast.error("أضف بندًا واحدًا على الأقل");
 
     start(async () => {

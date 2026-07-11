@@ -1,3 +1,4 @@
+import "@/lib/zod-ar";
 import { z } from "zod";
 
 /**

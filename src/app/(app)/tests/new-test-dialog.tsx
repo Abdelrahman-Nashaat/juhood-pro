@@ -32,6 +32,9 @@ export function NewTestDialog({ requests, samples }: { requests: Req[]; samples:
   const [sampleType, setSampleType] = React.useState<SampleType>("disturbed");
 
   const reqSamples = samples.filter((s) => !requestId || s.request_id === requestId);
+  // Sample creation and test creation are two calls. If the second fails, remember the sample we
+  // already registered so a retry attaches to it instead of minting a duplicate chain-of-custody row.
+  const createdSample = React.useRef<{ sid: string; key: string } | null>(null);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -41,17 +44,24 @@ export function NewTestDialog({ requests, samples }: { requests: Req[]; samples:
     start(async () => {
       let sid: string | null = sampleMode === "existing" ? sampleId || null : null;
       if (sampleMode === "new") {
-        const s = await createSampleAction({ request_id: requestId || null, sample_type: sampleType, description });
-        if (!s.ok) { toast.error(s.error); return; }
-        sid = s.id ?? null;
+        const key = JSON.stringify({ requestId, sampleType, description });
+        if (createdSample.current?.key === key) {
+          sid = createdSample.current.sid;
+        } else {
+          const s = await createSampleAction({ request_id: requestId || null, sample_type: sampleType, description });
+          if (!s.ok) { toast.error(s.error); return; }
+          sid = s.id ?? null;
+          if (sid) createdSample.current = { sid, key };
+        }
       }
       const res = await createTestAction({ test_key: testKey, sample_id: sid, request_id: requestId || null });
       if (res.ok && res.id) {
+        createdSample.current = null;
         toast.success("تم إنشاء الاختبار");
         setOpen(false);
         router.push(`/tests/${res.id}`);
       } else if (!res.ok) {
-        toast.error(res.error);
+        toast.error(sampleMode === "new" && sid ? `${res.error} — سُجّلت العينة؛ أعد المحاولة وسيرتبط الاختبار بها دون تكرار.` : res.error);
       }
     });
   }

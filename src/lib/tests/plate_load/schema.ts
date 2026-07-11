@@ -50,6 +50,20 @@ export const PlateLoadRawSchema = z.object({
   stages: z.array(PltStageSchema).min(2, "أدخل مرحلتي تحميل على الأقل"),
   /** Optional unloading cycle (elastic/permanent settlement split). */
   unload_stages: z.array(PltUnloadStageSchema).nullable().optional(),
+
+  // ── Field-sheet metadata (proto_65_11 GeoSystem-parity خانات) — report header/archive only,
+  //    deliberately outside every computation. All optional (user rule: optional stays optional).
+  seating_load_kpa: z.number().nonnegative().nullable().optional(),
+  load_increment_kpa: z.number().positive().nullable().optional(),
+  hold_time_min: z.number().nonnegative().nullable().optional(),
+  jack_capacity_kn: z.number().positive().nullable().optional(),
+  loading_system: z.string().trim().max(120).nullable().optional(),
+  gauge_precision_mm: z.number().positive().nullable().optional(),
+  test_depth_m: z.number().nonnegative().nullable().optional(),
+  foundation_depth_m: z.number().nonnegative().nullable().optional(),
+  soil_cohesion_kpa: z.number().nonnegative().nullable().optional(),
+  soil_friction_deg: z.number().min(0).max(60).nullable().optional(),
+  soil_unit_weight_kn_m3: z.number().positive().nullable().optional(),
 });
 
 export type PlateLoadRaw = z.infer<typeof PlateLoadRawSchema>;

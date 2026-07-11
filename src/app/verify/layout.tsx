@@ -14,7 +14,7 @@ export default function VerifyLayout({ children }: { children: React.ReactNode }
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <Link href="/verify" className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="جهود برو" className="h-10 w-10 rounded-lg border border-gold/40 object-cover" />
+            <img src="/logo-nav.png" alt="جهود برو" className="h-10 w-10 rounded-lg border border-gold/40 object-cover" />
             <div className="leading-tight">
               <p className="font-display text-sm font-bold">شركة جهود برو المحدودة</p>
               <p className="text-[10px] text-gold-300">التحقق من الشهادات المعتمدة</p>

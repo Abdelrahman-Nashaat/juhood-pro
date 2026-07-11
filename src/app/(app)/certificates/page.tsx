@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE, type CertificateStatus } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { ListPagination } from "@/components/list-pagination";
 
 export const metadata: Metadata = { title: "الشهادات المعتمدة | جهود برو" };
 
@@ -19,23 +20,32 @@ const STATUS_FILTERS: { key: string; label: string }[] = [
   { key: "superseded", label: "محدّثة" },
   { key: "revoked", label: "ملغاة" },
 ];
+const PAGE_SIZE = 25;
 
 export default async function CertificatesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const { status } = await searchParams;
+  const { status, page: pageParam } = await searchParams;
   const active = status && ["valid", "superseded", "revoked"].includes(status) ? status : "all";
+  const page = Math.max(1, Number(pageParam) || 1);
+  const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
   let query = supabase
     .from("certificates")
-    .select("id, cert_number, subject_type, subject_serial, title, status, issued_at, issued_by, clients(name_ar)")
+    .select("id, cert_number, subject_type, subject_serial, title, status, issued_at, issued_by, clients(name_ar)", { count: "exact" })
     .order("issued_at", { ascending: false })
-    .limit(200);
+    .range(from, from + PAGE_SIZE - 1);
   if (active !== "all") query = query.eq("status", active as CertificateStatus);
-  const { data: certs } = await query;
+  const { data: certs, count } = await query;
+  const makeHref = (p: number) => {
+    const params = new URLSearchParams();
+    if (active !== "all") params.set("status", active);
+    if (p > 1) params.set("page", String(p));
+    return `/certificates${params.size ? `?${params}` : ""}`;
+  };
 
   // resolve issuer names in one round-trip
   const issuerIds = [...new Set((certs ?? []).map((c) => c.issued_by).filter(Boolean))] as string[];
@@ -107,6 +117,7 @@ export default async function CertificatesPage({
             })}
           </TableBody>
         </Table>
+        <ListPagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={makeHref} />
       </Card>
     </div>
   );

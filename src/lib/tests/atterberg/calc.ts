@@ -26,22 +26,42 @@ export function calcAtterberg(raw: AtterbergRaw): CalcResult {
   const gates: ValidityGate[] = [];
   const method = raw.ll_method ?? "A";
 
-  const llTrials = raw.ll_trials.map((t) => ({ blows: t.blows, w: waterContent(t.m_c, t.m_cws, t.m_cs) })).filter((t) => Number.isFinite(t.w));
-  const plW = raw.pl_trials.map((t) => waterContent(t.m_c, t.m_cws, t.m_cs)).filter((w) => Number.isFinite(w));
+  // Non-physical mass relations are blocking errors (same policy as the moisture module):
+  // the trial is excluded from the computation and finalize is blocked until corrected.
+  const trialW = (t: { m_c: number; m_cws: number; m_cs: number }, kind: "ll" | "pl", i: number) => {
+    const nameAr = kind === "ll" ? "حد السيولة" : "حد اللدونة";
+    const ms = t.m_cs - t.m_c;
+    if (!(ms > 0)) {
+      gates.push({ id: `${kind}_${i}_ms`, labelAr: `تجربة ${nameAr} ${i + 1}: كتلة المادة الجافة غير موجبة (M_cs ≤ M_c) — استُبعدت`, severity: "error", passed: false });
+      return NaN;
+    }
+    if (t.m_cws < t.m_cs) {
+      gates.push({ id: `${kind}_${i}_negw`, labelAr: `تجربة ${nameAr} ${i + 1}: كتلة الماء سالبة (M_cws أقل من M_cs) — مستحيل فيزيائيًا، استُبعدت`, severity: "error", passed: false });
+      return NaN;
+    }
+    return waterContent(t.m_c, t.m_cws, t.m_cs);
+  };
+
+  const llTrials = raw.ll_trials.map((t, i) => ({ blows: t.blows, w: trialW(t, "ll", i) })).filter((t) => Number.isFinite(t.w));
+  const plW = raw.pl_trials.map((t, i) => trialW(t, "pl", i)).filter((w) => Number.isFinite(w));
 
   // Liquid limit
   let llRaw: number | null = null, flowIndex: number | null = null, flowFit: { m: number; b: number } | null = null;
   if (method === "A") {
-    if (llTrials.length < 3) gates.push({ id: "ll_trials", labelAr: `الطريقة المتعددة النقاط تتطلب 3 تجارب على الأقل ضمن نطاقات الضربات 15–25 و20–30 و25–35؛ المُدخل ${llTrials.length}`, severity: llTrials.length < 2 ? "error" : "warning", passed: false });
+    if (llTrials.length < 3) gates.push({ id: "ll_trials", labelAr: `تتطلب الطريقة المتعددة النقاط (D4318 §11) ثلاث تجارب صالحة على الأقل ضمن نطاقات الضربات 15–25 و20–30 و25–35؛ المتوفر ${llTrials.length}`, severity: "error", passed: false });
+    for (const t of llTrials) {
+      if (t.blows < 15 || t.blows > 35) gates.push({ id: `ll_n_${t.blows}`, labelAr: `عدد الضربات ${t.blows} خارج نطاق D4318 (‏15–35) للطريقة المتعددة النقاط — يُنصح بإعادة التجربة`, severity: "warning", passed: false });
+    }
     flowFit = linfit(llTrials.map((t) => ({ x: Math.log10(t.blows), y: t.w })));
     if (flowFit) { llRaw = flowFit.m * Math.log10(25) + flowFit.b; flowIndex = -flowFit.m; }
   } else {
     // one-point
     const lls = llTrials.map((t) => {
-      if (t.blows < 20 || t.blows > 30) gates.push({ id: `ll_n_${t.blows}`, labelAr: `طريقة النقطة الواحدة صالحة فقط للضربات 20–30 (المُدخل ${t.blows})`, severity: "warning", passed: false });
+      if (t.blows < 20 || t.blows > 30) gates.push({ id: `ll_n_${t.blows}`, labelAr: `طريقة النقطة الواحدة (D4318 §14) صالحة فقط للضربات 20–30 (المُدخل ${t.blows}) — لا يمكن اعتماد النتيجة`, severity: "error", passed: false });
       return t.w * Math.pow(t.blows / 25, 0.121);
     });
-    if (lls.length >= 2 && Math.max(...lls) - Math.min(...lls) > 1) gates.push({ id: "ll_agree", labelAr: "يجب أن تتفق تجربتا حد السيولة خلال 1% — وإلا يُعاد الاختبار", severity: "warning", passed: false });
+    if (lls.length < 2) gates.push({ id: "ll_onepoint_trials", labelAr: `تتطلب طريقة النقطة الواحدة (D4318 §14) تجربتين متفقتين خلال 1%؛ المتوفر ${lls.length}`, severity: "error", passed: false });
+    if (lls.length >= 2 && Math.max(...lls) - Math.min(...lls) > 1) gates.push({ id: "ll_agree", labelAr: "تجربتا حد السيولة تختلفان بأكثر من 1% — يتطلب D4318 §14 إعادة الاختبار", severity: "error", passed: false });
     if (lls.length) llRaw = mean(lls);
   }
   const LL = llRaw == null ? null : Math.round(llRaw);
@@ -60,6 +80,11 @@ export function calcAtterberg(raw: AtterbergRaw): CalcResult {
   const npEvidence = np && (llTrials.length > 0 || plW.length > 0);
   let uscs: { symbol: string; nameAr: string } | null = null;
   let aashto: { group: string; groupIndex: number; ratingAr: string } | null = null;
+  // Classification was requested but there is nothing to classify with — say so instead of
+  // silently omitting the USCS/AASHTO fields.
+  if (raw.classify && !raw.gradation) {
+    gates.push({ id: "cls_gradation", labelAr: "طُلب التصنيف (USCS/AASHTO) دون إدخال التدرّج — أدخل نسب النعومات والرمل والحصى أو ألغِ خيار التصنيف", severity: "error", passed: false });
+  }
   if (raw.classify && raw.gradation && ((LL != null && PI != null) || npEvidence)) {
     const c = classifySoil({ ...raw.gradation, ll: LL ?? 0, pi: PI ?? 0, organic: raw.organic });
     uscs = c.uscs; aashto = c.aashto;
@@ -76,7 +101,8 @@ export function calcAtterberg(raw: AtterbergRaw): CalcResult {
     { key: "pl", labelAr: "حد اللدونة PL", value: PL, unit: "%", trust: "A", citation: CITE_PI, certified: true },
     { key: "pi", labelAr: "معامل اللدونة PI", value: np ? "NP (غير لدن)" : PI, unit: np ? undefined : "%", trust: "A", citation: CITE_PI, certified: true },
   ];
-  if (flowIndex != null) fields.push({ key: "flow_index", labelAr: "معامل السيولة (Flow Index)", value: roundTo(flowIndex, 1), trust: "A", citation: CITE_FI, certified: false });
+  // Textbook-sourced (Das), not defined in D4318 → Tier B by the trust model's own definition.
+  if (flowIndex != null) fields.push({ key: "flow_index", labelAr: "معامل السيولة (Flow Index)", value: roundTo(flowIndex, 1), trust: "B", citation: CITE_FI, certified: false, note: "من مرجع ثانوي — خارج نطاق D4318" });
   if (uscs) fields.push({ key: "uscs", labelAr: `تصنيف USCS — ${uscs.nameAr}`, value: uscs.symbol, trust: "A", citation: CITE_CLASS, certified: true });
   if (aashto) fields.push({ key: "aashto", labelAr: `تصنيف AASHTO (${aashto.ratingAr})`, value: aashto.group, trust: "A", citation: CITE_CLASS, certified: true });
 

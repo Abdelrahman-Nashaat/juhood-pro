@@ -13,6 +13,11 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { GripVertical, Trash2, Plus, Save, Send, Eye, BookmarkPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import {
   BLOCK_DEFS, blockClass, newBlock, type Block, type BlockType, type ReportContent,
 } from "@/lib/reports/blocks";
@@ -125,14 +130,14 @@ export function ReportEditor({
   }, []);
 
   // معاينة must never silently discard edits: drafts save-then-navigate; for an approved
-  // report (where saving forks a new draft version) the fork stays an explicit choice.
+  // report (where saving forks a new draft version) the fork stays an explicit choice —
+  // via an in-app dialog, not window.confirm (whose buttons follow the BROWSER locale).
+  const [forkConfirmOpen, setForkConfirmOpen] = useState(false);
   const preview = () => {
     const target = `/reports/${reportId}`;
     if (!dirty) { router.push(target); return; }
     if (status === "draft") { save(() => router.push(target)); return; }
-    if (window.confirm("لديك تعديلات غير محفوظة، وحفظها سيُنشئ نسخة مسودة جديدة من هذا التقرير. اضغط «موافق» للحفظ ثم المعاينة، أو «إلغاء» للبقاء في المحرر.")) {
-      save(() => router.push(target));
-    }
+    setForkConfirmOpen(true);
   };
 
   const submit = () =>
@@ -146,12 +151,14 @@ export function ReportEditor({
       else toast.error(res.error);
     });
 
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
   const saveAsTemplate = () => {
-    const name = window.prompt("اسم القالب:");
-    if (!name) return;
+    if (!templateName.trim()) { toast.error("أدخل اسم القالب."); return; }
     startTransition(async () => {
-      const res = await saveReportAsTemplateAction(reportId, name);
-      if (res.ok) toast.success("تم حفظ القالب"); else toast.error(res.error);
+      const res = await saveReportAsTemplateAction(reportId, templateName.trim());
+      if (res.ok) { toast.success("تم حفظ القالب"); setTemplateOpen(false); setTemplateName(""); }
+      else toast.error(res.error);
     });
   };
 
@@ -169,12 +176,12 @@ export function ReportEditor({
         />
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] text-muted-foreground">
-            {dirty ? "تعديلات غير محفوظة" : lastSavedAt ? `آخر حفظ ${lastSavedAt.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })}` : ""}
+            {dirty ? "تعديلات غير محفوظة" : lastSavedAt ? `آخر حفظ ${lastSavedAt.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "2-digit", minute: "2-digit" })}` : ""}
           </span>
           <button onClick={preview} disabled={pending} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted disabled:opacity-50">
             <Eye className="h-4 w-4" /> معاينة
           </button>
-          <button onClick={saveAsTemplate} disabled={pending} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted disabled:opacity-50">
+          <button onClick={() => setTemplateOpen(true)} disabled={pending} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm text-navy hover:bg-muted disabled:opacity-50">
             <BookmarkPlus className="h-4 w-4" /> حفظ كقالب
           </button>
           <Button onClick={() => save()} disabled={pending} variant="outline"><Save className="h-4 w-4" /> حفظ</Button>
@@ -187,6 +194,51 @@ export function ReportEditor({
           هذا التقرير معتمد. أي حفظ سيُنشئ نسخة مسودة جديدة (إصدار أحدث) ويتطلّب إعادة الاعتماد.
         </p>
       )}
+
+      {/* approved-report preview: saving forks a new draft version — explicit in-app confirmation */}
+      <Dialog open={forkConfirmOpen} onOpenChange={setForkConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>حفظ نسخة جديدة قبل المعاينة؟</DialogTitle>
+            <DialogDescription>
+              لديك تعديلات غير محفوظة، وحفظها سيُنشئ نسخة مسودة جديدة من هذا التقرير المعتمد وتتطلّب إعادة الاعتماد.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              disabled={pending}
+              onClick={() => { setForkConfirmOpen(false); save(() => router.push(`/reports/${reportId}`)); }}
+            >
+              حفظ نسخة جديدة ومعاينة
+            </Button>
+            <Button variant="outline" onClick={() => setForkConfirmOpen(false)}>البقاء في المحرر</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* save-as-template */}
+      <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>حفظ كقالب</DialogTitle>
+            <DialogDescription>يُحفظ ترتيب الكتل ومحتواها الحالي كقالب لإنشاء تقارير جديدة.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="template-name">اسم القالب</Label>
+            <Input
+              id="template-name"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder="مثال: قالب دراسة تربة — فلل سكنية"
+              onKeyDown={(e) => { if (e.key === "Enter") saveAsTemplate(); }}
+            />
+          </div>
+          <DialogFooter>
+            <Button onClick={saveAsTemplate} disabled={pending}>{pending ? "جارٍ الحفظ…" : "حفظ القالب"}</Button>
+            <Button variant="outline" onClick={() => setTemplateOpen(false)}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_240px]">
         {/* Blocks */}

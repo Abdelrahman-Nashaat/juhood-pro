@@ -52,6 +52,7 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
   const footer =
     `<div style="font-size:9px;color:#888;border-top:1px solid #eee;padding-top:3px">` +
     `«${esc(co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها")}»` +
+    (co.report_footer_ar ? ` — ${esc(co.report_footer_ar)}` : "") +
     (m.cert ? `<span style="float:left;font-family:monospace">${esc(verifyUrl(m.cert.cert_number))}</span>` : "") +
     `</div>`;
 
@@ -89,7 +90,16 @@ function chartImgs(testKey: string, summary: Record<string, unknown>) {
     return testChartOptions(testKey, summary)
       .map((opt) => `<img src="${optionToPngDataUrl(opt)}" style="width:100%;max-width:640px" />`)
       .join("");
-  } catch { return ""; }
+  } catch (e) {
+    // Never blank an official document silently — say the chart failed.
+    console.error("[report-html] chart render failed", { testKey, e });
+    return failNote("تعذّر توليد المخطط لهذا الاختبار.");
+  }
+}
+
+/** Visible failure marker inside official exports — a silent "" hides missing content. */
+function failNote(msg: string) {
+  return `<p style="color:#c2410c;font-size:12px;border:1px dashed #f5b48a;padding:6px;background:#fff8f4">⚠ ${esc(msg)}</p>`;
 }
 
 function renderBlock(b: Block, m: ExportModel): string {
@@ -114,13 +124,14 @@ function renderBlock(b: Block, m: ExportModel): string {
     }
     case "test_chart": {
       const r = m.resolveTest(b.test_id); const meta = m.testMeta.get(b.test_id);
-      if (!r.ok || !meta) return "";
+      if (!r.ok || !meta) return (b.titleAr ? sectionH(b.titleAr) : "") + failNote(!meta ? "مصدر المخطط غير متوفر — أزل هذه الكتلة أو أعد ربط الاختبار." : r.ok ? "" : r.error);
       return (b.titleAr ? sectionH(b.titleAr) : "") + chartImgs(meta.test_key, r.result.summary as Record<string, unknown>);
     }
     case "classification": {
-      const r = m.resolveTest(b.test_id); if (!r.ok) return "";
+      const r = m.resolveTest(b.test_id);
+      if (!r.ok) return sectionH("التصنيف الهندسي للتربة") + failNote(r.error);
       const fs = r.result.fields.filter((f) => f.key === "uscs" || f.key === "aashto");
-      if (!fs.length) return "";
+      if (!fs.length) return sectionH("التصنيف الهندسي للتربة") + failNote("لا يتضمن هذا الاختبار تصنيفًا — فعِّل خيار التصنيف في الحاسبة أو أزل هذه الكتلة.");
       return sectionH("التصنيف الهندسي للتربة") + `<table style="width:100%;border-collapse:collapse;font-size:12px">${fs.map((f) => `<tr><td style="border:1px solid #e2e5ed;padding:4px">${esc(f.labelAr)}</td><td style="border:1px solid #e2e5ed;padding:4px;font-weight:bold">${esc(fmt(f.value))}</td></tr>`).join("")}</table>`;
     }
     case "method_equation": {
@@ -134,7 +145,7 @@ function renderBlock(b: Block, m: ExportModel): string {
       const rows = b.test_ids.map((tid) => {
         const meta = m.testMeta.get(tid); const r = m.resolveTest(tid);
         const head = r.ok ? (r.result.fields.find((f) => f.certified && f.trust === "A") ?? r.result.fields[0]) : null;
-        const headline = head ? `${head.labelAr}: ${fmt(head.value)}${head.value != null && head.unit ? ` ${head.unit}` : ""}` : "—";
+        const headline = !r.ok ? "تعذّر الحساب — راجع الاختبار" : head ? `${head.labelAr}: ${fmt(head.value)}${head.value != null && head.unit ? ` ${head.unit}` : ""}` : "—";
         const pass = r.ok && r.result.passed != null ? (r.result.passed ? "✓" : "✗") : "—";
         return `<tr><td style="border:1px solid #e2e5ed;padding:4px">${esc(meta ? testTitle(meta.test_key) : "—")}</td><td style="border:1px solid #e2e5ed;padding:4px" dir="ltr">${esc(meta?.standard ?? "—")}</td><td style="border:1px solid #e2e5ed;padding:4px">${esc(headline)}</td><td style="border:1px solid #e2e5ed;padding:4px;text-align:center">${pass}</td></tr>`;
       }).join("");
@@ -149,7 +160,9 @@ function renderBlock(b: Block, m: ExportModel): string {
     case "special_soils": {
       const items: string[] = [];
       for (const tid of b.test_ids) {
-        const r = m.resolveTest(tid); if (!r.ok) continue;
+        const r = m.resolveTest(tid);
+        // A test that fails to resolve may be hiding a safety alert — flag it, don't skip it.
+        if (!r.ok) { items.push("تعذّر حساب أحد الاختبارات المرتبطة — راجع مصدره قبل اعتماد التنبيهات."); continue; }
         for (const g of r.result.gates) if (g.severity !== "error" && SPECIAL_SOIL_RE.test(g.labelAr)) items.push(g.labelAr);
         for (const f of r.result.fields) if (f.key === "exposure") items.push(`${f.labelAr}: ${fmt(f.value)}`);
       }

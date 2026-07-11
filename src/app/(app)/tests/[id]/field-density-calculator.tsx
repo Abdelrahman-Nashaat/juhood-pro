@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { ResultsGrid } from "@/components/tests/results-grid";
 import { ValidityGates } from "@/components/tests/validity-gates";
+import { NumField, CalcBlocked, useUnsavedGuard, UnsavedChip } from "@/components/tests/calc-input";
 import { runTestCalc } from "@/lib/tests/run";
 import { saveTestResultAction } from "@/lib/actions/tests";
 import type { StandardOption } from "@/lib/tests/types";
@@ -57,7 +57,9 @@ export function FieldDensityCalculator({
     sand_after_g: num(f.sand_after_g) ?? null,
     wet_soil_mass_g: num(f.wet_soil_mass_g) ?? null,
     wet_density_g_cm3: num(f.wet_density_g_cm3) ?? null,
-    w_percent: num(f.w_percent) ?? 0,
+    // blank stays undefined so the schema's Arabic "required" message fires — a silent 0 would
+    // make dry density = wet density and could certify a false RC pass.
+    w_percent: num(f.w_percent),
     mdd_ref: mddRef,
     mdd_source_test_id: chosenRef?.id ?? null,
     required_rc_percent: num(f.required_rc_percent) ?? null,
@@ -66,12 +68,17 @@ export function FieldDensityCalculator({
   const run = runTestCalc("field_density", raw);
   const result = run.ok ? run.result : null;
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
+  const hasInput = [
+    f.sand_density_g_cm3, f.cone_sand_mass_g, f.sand_before_g, f.sand_after_g,
+    f.wet_soil_mass_g, f.wet_density_g_cm3, f.w_percent, f.mdd_manual,
+  ].some((s) => s.trim() !== "") || !!chosenRef;
+  const { dirty, markClean } = useUnsavedGuard(raw);
 
   function save(finalize: boolean) {
     start(async () => {
       const links = chosenRef ? [{ source_test_id: chosenRef.id, relation: "proctor_ref" }] : [];
       const res = await saveTestResultAction({ testId, standard: std, raw_inputs: raw, finalize, links });
-      if (res.ok) { toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
+      if (res.ok) { markClean(); toast.success(finalize ? "تم إكمال الإدخال" : "تم الحفظ"); router.refresh(); }
       else toast.error(res.error);
     });
   }
@@ -89,20 +96,20 @@ export function FieldDensityCalculator({
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <Field label="نسبة الرطوبة w (%)" value={f.w_percent} onChange={(v) => set("w_percent", v)} readOnly={readOnly} />
+            <NumField label="نسبة الرطوبة w (%)" value={f.w_percent} onChange={(v) => set("w_percent", v)} readOnly={readOnly} />
           </div>
 
           {method === "sand_cone" ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Field label="كثافة الرمل المعايرة (g/cm³)" value={f.sand_density_g_cm3} onChange={(v) => set("sand_density_g_cm3", v)} readOnly={readOnly} />
-              <Field label="رمل المخروط+القاعدة (g)" value={f.cone_sand_mass_g} onChange={(v) => set("cone_sand_mass_g", v)} readOnly={readOnly} />
-              <Field label="الوعاء قبل (g)" value={f.sand_before_g} onChange={(v) => set("sand_before_g", v)} readOnly={readOnly} />
-              <Field label="الوعاء بعد (g)" value={f.sand_after_g} onChange={(v) => set("sand_after_g", v)} readOnly={readOnly} />
-              <Field label="التربة الرطبة المستخرجة (g)" value={f.wet_soil_mass_g} onChange={(v) => set("wet_soil_mass_g", v)} readOnly={readOnly} />
+              <NumField label="كثافة الرمل المعايرة (g/cm³)" value={f.sand_density_g_cm3} onChange={(v) => set("sand_density_g_cm3", v)} readOnly={readOnly} />
+              <NumField label="رمل المخروط+القاعدة (g)" value={f.cone_sand_mass_g} onChange={(v) => set("cone_sand_mass_g", v)} readOnly={readOnly} />
+              <NumField label="الوعاء قبل (g)" value={f.sand_before_g} onChange={(v) => set("sand_before_g", v)} readOnly={readOnly} />
+              <NumField label="الوعاء بعد (g)" value={f.sand_after_g} onChange={(v) => set("sand_after_g", v)} readOnly={readOnly} />
+              <NumField label="التربة الرطبة المستخرجة (g)" value={f.wet_soil_mass_g} onChange={(v) => set("wet_soil_mass_g", v)} readOnly={readOnly} />
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="الكثافة الرطبة (جهاز نووي) g/cm³" value={f.wet_density_g_cm3} onChange={(v) => set("wet_density_g_cm3", v)} readOnly={readOnly} />
+              <NumField label="الكثافة الرطبة (جهاز نووي) g/cm³" value={f.wet_density_g_cm3} onChange={(v) => set("wet_density_g_cm3", v)} readOnly={readOnly} />
             </div>
           )}
 
@@ -119,13 +126,14 @@ export function FieldDensityCalculator({
                   </SelectContent>
                 </Select>
               </div>
-              <Field label="MDD (g/cm³)" value={chosenRef ? String(chosenRef.mdd) : f.mdd_manual} onChange={(v) => set("mdd_manual", v)} readOnly={readOnly || !!chosenRef} />
-              <Field label="نسبة الدك المطلوبة %" value={f.required_rc_percent} onChange={(v) => set("required_rc_percent", v)} readOnly={readOnly} />
+              <NumField label="MDD (g/cm³)" value={chosenRef ? String(chosenRef.mdd) : f.mdd_manual} onChange={(v) => set("mdd_manual", v)} readOnly={readOnly || !!chosenRef} />
+              <NumField label="نسبة الدك المطلوبة %" value={f.required_rc_percent} onChange={(v) => set("required_rc_percent", v)} readOnly={readOnly} />
             </div>
           </div>
 
           {!readOnly && (
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <UnsavedChip dirty={dirty} />
               <Button type="button" variant="outline" onClick={() => save(false)} disabled={pending || !run.ok}>حفظ مسودة</Button>
               <Button type="button" onClick={() => save(true)} disabled={pending || !run.ok || hasErrors}>إكمال الإدخال</Button>
             </div>
@@ -137,19 +145,10 @@ export function FieldDensityCalculator({
         <CardHeader><CardTitle>النتائج</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
           {result ? (<><ResultsGrid fields={result.fields} /><ValidityGates gates={result.gates} /></>) : (
-            <p className="text-sm text-muted-foreground">أدخل قراءات المخروط الرملي ونسبة الرطوبة لعرض النتائج.</p>
+            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={hasInput} hint="أدخل قراءات المخروط الرملي ونسبة الرطوبة لعرض النتائج." />
           )}
         </CardContent>
       </Card>
     </>
-  );
-}
-
-function Field({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly?: boolean }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs">{label}</Label>
-      <Input type="number" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)} disabled={readOnly} />
-    </div>
   );
 }

@@ -20,3 +20,10 @@ export const ZATCA_STATUS_TONE: Record<string, BadgeTone> = {
 export function zatcaStatusLabel(s: string | null | undefined): string {
   return ZATCA_STATUS_AR[s ?? "not_submitted"] ?? "—";
 }
+
+/** Submission kinds (zatca_submissions.kind) as they appear in the sending log. */
+export const ZATCA_KIND_AR: Record<string, string> = {
+  clearance: "تصفية",
+  reporting: "إبلاغ",
+  compliance: "فحص امتثال",
+};

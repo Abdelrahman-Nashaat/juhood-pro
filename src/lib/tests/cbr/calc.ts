@@ -50,9 +50,18 @@ export function calcCbr(raw: CbrRaw): CalcResult {
   const cbr02 = s02 == null ? null : (s02 / STD_STRESS_02) * 100;
 
   if (cbr01 == null) gates.push({ id: "pen01", labelAr: "لا تغطي القراءات اختراق 2.54 مم (0.1 بوصة)", severity: "error", passed: false });
-  const governing: number | null = cbr01;
+  // D1883 §9 / T193: the reported CBR is the 0.1-in value, UNLESS 0.2-in is greater AND a rerun
+  // confirms it — then the 0.2-in value governs. Without confirmation the result is not reportable.
+  let governing: number | null = cbr01;
+  let governingAt: "0.1" | "0.2" = "0.1";
   if (cbr01 != null && cbr02 != null && cbr02 > cbr01) {
-    gates.push({ id: "rerun", labelAr: "CBR عند 0.2 بوصة أكبر من 0.1 بوصة — يجب إعادة الاختبار؛ لا يُعتمد 0.2 إلا بتأكيد إعادة الاختبار", severity: "warning", passed: false });
+    if (raw.rerun_confirmed) {
+      governing = cbr02;
+      governingAt = "0.2";
+      gates.push({ id: "rerun", labelAr: "CBR عند 0.2 بوصة أكبر من 0.1 بوصة وتأكّد بإعادة الاختبار — اعتُمدت قيمة 0.2 بوصة (D1883 §9)", severity: "info", passed: true });
+    } else {
+      gates.push({ id: "rerun", labelAr: "CBR عند 0.2 بوصة أكبر من 0.1 بوصة — يتطلب D1883 §9 إعادة الاختبار؛ إن أكّدت الإعادة النتيجة فعّل «تأكيد إعادة الاختبار» لاعتماد قيمة 0.2 بوصة", severity: "error", passed: false });
+    }
   }
 
   // Swell
@@ -62,7 +71,7 @@ export function calcCbr(raw: CbrRaw): CalcResult {
   const fields: ComputedField[] = [
     { key: "cbr_0_1", labelAr: "CBR عند 0.1 بوصة (2.54 مم)", value: cbr01 == null ? null : roundTo(cbr01, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },
     { key: "cbr_0_2", labelAr: "CBR عند 0.2 بوصة (5.08 مم)", value: cbr02 == null ? null : roundTo(cbr02, 1), unit: "%", trust: "A", citation: CITE_CBR },
-    { key: "cbr", labelAr: "CBR المعتمد", value: governing == null ? null : roundTo(governing, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },
+    { key: "cbr", labelAr: governingAt === "0.2" ? "CBR المعتمد (عند 0.2 بوصة بعد إعادة الاختبار)" : "CBR المعتمد (عند 0.1 بوصة)", value: governing == null ? null : roundTo(governing, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },
   ];
   if (swell != null) fields.push({ key: "swell", labelAr: "الانتفاخ (Swell)", value: roundTo(swell, 2), unit: "%", trust: "A", citation: CITE_SWELL, certified: true });
 
@@ -72,6 +81,7 @@ export function calcCbr(raw: CbrRaw): CalcResult {
     cbr_0_1: cbr01 == null ? null : roundTo(cbr01, 1),
     cbr_0_2: cbr02 == null ? null : roundTo(cbr02, 1),
     cbr: governing == null ? null : roundTo(governing, 1),
+    governing_at_in: governingAt,
     swell: swell == null ? null : roundTo(swell, 2),
     curve: pts.map((x) => ({ penetration_mm: roundTo(x.p, 3), stress_mpa: roundTo(x.s, 4) })),
     citations: { cbr: CITE_CBR, swell: CITE_SWELL },
