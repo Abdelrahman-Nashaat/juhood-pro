@@ -9,7 +9,7 @@ import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { ROLE_LABELS_AR, REQUEST_STATUS_AR, REQUEST_STATUS_TONE, TEST_KEY_AR, type TestKey } from "@/lib/types";
-import { formatSAR, formatDate } from "@/lib/utils";
+import { formatSAR, formatDate, riyadhTodayIso } from "@/lib/utils";
 import { receivablesKpis } from "@/lib/finance/receivables";
 import { AUDIT_ACTION_AR, AUDIT_ENTITY_AR, auditEntityHref } from "@/lib/audit-labels";
 import { TestTypePie, MonthlyBars } from "./dashboard-charts";
@@ -59,7 +59,7 @@ export default async function DashboardPage() {
     const { data: inv } = await supabase
       .from("invoices")
       .select("total, paid_amount, status, zatca_status, note_type");
-    const { outstanding } = receivablesKpis(inv ?? [], new Date().toISOString().slice(0, 10));
+    const { outstanding } = receivablesKpis(inv ?? [], riyadhTodayIso());
     financeValue = formatSAR(outstanding);
     financeLabel = "المبالغ المستحقة";
   } else {

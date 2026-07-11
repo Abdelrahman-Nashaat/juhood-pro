@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   vatReturnSummary, receivablesAging, periodRange, type PeriodPreset, type VatDoc, type AgingDoc,
 } from "@/lib/finance/reports";
+import { riyadhTodayIso } from "@/lib/utils";
 import { FinanceReports } from "./finance-reports";
 
 export const metadata = { title: "التقارير المالية — جهود برو" };
@@ -22,7 +23,7 @@ export default async function FinanceReportsPage({
   const preset: PeriodPreset = PRESETS.includes(sp.period as PeriodPreset) ? (sp.period as PeriodPreset) : "this_quarter";
 
   // KSA has no DST → Riyadh calendar date = UTC + 3h. Used for both the period anchor and aging "today".
-  const riyadhToday = new Date(new Date().getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+  const riyadhToday = riyadhTodayIso();
   const { from, to } = periodRange(preset, riyadhToday);
 
   const supabase = await createClient();

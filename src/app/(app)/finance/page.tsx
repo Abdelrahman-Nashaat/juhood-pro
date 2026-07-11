@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { receivablesKpis } from "@/lib/finance/receivables";
+import { riyadhTodayIso } from "@/lib/utils";
 import { FinanceList, type FinanceRow } from "./finance-list";
 
 export const metadata: Metadata = { title: "الفوترة والمحاسبة — جهود برو" };
@@ -41,7 +42,7 @@ export default async function FinancePage() {
 
   // Shared receivables semantics (collectable = ZATCA-accepted; credit notes subtract) —
   // same helper as the dashboard KPI so the two pages can never disagree.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = riyadhTodayIso();
   const { outstanding, overdue, thisMonth } = receivablesKpis(rows, today);
   const needsAttention = rows.filter((r) => r.status === "draft" || r.zatca_status === "rejected" || r.zatca_status === "signed").length;
 

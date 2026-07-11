@@ -23,6 +23,13 @@ const toRiyadh = (value: string): Date | null => {
   return Number.isNaN(d.getTime()) ? null : new Date(d.getTime() + KSA_OFFSET_MS);
 };
 
+/** Today's date in KSA (Asia/Riyadh, UTC+3) as YYYY-MM-DD — for "as of today" business cutoffs
+ *  (overdue receivables, this-month totals). Using the server's UTC date would flip a day early
+ *  during 00:00–02:59 Riyadh, so every "today" boundary must go through here. */
+export function riyadhTodayIso(): string {
+  return new Date(Date.now() + KSA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** Format an ISO date/timestamp as Gregorian dd/MM/yyyy in KSA time (stable, ar-friendly). */
 export function formatDate(value: string | null | undefined): string {
   const d = value ? toRiyadh(value) : null;
