@@ -153,7 +153,10 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        {/* min-w-0: this grid item wraps a 5-col table. Grid items default to min-width:auto, so
+            without this the table's min-content (~444px) refuses to shrink and overflows the phone
+            viewport — the Table's own overflow-x-auto only kicks in once the item can shrink. */}
+        <Card className="lg:col-span-2 min-w-0">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="font-display text-base font-bold text-navy">أحدث الطلبات</h2>
             <Link href="/requests" className="text-sm text-gold-600 hover:underline">عرض الكل</Link>

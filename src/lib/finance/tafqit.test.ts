@@ -42,4 +42,12 @@ describe("tafqitSAR (Arabic amount in words, with tamyiz agreement)", () => {
     expect(tafqitSAR(10.005)).toContain("هللة"); // 10.005 → 1 halala after rounding
     expect(tafqitSAR(-50)).toBe("فقط خمسون ريالًا سعوديًّا لا غير");
   });
+
+  it("carries a fraction that rounds up to 100 halalas into the riyal count", () => {
+    // 2.999 → 2 riyals + round(99.9) = 100 halalas ⇒ 3.00 riyals, NOT «…وundefined هللة».
+    expect(tafqitSAR(2.999)).toBe("فقط ثلاثة ريالات سعودية لا غير");
+    expect(tafqitSAR(2.999)).not.toContain("undefined");
+    expect(tafqitSAR(49.999)).toBe("فقط خمسون ريالًا سعوديًّا لا غير");
+    expect(tafqitSAR(99.999)).toBe("فقط مئة ريال سعودي لا غير"); // full carry chain 99→100
+  });
 });

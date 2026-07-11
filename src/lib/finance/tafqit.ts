@@ -111,8 +111,11 @@ function halalaPhrase(h: number): string {
 /** Full تفقيط string for an SAR amount, e.g. 1495.50 → "فقط ألف وأربعمئة وخمسة وتسعون ريالًا سعوديًّا وخمسون هللة لا غير". */
 export function tafqitSAR(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.abs(amount) : 0;
-  const riyals = Math.floor(safe + 1e-9);
-  const halalas = Math.round((safe - riyals) * 100);
+  let riyals = Math.floor(safe + 1e-9);
+  let halalas = Math.round((safe - riyals) * 100);
+  // Carry: rounding the fraction can yield 100 halalas (e.g. 2.999 → 100) — that is one whole
+  // riyal, not «١٠٠ هللة» (femUnder100(100) would read TENS[10] = undefined). Roll it up.
+  if (halalas >= 100) { riyals += Math.floor(halalas / 100); halalas %= 100; }
   const halalaWords = halalas > 0 ? ` و${halalaPhrase(halalas)}` : "";
   return `فقط ${riyalPhrase(riyals)}${halalaWords} لا غير`;
 }

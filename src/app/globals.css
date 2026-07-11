@@ -70,6 +70,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-tajawal), "Segoe UI", Tahoma, sans-serif;
+  /* The RTL mobile nav drawer is a fixed `right-0` panel parked off-screen with translate-x-full;
+     on a phone that off-screen panel would otherwise expand the layout viewport and let the page
+     scroll sideways (KPI cards clipped at the right edge). Clip it here — tables that genuinely
+     need horizontal scroll carry their own overflow-x-auto wrapper, so nothing real is hidden. */
+  overflow-x: hidden;
 }
 
 /* Native form controls follow the document RTL direction */
