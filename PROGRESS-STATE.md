@@ -29,11 +29,26 @@ User says **«لسه في اشياء كثيرة مش تمام»** and is tired o
   `node scripts/verify-tests.mjs|verify-reports.mjs|verify-zatca.mjs` · live E2E via playwright-core
   (scratchpad `sbc-reader/` has node_modules) · deploy `npx vercel --prod --yes`.
 
-## Current status (updated 2026-07-11, all R1 batches A–I done + vitest pool fix; entering verify→deploy→R2)
+## Current status (updated 2026-07-11 — R1→R4 COMPLETE, converged; final handoff next)
 
-- **Round:** R1 fixes COMPLETE (Batches A–I + tooling). Audit COMPLETE: 8/8 dimensions (81 findings) —
-  full JSON per dimension in scratchpad `audit/*.json`; summary in `_review/R1-findings.md`. Now running
-  the final verify chain before commit/deploy, then R2 fresh-eyes.
+- **Round:** CONVERGED after R4. R1 (81 findings, Batches A–I) → R2 (2 significant) → R3 (1 minor) →
+  R4 (0 significant) = two consecutive rounds with nothing significant + two clean live tours. Audit
+  JSON in scratchpad `audit/*.json`; summary `_review/R1-findings.md`.
+- **Commits on `main`:** `cfea861` (R1 wave: batches A–I + vitest pool fix) · `2f04b54` (R2: tafqit
+  halala=100 carry→golden; dashboard mobile horizontal overflow→min-w-0 grid item + body overflow-x
+  safety) · `e463e22` (R3: receivables "today"→Riyadh via shared riyadhTodayIso()). All deployed to
+  prod (juhood-pro.vercel.app).
+- **R2/R3/R4 verification:** vitest 167 · tsc 0 · eslint 0 · next build · verify-tests 17 /
+  verify-reports 12 / verify-zatca 17 · runtime smoke of 4 client surfaces (logo upload, tests
+  filters, echart PNG download, report template dialog) 0 errors · TWO full live tours (96 visits
+  each, all roles × desktop/mobile) 0 pageerrors/5xx/console-errors, RBAC gating correct · mobile
+  overflow scan 19/19 routes @390px (dashboard + all list/detail) · visual inspection of dashboard
+  (desktop+mobile), calculator, tax-invoice (tafqit+QR), certificate, public-verify, settings
+  (logo uploader), request-detail — all production-quality.
+- **Scratchpad R2+ tooling (reusable):** `scratchpad/tour/` — tour.mjs (roles×routes×viewports),
+  smoke.mjs (4-surface runtime), scan-all-mobile[-prod].mjs (390px overflow scan), find-overflow/
+  chart-measure/pinpoint461 (RTL overflow diagnosis); `scratchpad/analyze-tour.mjs` (summary.json
+  triage, filters expected RBAC/404 noise).
 - **DONE — Batch A** (calc modules): proctor negw/rt gates + ≥4-point certify; atterberg trial physics
   + method A/B gates + flow_index Tier B + `cls_gradation` gate; chemical organic gate + so4 unit warning
   + unrounded mg/kg; CBR 0.2-in governing + `rerun_confirmed`; plate_load origin (0,0) + qult_manual gate
@@ -90,9 +105,11 @@ User says **«لسه في اشياء كثيرة مش تمام»** and is tired o
   (reading 'config')" (phantom failure; single-file runs passed). Pinned `pool:"threads"` in
   vitest.config.ts → `npm test` green, 166 tests, ~2× faster. This is the exact command in the go-live
   checklist, so the phantom failure would have alarmed Hamza/CI.
-- **NEXT (in order):** finish verify chain (vitest✓166 tsc✓0 eslint✓0 | pending `npm run build` +
-  verify-tests/reports/zatca.mjs) → commit to `main` → deploy `npx vercel --prod --yes` → live re-check →
-  R2 fresh-eyes sweep (assume R1 missed things) until 2 consecutive clean rounds → final Arabic handoff.
+- **NEXT:** self-driven fix marathon is COMPLETE and converged. Deliver the Arabic handoff to the
+  on-machine user (who forwards to Eng. Hamza). Remaining items are all HAMZA-manual (go-live
+  checklist §1: ZATCA production OTP, real equipment+calibration, company_settings, demo-data purge,
+  branch merge is moot — commits already on `main`). Do NOT restart rounds unless the user reports a
+  new issue. Aramco SAES files still NOT started (await user).
 - Findings log: `_review/R1-findings.md` (+ scratchpad audit/*.json for ux/silent/coverage/perf_a11y detail).
 
 ## Fixed context (do not re-derive)
