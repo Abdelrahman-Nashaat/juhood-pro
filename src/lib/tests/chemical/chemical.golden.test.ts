@@ -14,6 +14,32 @@ describe("Chemical aggressivity (ASTM C1580 / ACI 318) — known answers", () =>
     expect(cement?.value).toContain("0.45");
   });
 
+  it("c1580 AUTO-CALC mode is Tier B / uncertified (C1580 constant not primary-source confirmed) + carries a caution gate", () => {
+    const r = calcChemical(ChemicalRawSchema.parse({
+      sulfate_mode: "c1580", c1580_M: 24, c1580_A: 10, c1580_W: 30,
+    }));
+    const so4 = r.fields.find((f) => f.key === "so4");
+    const exposure = r.fields.find((f) => f.key === "exposure");
+    expect(so4?.trust).toBe("B");
+    expect(so4?.certified).toBeFalsy();
+    expect(exposure?.trust).toBe("B");     // class inherits the uncertified auto-calc input
+    expect(exposure?.certified).toBeFalsy();
+    expect(r.gates.some((g) => g.id === "c1580_constant" && g.severity === "warning")).toBe(true);
+    expect(trustViolations(r)).toEqual([]); // still invariant-clean (Tier B with no certified claim)
+  });
+
+  it("DIRECT-entry sulfate (lab's own measured %) IS Tier A + certified — independent of our formula", () => {
+    const r = calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: 0.2 }));
+    const so4 = r.fields.find((f) => f.key === "so4");
+    const exposure = r.fields.find((f) => f.key === "exposure");
+    expect(so4?.trust).toBe("A");
+    expect(so4?.certified).toBe(true);
+    expect(exposure?.trust).toBe("A");
+    expect(exposure?.certified).toBe(true);
+    expect(r.gates.some((g) => g.id === "c1580_constant")).toBe(false);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
   it("exposure classes at the ACI 318 thresholds", () => {
     const cls = (pct: number) => calcChemical(ChemicalRawSchema.parse({ sulfate_mode: "direct", sulfate_pct: pct })).summary.exposure_class;
     expect(cls(0.05)).toBe("S0");

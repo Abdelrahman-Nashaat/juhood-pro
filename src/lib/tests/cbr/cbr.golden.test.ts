@@ -42,6 +42,21 @@ describe("CBR (ASTM D1883 / AASHTO T193) — known answers", () => {
     expect(trustViolations(r)).toEqual([]);
   });
 
+  // INDEPENDENT published cross-check (Class-I anchor): Testbook worked example —
+  // load 64.6 kg at 2.5 mm, standard load 1370 kg → CBR = 64.6/1370×100 = 4.71%.
+  // The engine uses ASTM's exact 1000 psi reference (= 1360.8 kgf, not the rounded 1370),
+  // so it returns 4.7% — matching the published 4.71% within the standard-load rounding.
+  // Source: testbook.com/question-answer/find-the-cbr-value-at-2-5-mm-penetration.
+  it("reproduces an independent published CBR example (64.6 kg → 4.7% ≈ published 4.71%)", () => {
+    const kN = (64.6 * 9.80665) / 1000; // kgf → kN
+    const ind = calcCbr(CbrRawSchema.parse({
+      piston_area_mm2: 1935, zero_offset_mm: 0,
+      points: [{ penetration_mm: 0, load_kN: 0 }, { penetration_mm: 2.54, load_kN: kN }],
+    }));
+    expect(ind.summary.cbr_0_1).toBeCloseTo(4.7, 1);
+    expect(trustViolations(ind)).toEqual([]);
+  });
+
   it("proving-ring divisions × factor reproduce the direct-kN result exactly", () => {
     const direct = calcCbr(CbrRawSchema.parse({
       points: [

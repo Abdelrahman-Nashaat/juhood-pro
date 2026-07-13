@@ -30,11 +30,24 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
   const gates: ValidityGate[] = [];
   const fields: ComputedField[] = [];
 
-  // Sulfate
+  // Sulfate.
+  // Trust posture (Formula Trust Model): the C1580 auto-calc CONSTANT (2.5) could NOT be
+  // independently confirmed against the primary ASTM C1580-20 text (only the variable definitions
+  // are freely retrievable; the calculation clause is paywalled). An unconfirmed formula cannot
+  // back a CERTIFIED value — so in c1580 auto-calc mode the SO₄% and the exposure class derived
+  // from it are Tier B (uncertified) until Eng. Hamza confirms the constant against C1580-20.
+  // DIRECT-entry mode is the lab's own measured %, independent of our formula → stays Tier A.
+  // One-line flip (drop the mode check) once the constant is confirmed. See phase4-verification-status.md.
+  const so4Certified = raw.sulfate_mode !== "c1580";
+  const so4Trust: "A" | "B" = so4Certified ? "A" : "B";
   let so4: number | null = null;
   if (raw.sulfate_mode === "c1580") {
-    if (raw.c1580_M != null && raw.c1580_A && raw.c1580_W) so4 = (2.5 * raw.c1580_M) / (raw.c1580_A * raw.c1580_W);
-    else gates.push({ id: "c1580", labelAr: "أدخل قيم C1580: التركيز M وحجم العيّنة A وكتلة التربة W", severity: "warning", passed: false });
+    if (raw.c1580_M != null && raw.c1580_A && raw.c1580_W) {
+      so4 = (2.5 * raw.c1580_M) / (raw.c1580_A * raw.c1580_W);
+      gates.push({ id: "c1580_constant", labelAr: "قيمة الكبريتات محسوبة تلقائيًا بمعادلة ASTM C1580 §9.1؛ ثابت المعادلة قيد التأكيد مقابل النص الرسمي C1580-20 — القيمة (والفئة المبنية عليها) تقديرية غير معتمدة حتى التأكيد. للاعتماد أدخل النسبة المقيسة مباشرة.", severity: "warning", passed: false });
+    } else {
+      gates.push({ id: "c1580", labelAr: "أدخل قيم C1580: التركيز M وحجم العيّنة A وكتلة التربة W", severity: "warning", passed: false });
+    }
   } else {
     so4 = raw.sulfate_pct ?? null;
   }
@@ -43,10 +56,10 @@ export function calcChemical(raw: ChemicalRaw): CalcResult {
     const c = sulfateClass(so4r);
     // >5% by mass almost always means mg/kg (or gypsum-content %) was typed into the % field.
     if (so4 > 5) gates.push({ id: "so4_units", labelAr: `كبريتات ${so4r}% بالكتلة قيمة غير معتادة جدًا — إن كان القياس بوحدة mg/kg فالقيمة الصحيحة ${roundTo(so4 / 10000, 2)}% (القسمة على 10000)`, severity: "warning", passed: false });
-    fields.push({ key: "so4", labelAr: "الكبريتات الذائبة SO₄", value: so4r, unit: "% بالكتلة", trust: "A", citation: CITE_C1580, certified: true });
+    fields.push({ key: "so4", labelAr: "الكبريتات الذائبة SO₄", value: so4r, unit: "% بالكتلة", trust: so4Trust, citation: CITE_C1580, certified: so4Certified, note: so4Certified ? undefined : "تقديري — ثابت معادلة C1580 قيد التأكيد مقابل النص الرسمي (أدخل النسبة مباشرةً للاعتماد)" });
     // mg/kg from the unrounded % (rounding the % first loses up to ±50 mg/kg).
-    fields.push({ key: "so4_mgkg", labelAr: "الكبريتات", value: roundTo(so4 * 10000, 0), unit: "mg/kg", trust: "A", citation: CITE_C1580 });
-    fields.push({ key: "exposure", labelAr: `فئة التعرّض الكبريتي (${c.nameAr})`, value: c.cls, trust: "A", citation: CITE_ACI, certified: true });
+    fields.push({ key: "so4_mgkg", labelAr: "الكبريتات", value: roundTo(so4 * 10000, 0), unit: "mg/kg", trust: so4Trust, citation: CITE_C1580 });
+    fields.push({ key: "exposure", labelAr: `فئة التعرّض الكبريتي (${c.nameAr})`, value: c.cls, trust: so4Trust, citation: CITE_ACI, certified: so4Certified, note: so4Certified ? undefined : "الفئة مبنية على قيمة كبريتات محسوبة تلقائيًا (C1580) قيد التأكيد — غير معتمدة حتى إدخال النسبة المقيسة مباشرةً" });
     fields.push({
       key: "cement", labelAr: "متطلبات الخرسانة (SBC 304 §4.3)",
       value: c.wcm == null ? "لا متطلبات خاصة" : `${c.cementAr} · w/cm ≤ ${c.wcm}`,

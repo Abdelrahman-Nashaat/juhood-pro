@@ -99,3 +99,54 @@ your own reference example or a sample report, since their golden tests are self
 rather than independently anchored. Sieve, Classification, Atterberg (one-point), and Field
 Density are anchored to external worked examples and are the strongest. Provide the **SBC
 304/303** pages to lift the sabkha/chloride limits out of Tier-B.
+
+---
+
+## UPDATE 2026-07-13 — Class-(II) closure pass (Opus 4.8, autonomous verification round)
+
+Triggered by the owner: *"معادلات الفئة II … الأرقام ليست موثّقة من جهة مستقلة بعد … نريد كل شيء
+متحقق."* This round closed the Class-(II) gap the 2026-06-26 table flagged, now that the **official
+SBC 303-AR-2024 and SBC 304-AR-2024 full texts are on hand** (`_spec_source/saudi_codes/`,
+291 KB + 514 KB) — the 2026-06 status predated them.
+
+**What changed (code):**
+- **Chemical / sulfate — c1580 auto-calc downgraded to Tier B (uncertified).** The C1580 `%SO₄ =
+  2.5·M/(A·W)` **constant `2.5` could not be independently confirmed** against the primary ASTM
+  C1580-20 calculation clause (variable definitions retrievable; the clause itself is paywalled and
+  the free PDF hosts 403/return non-PDF). Per the Formula Trust Model, an unconfirmed formula cannot
+  back a **certified** value → in `sulfate_mode:"c1580"` the `so4`% **and** the exposure class derived
+  from it are now Tier B + a caution gate (`c1580_constant`). **`sulfate_mode:"direct"` (the lab's own
+  measured %) stays Tier A / certified** — it does not depend on our formula. **One-line flip** (drop
+  the mode check in `chemical/calc.ts`) once Hamza confirms the constant. → **Go-live item.**
+- **CBR — independent published anchor added (Class II → I).** New golden reproduces a third-party
+  worked example (Testbook: 64.6 kg @2.5 mm ÷ 1370 kg = 4.71%); the engine returns **4.7%** (it uses
+  ASTM's exact 1000 psi = 1360.8 kgf, not the rounded 1370 kg — a <1% standard-load-rounding gap).
+  The metric IS standard loads (1370/2055 kg) were also confirmed to equal the code's stress reference
+  (1000/1500 psi × 3-in² piston), an independent cross-check of the reference stresses.
+
+**What was re-verified (no code change needed — already correct):**
+- **Sulfate exposure thresholds 0.10 / 0.20 / 2.00 %** — re-confirmed identical to **ACI 318-19
+  Table 19.3.1.1** and the on-hand **SBC 304-AR-2024** text. The **class boundaries are Tier A**; only
+  the auto-calc *input* is the Tier-B concern above (direct-entry class is certified).
+- **Sabkha prescriptions now grounded in official SBC 303-2024 §11.5 text** (was Tier-B/deferred in
+  the 2007-only era): min cement **370 kg/m³**, **w/c ≤ 0.40** (corrosion) / **0.45** (sulfate),
+  epoxy-coated rebar, **cover ≥ 75 mm** — all four verified verbatim in
+  `SBC303-AR-2024_full-text-extract.txt` (lines ~3068-3070 for 370/0.40/0.45; ~1807 for 75 mm; note
+  Arabic-PDF digit-reversal artifacts, e.g. "073"→370, "57"→75). Shipped as an **advisory gate**, not
+  a certified value — correct (sabkha needs geotechnical confirmation).
+- **Proctor** — density (ρt=2.038 / ρd=1.831) and D4718 oversize (MDD_corr≈2.048 / OMC 10.2%) remain
+  externally anchored to **WAQTC FOP** worked examples (Class I). The quadratic-peak MDD/OMC was
+  re-run against a 5-point dataset and the vertex correctly lands on the data maximum.
+- **Plate Load** — `q=P/A`, `Ks=q/s`, `q_safe=q_ult/FS`, and the Terzaghi-Peck scale corrections
+  re-run and confirmed; the engine correctly areas the *declared* plate size. Ks/q_ult stay
+  definitional (that *is* the standard's definition); graphical q_ult remains operator-assisted.
+- **Acceptance thresholds are NOT hardcoded verdicts.** Confirmed every `passed` verdict compares a
+  computed value to a **user-entered project requirement**: proctor/field-density `required_rc_percent`,
+  plate-load `design_pressure_kpa` / `design_settlement_mm` / `fs`, sieve project envelope. The
+  SBC-303 bearing/settlement figures (600/200/150/100/75 kPa; 60/40/80/60 mm) appear **nowhere** as a
+  baked-in pass/fail — they are editable, project-specific design defaults, exactly as intended.
+
+**Still open for Hamza (go-live):** (1) confirm the **ASTM C1580** calc constant → flip sulfate
+auto-calc back to Tier A; (2) sign off the **required-equipment matrix** (still engineering judgement,
+esp. the `anyOf` groups); (3) confirm current-edition **SBC 304** min-cementitious / f′c table numbers
+before any prescriptive mix figure is surfaced (still deferred — only stable cement-type + w/cm shown).
