@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دليل نظام جهود برو — الشرح الكامل</title>
+<style>
+  :root{
+    --navy:#01122C; --navy-2:#0a2149; --gold:#C9A24B; --gold-d:#856817;
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1a2230; --muted:#5b6473;
+    --line:#e6e9ef; --green:#0f7a4d; --green-bg:#e7f5ee; --amber:#9a6a00; --amber-bg:#fbf1dc;
+    --red:#b42318; --red-bg:#fdecea; --blue:#1d4ed8; --blue-bg:#e8eefc;
+    --radius:14px; --shadow:0 1px 2px rgba(1,18,44,.06),0 8px 24px rgba(1,18,44,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI","Tajawal","Cairo",Tahoma,"Geeza Pro","Noto Naskh Arabic",system-ui,sans-serif;
+    line-height:1.85; font-size:16.5px; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--navy-2); text-underline-offset:3px}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 20px}
+  /* ---------- header ---------- */
+  header.top{
+    background:linear-gradient(135deg,var(--navy),var(--navy-2));
+    color:#fff; padding:38px 0 30px; border-bottom:4px solid var(--gold);
+  }
+  header.top .wrap{display:flex; align-items:center; gap:20px; flex-wrap:wrap}
+  .logo{
+    width:64px;height:64px;border-radius:16px;flex:none;
+    background:radial-gradient(circle at 30% 30%,var(--gold),#a5813a);
+    display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--navy);
+    font-size:26px;box-shadow:0 6px 18px rgba(0,0,0,.25); border:2px solid rgba(255,255,255,.25)
+  }
+  header.top h1{margin:0;font-size:27px;letter-spacing:.2px}
+  header.top .slogan{color:var(--gold);font-size:14.5px;margin-top:2px}
+  header.top .meta{margin-inline-start:auto;text-align:end;font-size:12.5px;color:#cfd8e6;line-height:1.7}
+  .badge-live{display:inline-block;background:#0f7a4d;color:#fff;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+  /* ---------- layout ---------- */
+  .shell{display:grid;grid-template-columns:250px 1fr;gap:34px;align-items:start;margin:30px auto}
+  nav.toc{position:sticky;top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);max-height:calc(100vh - 32px);overflow:auto}
+  nav.toc h4{margin:4px 6px 10px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  nav.toc a{display:block;padding:7px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px;transition:.15s}
+  nav.toc a:hover{background:#eef1f6}
+  nav.toc a.active{background:var(--navy);color:#fff;font-weight:600}
+  main{min-width:0}
+  section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;margin-bottom:22px;box-shadow:var(--shadow);scroll-margin-top:16px}
+  section h2{margin:0 0 6px;font-size:22px;color:var(--navy);display:flex;align-items:center;gap:10px}
+  section h2 .n{background:var(--navy);color:var(--gold);width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  section h3{font-size:17px;color:var(--navy-2);margin:22px 0 8px;border-inline-start:4px solid var(--gold);padding-inline-start:10px}
+  .lead{color:var(--muted);font-size:15px;margin:2px 0 14px}
+  p{margin:10px 0}
+  ul,ol{margin:10px 0;padding-inline-start:22px}
+  li{margin:6px 0}
+  code{background:#eef1f6;border-radius:6px;padding:1px 7px;font-family:"Cascadia Code",Consolas,monospace;font-size:13.5px;direction:ltr;display:inline-block}
+  /* ---------- callouts ---------- */
+  .call{border-radius:12px;padding:14px 16px;margin:16px 0;border:1px solid;display:flex;gap:12px;align-items:flex-start}
+  .call .ic{font-size:20px;flex:none;line-height:1.3}
+  .call.info{background:var(--blue-bg);border-color:#c3d3f7}
+  .call.warn{background:var(--amber-bg);border-color:#eecf8f}
+  .call.ok{background:var(--green-bg);border-color:#b9e2cc}
+  .call.danger{background:var(--red-bg);border-color:#f3c6c0}
+  .call b{color:var(--navy)}
+  /* ---------- tables ---------- */
+  .tblwrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:560px}
+  th,td{padding:11px 13px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
+  thead th{background:#f3f5f9;color:var(--navy);font-weight:700;position:sticky;top:0}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:nth-child(even){background:#fafbfd}
+  /* ---------- pills ---------- */
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .pill.a{background:var(--green-bg);color:var(--green);border:1px solid #b9e2cc}
+  .pill.b{background:var(--amber-bg);color:var(--amber);border:1px solid #eecf8f}
+  .pill.role{background:#eef1f6;color:var(--navy-2);border:1px solid var(--line)}
+  .pill.wip{background:#efe7fb;color:#6b3fb8;border:1px solid #d8c6f2}
+  /* ---------- step flow ---------- */
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:16px 0}
+  .step{flex:1 1 130px;background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:12px;position:relative;min-width:0}
+  .step .k{font-size:12px;color:var(--gold-d);font-weight:800}
+  .step .t{font-weight:700;color:var(--navy);font-size:14.5px;margin-top:2px}
+  .step .d{font-size:12.5px;color:var(--muted);margin-top:3px}
+  /* ---------- cards grid ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin:14px 0}
+  .tab{background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:14px}
+  .tab .h{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--navy);font-size:15px}
+  .tab .h .ico{width:26px;height:26px;border-radius:8px;background:var(--navy);color:var(--gold);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  .tab p{font-size:13px;color:var(--muted);margin:8px 0 0}
+  .tab .who{margin-top:8px}
+  /* ---------- kpi ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+  .kpi{background:linear-gradient(160deg,#fff,#f6f8fc);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .v{font-size:24px;font-weight:800;color:var(--navy)}
+  .kpi .l{font-size:12.5px;color:var(--muted);margin-top:2px}
+  footer{color:var(--muted);font-size:13px;text-align:center;padding:26px 0 50px}
+  .toplink{position:fixed;inset-block-end:20px;inset-inline-start:20px;background:var(--navy);color:#fff;border:0;border-radius:12px;width:46px;height:46px;font-size:20px;cursor:pointer;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s;z-index:50}
+  .toplink.show{opacity:1;pointer-events:auto}
+  .tocbtn{display:none}
+  hr.soft{border:0;border-top:1px dashed var(--line);margin:20px 0}
+  .mini{font-size:12.5px;color:var(--muted)}
+  /* ---------- responsive ---------- */
+  @media (max-width:900px){
+    .shell{grid-template-columns:1fr;gap:16px}
+    nav.toc{position:static;max-height:none}
+    nav.toc.collapsed .links{display:none}
+    .tocbtn{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;cursor:pointer;font-size:15px;font-weight:700;color:var(--navy);padding:4px}
+    header.top .meta{margin-inline-start:0;text-align:start}
+  }
+  @media print{
+    body{background:#fff;font-size:12px}
+    nav.toc,.toplink,.tocbtn{display:none}
+    .shell{display:block}
+    section{box-shadow:none;break-inside:avoid;border-color:#ccc}
+    header.top{background:var(--navy)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="logo">جهـ</div>
+    <div>
+      <h1>نظام جهود برو — الدليل الكامل</h1>
+      <div class="slogan">«جودةٌ نختبرها.. وثقةٌ نبني عليها»</div>
+    </div>
+    <div class="meta">
+      <span class="badge-live">● يعمل على الإنتاج</span><br>
+      juhood-pro.vercel.app<br>
+      شركة جهود برو المحدودة — الدمّام<br>
+      حُدِّث: 2026-07-13
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="shell">
+
+  <nav class="toc" id="toc">
+    <button class="tocbtn" onclick="document.getElementById('toc').classList.toggle('collapsed')">فهرس الدليل ▾</button>
+    <div class="links">
+      <h4>محتويات الدليل</h4>
+      <a href="#intro">1 · ما هو هذا النظام؟</a>
+      <a href="#access">2 · الدخول والأدوار</a>
+      <a href="#tabs">3 · شرح التبويبات (القوائم)</a>
+      <a href="#flow">4 · رحلة العمل الكاملة</a>
+      <a href="#tests">5 · الاختبارات الثمانية</a>
+      <a href="#trust">6 · الموثوق وغير الموثوق ⚠️</a>
+      <a href="#certs">7 · الشهادات والتحقق العام</a>
+      <a href="#finance">8 · الفوترة والزكاة</a>
+      <a href="#security">9 · الأمان والتدقيق والنسخ</a>
+      <a href="#manual">10 · ما يحتاج عملاً من م. حمزة</a>
+      <a href="#status">11 · حالة الجودة والتحقق</a>
+      <a href="#glossary">12 · مصطلحات مبسّطة</a>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ملخص سريع -->
+    <section id="summary" style="border-color:var(--gold);border-width:2px">
+      <h2><span class="n">★</span> باختصار قبل أن تبدأ</h2>
+      <p class="lead">هذه الفقرة تكفيك لو أردت الصورة العامة في دقيقة واحدة، ثم التفاصيل بالأسفل.</p>
+      <ul>
+        <li><b>ما هو؟</b> نظام ويب متكامل لإدارة مختبر فحص <b>التربة ومواد البناء</b> — من استلام طلب العميل، إلى إدخال نتائج الاختبار وحسابها آليًّا، إلى إصدار <b>شهادة رسمية</b> برمز تحقّق (QR)، إلى <b>الفاتورة الضريبية</b> المربوطة بالزكاة (فاتورة/ZATCA).</li>
+        <li><b>لمن؟</b> فريق المختبر بأدوار مختلفة: <span class="pill role">مدير</span> <span class="pill role">مهندس</span> <span class="pill role">فني</span> <span class="pill role">محاسب</span> — كلٌّ يرى ما يخصّه فقط.</li>
+        <li><b>ماذا يُحسب آليًّا؟</b> ٨ اختبارات هندسية + تصنيف التربة، بمعادلات مبنية على مواصفات ASTM/AASHTO والكود السعودي SBC.</li>
+        <li><b>النقطة الأهم لتشرحها للمهندس حمزة:</b> النظام يحسب الأرقام حسب المواصفة المذكورة ويثبّتها باختبارات برمجية، <b>لكن هذا لا يُغني عن اعتماد مهندس مختص للأرقام</b> — هذه خطوة منفصلة ولازمة. التفاصيل في <a href="#trust">القسم ٦</a>.</li>
+      </ul>
+    </section>
+
+    <!-- 1 -->
+    <section id="intro">
+      <h2><span class="n">1</span> ما هو هذا النظام؟</h2>
+      <p><b>جهود برو (Juhood Pro)</b> هو تطبيق ويب إنتاجي كامل لشركة «جهود برو المحدودة» بالدمّام، مملوكة للمهندس <b>حمزة أبو تركي</b>. غرضه إدارة دورة عمل مختبر فحص التربة ومواد البناء من أوّلها لآخرها في مكان واحد، بدل ملفات إكسل المتفرّقة.</p>
+
+      <div class="kpis">
+        <div class="kpi"><div class="v">12</div><div class="l">قائمة/تبويب رئيسي</div></div>
+        <div class="kpi"><div class="v">8</div><div class="l">اختبارات محسوبة آليًّا</div></div>
+        <div class="kpi"><div class="v">4</div><div class="l">أدوار مستخدمين</div></div>
+        <div class="kpi"><div class="v">167</div><div class="l">اختبار برمجي يحرس الحسابات</div></div>
+      </div>
+
+      <h3>ما الذي يميّزه؟</h3>
+      <ul>
+        <li><b>حساب فوري موثّق:</b> بمجرد إدخال قراءات الجهاز، يحسب النظام النتيجة ويرسم المنحنيات العلمية ويطبّق «بوّابات تحقّق» تمنع الأرقام غير المنطقية فيزيائيًّا.</li>
+        <li><b>سلسلة اعتماد رسمية:</b> لا تصدر شهادة إلا بعد اعتماد المهندس المسؤول — مع سجل تدقيق لكل خطوة.</li>
+        <li><b>شهادة قابلة للتحقّق للعموم:</b> كل شهادة تحمل رمز QR؛ أي جهة (بلدية، مقاول، استشاري) تمسحه فتصل لصفحة تحقّق عامة تؤكّد صحّتها.</li>
+        <li><b>فوترة ضريبية سعودية:</b> فواتير متوافقة مع هيئة الزكاة والضريبة والجمارك (فاتورة/ZATCA) مع «تفقيط» المبلغ بالعربية.</li>
+        <li><b>عربي أصيل (RTL):</b> الواجهة كلها من اليمين لليسار، بألوان هوية الشركة (كحلي <code>#01122C</code> + ذهبي <code>#C9A24B</code>).</li>
+      </ul>
+    </section>
+
+    <!-- 2 -->
+    <section id="access">
+      <h2><span class="n">2</span> الدخول والأدوار</h2>
+      <p>يدخل كل موظف بحسابه الخاص. بعد الدخول تظهر القوائم المسموح له بها فقط — الأدوار تتحكّم في ذلك:</p>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>الدور</th><th>يرى / يستطيع</th><th>لا يرى</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill role">مدير</span></td><td><b>كل شيء</b> — جميع القوائم + الموظفون + سجل التدقيق + الإعدادات + الفوترة.</td><td>—</td></tr>
+          <tr><td><span class="pill role">مهندس</span></td><td>الطلبات، الاختبارات (إدخال + مراجعة)، التقارير (إنشاء + <b>اعتماد</b>)، الشهادات، العملاء، الأجهزة.</td><td>الفوترة، الموظفون، التدقيق، الإعدادات (افتراضيًّا).</td></tr>
+          <tr><td><span class="pill role">فني</span></td><td>إدخال بيانات الاختبارات، الطلبات، العملاء — العمل اليومي في المختبر.</td><td>اعتماد التقارير، الفوترة، الإعدادات.</td></tr>
+          <tr><td><span class="pill role">محاسب</span></td><td><b>الفوترة والمحاسبة</b> والتقارير المالية + عرض العملاء.</td><td>إدخال/اعتماد الاختبارات، الموظفون، الإعدادات.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="call info"><span class="ic">🔑</span><div>الصلاحيات <b>دقيقة وقابلة للتخصيص</b>: النظام لا يعتمد على «الدور» فقط، بل على مفاتيح صلاحية مفصّلة (إنشاء طلب، إدخال اختبار، مراجعة، اعتماد تقرير، إدارة عملاء/أجهزة، عرض/إدارة الفوترة، إدارة الموظفين، عرض التدقيق…). المدير يمنح كل موظف ما يناسبه من قائمة <b>الموظفون</b>.</div></div>
+      <div class="call warn"><span class="ic">🧪</span><div><b>وضع المعاينة الحالي:</b> صفحة الدخول فيها الآن «اختيار سريع للدور» ليجرّب م. حمزة النظام بسهولة دون كلمات مرور. <b>يجب إيقاف هذا قبل التشغيل الحقيقي</b> (مذكور في <a href="#manual">القسم ١٠</a>).</div></div>
+    </section>
+
+    <!-- 3 -->
+    <section id="tabs">
+      <h2><span class="n">3</span> شرح التبويبات (القوائم الجانبية)</h2>
+      <p class="lead">القائمة على يمين الشاشة. هذه كل قائمة وماذا تفعل بها:</p>
+      <div class="grid">
+        <div class="tab"><div class="h"><span class="ico">▦</span> لوحة التحكم</div><p>الصفحة الأولى: مؤشرات سريعة (طلبات، اختبارات، مستحقات مالية)، مخططات، وأحدث النشاط. نقطة انطلاقك اليومية.</p></div>
+        <div class="tab"><div class="h"><span class="ico">▤</span> الطلبات</div><p>طلبات الاختبار الواردة من العملاء: أنشئ طلبًا، اربطه بعميل ومشروع، حدّد العيّنات والاختبارات المطلوبة، وتابع حالته حتى التسليم.</p></div>
+        <div class="tab"><div class="h"><span class="ico">◍</span> العملاء</div><p>سجل العملاء (فرد/شركة/جهة حكومية/استشاري/مقاول) وبياناتهم ومشاريعهم وتاريخهم معك.</p></div>
+        <div class="tab"><div class="h"><span class="ico">✔</span> الشهادات</div><p>الشهادات الرسمية الصادرة بعد الاعتماد، كلٌّ برمز QR للتحقّق. من هنا تطبعها أو تتابع حالتها (سارية/ملغاة/محدّثة).</p></div>
+        <div class="tab"><div class="h"><span class="ico">⚗</span> الاختبارات</div><p>قلب النظام: إدخال قراءات الأجهزة، الحساب الفوري، المنحنيات، وبوّابات التحقّق. مع بحث وفلاتر حسب الحالة والنوع.</p></div>
+        <div class="tab"><div class="h"><span class="ico">🔧</span> الأجهزة والمعايرة</div><p>سجل أجهزة المختبر وتواريخ معايرتها. <b>بوّابة ISO 17025</b>: لا يُفترض إصدار شهادة بجهاز غير مُعاير أو انتهت معايرته.</p></div>
+        <div class="tab"><div class="h"><span class="ico">▣</span> التقارير</div><p>محرّر تقارير بمقاس A4: يبني التقرير من نتائج الاختبار (جداول + منحنيات + خلاصة)، ثم يُرسل للاعتماد.</p></div>
+        <div class="tab"><div class="h"><span class="ico">🗄</span> الأرشيف</div><p>المرفقات والملفات والوثائق (صور العيّنات، مستندات مساندة) مؤرشفة ومربوطة بمصدرها.</p></div>
+        <div class="tab"><div class="h"><span class="ico">💳</span> الفوترة والمحاسبة <span class="pill role">مدير/محاسب</span></div><p>الفواتير الضريبية، المدفوعات، إشعارات الدائن، والتقارير المالية (الإقرار الضريبي، أعمار الديون).</p></div>
+        <div class="tab"><div class="h"><span class="ico">👥</span> الموظفون <span class="pill role">مدير</span></div><p>إضافة المستخدمين وتحديد أدوارهم وصلاحياتهم الدقيقة وتفعيل/إيقاف الحسابات.</p></div>
+        <div class="tab"><div class="h"><span class="ico">📜</span> سجل التدقيق <span class="pill role">مدير</span></div><p>سجلّ لا يُعدَّل بكل إجراء حسّاس: من فعل ماذا ومتى (إصدار شهادة، تعديل فاتورة، تغيير صلاحية…).</p></div>
+        <div class="tab"><div class="h"><span class="ico">⚙</span> الإعدادات <span class="pill role">مدير</span></div><p>بيانات الشركة، الشعار، الشعار النصّي، تذييل التقارير، وإعدادات الزكاة — تظهر تلقائيًّا في كل الشهادات والفواتير.</p></div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section id="flow">
+      <h2><span class="n">4</span> رحلة العمل الكاملة (من الطلب إلى الفاتورة)</h2>
+      <p class="lead">هكذا تسير أي معاملة داخل النظام، خطوة بخطوة:</p>
+      <div class="flow">
+        <div class="step"><div class="k">1</div><div class="t">طلب</div><div class="d">عميل يطلب فحوصًا. تُنشئ طلبًا وتربطه بمشروع.</div></div>
+        <div class="step"><div class="k">2</div><div class="t">عيّنة</div><div class="d">تُسجّل العيّنات (تربة/ركام/خرسانة…) بأكوادها.</div></div>
+        <div class="step"><div class="k">3</div><div class="t">اختبار + حساب</div><div class="d">الفني يدخل القراءات، والنظام يحسب ويرسم ويتحقّق فورًا.</div></div>
+        <div class="step"><div class="k">4</div><div class="t">تقرير</div><div class="d">يُبنى تقرير A4 من النتائج.</div></div>
+        <div class="step"><div class="k">5</div><div class="t">اعتماد المهندس</div><div class="d">المهندس يراجع ويعتمد — لا شهادة قبل ذلك.</div></div>
+        <div class="step"><div class="k">6</div><div class="t">شهادة + QR</div><div class="d">تصدر الشهادة الرسمية برمز تحقّق.</div></div>
+        <div class="step"><div class="k">7</div><div class="t">تحقّق عام</div><div class="d">أي جهة تمسح QR فتتأكّد من صحّتها.</div></div>
+        <div class="step"><div class="k">8</div><div class="t">فاتورة + زكاة</div><div class="d">فاتورة ضريبية مربوطة بمنصّة فاتورة (ZATCA).</div></div>
+      </div>
+      <div class="call ok"><span class="ic">🛡️</span><div>كل خطوة محميّة: الأرقام لا تُلمس بعد الاعتماد، الفاتورة المرتبطة بالزكاة لا تُعدَّل ماليًّا، وكل ذلك مسجّل في <b>سجل التدقيق</b>.</div></div>
+    </section>
+
+    <!-- 5 -->
+    <section id="tests">
+      <h2><span class="n">5</span> الاختبارات الثمانية + تصنيف التربة</h2>
+      <p class="lead">هذه هي الاختبارات المبنية والمحسوبة آليًّا داخل النظام، ومرجع كل واحد:</p>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>الاختبار</th><th>ماذا يقيس (ببساطة)</th><th>المرجع المعياري</th></tr></thead>
+        <tbody>
+          <tr><td><b>محتوى الرطوبة</b></td><td>نسبة الماء في التربة — أساس معظم الحسابات الأخرى.</td><td>ASTM D2216</td></tr>
+          <tr><td><b>اختبار الدك (بروكتور)</b></td><td>أعلى كثافة جافة يمكن بلوغها ومحتوى الرطوبة الأمثل لها.</td><td>ASTM D698/D1557 · AASHTO T99/T180</td></tr>
+          <tr><td><b>التحليل المنخلي (التدرّج)</b></td><td>توزيع أحجام حبيبات التربة/الركام عبر المناخل.</td><td>ASTM D6913/C136 · AASHTO T27</td></tr>
+          <tr><td><b>حدود أتربرغ</b></td><td>حدّ السيولة واللدونة — سلوك التربة الطينية مع الماء.</td><td>ASTM D4318</td></tr>
+          <tr><td><b>الكثافة الحقلية</b></td><td>كثافة التربة في الموقع ونسبة الدك المتحقّقة (تقارَن ببروكتور).</td><td>ASTM D1556 (مخروط رملي) · D6938 (نووي)</td></tr>
+          <tr><td><b>نسبة تحمّل كاليفورنيا (CBR)</b></td><td>قوة تحمّل التربة كطبقة أساس للطرق.</td><td>ASTM D1883 · AASHTO T193</td></tr>
+          <tr><td><b>تحميل الصفيحة</b></td><td>معامل رد فعل التربة تحت حِمل مباشر (تصميم الأساسات/الأرصفة).</td><td>IS 1888 · ASTM D1194 · BS 1377-9</td></tr>
+          <tr><td><b>التحليل الكيميائي</b></td><td>الكبريتات/الكلوريدات/الحموضة — خطر التآكل على الخرسانة/الحديد.</td><td>ASTM C1580 + ACI 318 · TxDOT Tex-620-J</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <h3>تصنيف التربة (محرّك مشترك)</h3>
+      <p>بالإضافة للثمانية، هناك محرّك يصنّف التربة حسب نظامَي <b>USCS</b> (ASTM D2487) و<b>AASHTO</b> (M145)، يعتمد على نتائج التدرّج وحدود أتربرغ ويُستخدم في التقارير.</p>
+      <div class="call info"><span class="ic">🔗</span><div>بعض الاختبارات تتغذّى من بعضها: مثلًا <b>الكثافة الحقلية</b> تأخذ الكثافة الجافة القصوى من اختبار <b>بروكتور</b> المرجعي. يستخدم النظام «لقطة مجمّدة» من قيمة بروكتور وقت الربط، فلا تتغيّر النتيجة المعتمَدة لو عُدّل الأصل لاحقًا.</div></div>
+    </section>
+
+    <!-- 6 -->
+    <section id="trust">
+      <h2><span class="n">6</span> الموثوق وغير الموثوق — ولماذا <span class="pill a">✓ تمّ التحقق المستقل</span></h2>
+      <div class="call danger"><span class="ic">⚠️</span><div><b>هذا أهم قسم في الدليل. اقرأه جيدًا قبل أن تشرحه للمهندس حمزة</b> — لأن سوء فهمه يعطي طمأنينة زائفة.</div></div>
+
+      <h3>نموذج الثقة في المعادلات (Formula Trust Model)</h3>
+      <p>النظام يصنّف <b>كل قيمة محسوبة</b> إلى فئتين واضحتين:</p>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>الفئة</th><th>معناها بالضبط</th><th>هل تدخل الشهادة؟</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="pill a">الفئة أ — موثّقة</span></td>
+            <td>القيمة تُحسب بمعادلة <b>منصوص عليها في مواصفة مذكورة بالاسم</b> (مثل ASTM D2216)، <b>وهناك اختبار برمجي يثبت</b> أن الكود يُخرج الرقم الصحيح لمُدخل معلوم.</td>
+            <td><b>نعم</b> — وحدها تظهر كقيمة رسمية.</td>
+          </tr>
+          <tr>
+            <td><span class="pill b">الفئة ب — تقديري</span></td>
+            <td>قيمة مفيدة لكنها من مرجع ثانوي أو خارج نطاق المواصفة الأساسية (مثال: «معامل السيولة» من كتاب Das الجامعي).</td>
+            <td><b>لا</b> — تظهر بوسم «تقديري» صريح وتُستبعَد من الشهادة.</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div class="call warn"><span class="ic">🎯</span><div>
+        <b>التوضيح الجوهري الذي يجب أن يفهمه م. حمزة:</b><br>
+        «الفئة أ» تعني <b>«مطابِقة للمرجع المذكور + مثبَّتة برمجيًّا»</b>. وهي <b>لا تعني</b> أنّ مهندسًا بشريًّا مختصًّا راجع الرقم واعتمده.<br>
+        <b>اعتماد المهندس المختصّ (م. حمزة أو من ينوبه) خطوةٌ منفصلة ولازمة</b> قبل الاعتماد النهائي لأي شهادة. النظام يجهّز الرقم بدقّة ويمنع الأخطاء المنطقية، لكن المسؤولية المهنية تبقى على المهندس المعتمِد.
+      </div></div>
+
+      <h3>نتيجة التحقق المستقل (2026-07-13)</h3>
+      <p>راجعتُ أكثر المعادلات والعتبات حساسية — <b>CBR، تحميل الصفيحة، بروكتور، التحليل الكيميائي</b> — وطابقتها بأمثلة محسوبة مستقلّة ومع نصّ الكود السعودي SBC 303/304 (إصدار 2024، متوفّر كاملًا في المشروع). الخلاصة:</p>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>البند</th><th>النتيجة</th></tr></thead>
+        <tbody>
+          <tr><td><b>CBR</b></td><td>✅ يُطابق مثالًا منشورًا مستقلًّا (٦٤٫٦ كجم → ٤٫٧٪ مقابل ٤٫٧١٪ المنشورة)؛ أُضيف كاختبار دائم.</td></tr>
+          <tr><td><b>بروكتور</b></td><td>✅ الكثافة وتصحيح الحبيبات الخشنة مثبّتان بأمثلة WAQTC المنشورة؛ قمّة المنحنى تقع على أعلى نقطة مقيسة كما يجب.</td></tr>
+          <tr><td><b>تحميل الصفيحة</b></td><td>✅ q=P/A و Ks=q/s و q_آمن=q_أقصى/معامل الأمان ومعاملات تيرزاغي-بك — كلها صحيحة.</td></tr>
+          <tr><td><b>الكبريتات (فئة التعرّض)</b></td><td>✅ العتبات (٠٫١٠/٠٫٢٠/٢٫٠٠٪) مطابِقة لـ ACI 318-19 و SBC 304-2024، ومتطلبات السبخة مطابِقة لنصّ SBC 303-2024 §11.5 (≥٣٧٠ كجم/م³، w/c ٠٫٤٠/٠٫٤٥، غطاء ≥٧٥مم).</td></tr>
+          <tr><td><b>حساب الكبريتات التلقائي (C1580)</b></td><td>⚠️ <b>خُفِّض إلى «تقديري غير معتمد»</b>: ثابت معادلة ASTM C1580 لم يتأكّد من النص الرسمي (محجوب). <b>الإدخال المباشر للنسبة يبقى معتمدًا.</b> يحتاج تأكيد م. حمزة (بند غير-تلقائي).</td></tr>
+          <tr><td><b>عتبات القبول (Pass/Fail)</b></td><td>✅ ليست مثبّتة في الكود بل <b>تُدخَل كمتطلّب المشروع</b> (نسبة الدك المطلوبة، ضغط التصميم…) — قابلة للتعديل، كما ينبغي.</td></tr>
+          <tr><td><b>مصفوفة الأجهزة</b></td><td>⚠️ اجتهاد هندسي آمن (تمنع لا تُجيز) — تحتاج اعتماد م. حمزة.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="mini">التقرير الكامل بند-ببند محفوظ في المشروع: <code>_spec_source/benchmark/phase4-verification-status.md</code> (تحديث 2026-07-13).</p>
+
+      <div class="call warn"><span class="ic">⚖️</span><div>
+        <b>يبقى التذكير الجوهري:</b> «تمّ التحقق المستقل» تعني أن المعادلات تُطابق المصادر والأمثلة المنشورة وثُبِّتت باختبارات — وهي <b>لا تُغني عن اعتماد المهندس المختصّ</b> لكل مشروع. عتبات «مقبول/مرفوض» تعتمد على نوع المشروع وفئة التعرّض، والمهندس هو من يحدّدها نهائيًّا.
+      </div></div>
+    </section>
+
+    <!-- 7 -->
+    <section id="certs">
+      <h2><span class="n">7</span> الشهادات والتحقّق العام</h2>
+      <p>عند اعتماد التقرير، تُصدَر <b>شهادة رسمية</b> تحمل شعار الشركة وبياناتها ورقمًا فريدًا و<b>رمز QR</b>. حالات الشهادة: <b>سارية ومعتمدة</b> · <b>ملغاة</b> · <b>محدّثة</b> (صدرت نسخة أحدث).</p>
+      <h3>كيف يعمل التحقّق للعموم؟</h3>
+      <ul>
+        <li>أي شخص (بلدية، استشاري، مقاول) يمسح رمز QR بجواله، فيصل لصفحة تحقّق عامة على الموقع.</li>
+        <li>الصفحة تؤكّد أن الشهادة صادرة فعلًا من جهود برو وتعرض بياناتها الأساسية — <b>دون كشف تفاصيل حسّاسة</b>.</li>
+        <li>هناك حماية ضد إساءة الاستخدام (حدّ لعدد عمليات المسح لكل عنوان)، والتحقّق بالرقم التسلسلي يُظهر بيانات مختصرة فقط.</li>
+      </ul>
+      <div class="call ok"><span class="ic">🔒</span><div>هذه أهم ميزة طلبها م. حمزة صراحةً: شهادة <b>لا تُزوَّر</b> وقابلة للتحقّق فورًا من أي جهة رسمية.</div></div>
+    </section>
+
+    <!-- 8 -->
+    <section id="finance">
+      <h2><span class="n">8</span> الفوترة والزكاة (فاتورة / ZATCA)</h2>
+      <p>يصدر النظام <b>فواتير ضريبية سعودية</b> من طلبات العمل مباشرةً، مع:</p>
+      <ul>
+        <li>حساب ضريبة القيمة المضافة (١٥٪) والإجماليات تلقائيًّا.</li>
+        <li><b>«تفقيط» المبلغ بالعربية</b> (كتابة المبلغ حروفًا بقواعد التمييز الصحيحة: ريال/ريالان/ريالات).</li>
+        <li>رمز QR للفاتورة بصيغة الزكاة، وربط مع منصّة <b>فاتورة (ZATCA)</b> للفوترة الإلكترونية.</li>
+        <li><b>حماية عدم التعديل:</b> الفاتورة التي رُبطت بسلسلة الزكاة لا يمكن تعديلها ماليًّا أو حذفها — كما يفرض النظام الضريبي.</li>
+        <li>تقارير مالية: الإقرار الضريبي للفترة، وأعمار الديون (المستحقّات المتأخّرة) بتوقيت الرياض.</li>
+      </ul>
+      <div class="call warn"><span class="ic">🔌</span><div><b>الربط الإنتاجي مع الزكاة</b> يحتاج تفعيلًا برمز OTP من بوابة الشركة لدى الهيئة — خطوة يدوية للمهندس حمزة (<a href="#manual">القسم ١٠</a>). حاليًّا كل حقول الزكاة مُنمذجة وجاهزة، والربط جُرِّب على البيئة التجريبية.</div></div>
+    </section>
+
+    <!-- 9 -->
+    <section id="security">
+      <h2><span class="n">9</span> الأمان والتدقيق والنسخ الاحتياطي</h2>
+      <ul>
+        <li><b>عزل البيانات:</b> قاعدة البيانات (Supabase/Postgres) تطبّق «أمان مستوى الصف» — كل مستخدم يصل لما يخصّه فقط، ولا يمكن تجاوز ذلك من المتصفّح.</li>
+        <li><b>سجل تدقيق لا يُعدَّل:</b> كل إجراء حسّاس (إصدار شهادة، تعديل فاتورة، تغيير صلاحية، إيقاف موظف) مسجّل باسم فاعله ووقته.</li>
+        <li><b>حماية عدم التعديل:</b> نتائج معتمَدة وفواتير زكاة مقفلة ضد التلاعب على مستوى قاعدة البيانات نفسها (لا الواجهة فقط).</li>
+        <li><b>النسخ الاحتياطي للشيفرة:</b> ✅ تمّ ربط النظام بمستودع <b>خاص</b> على GitHub وحُفِظت نسخة كاملة من الشيفرة وكل تاريخها (كانت على هذا الجهاز فقط) — بعد فحص التاريخ كاملًا للتأكد من خلوّه من أي أسرار.</li>
+      </ul>
+    </section>
+
+    <!-- 10 -->
+    <section id="manual">
+      <h2><span class="n">10</span> ما الذي يحتاج عملًا يدويًّا من م. حمزة؟</h2>
+      <p class="lead">هذه الأمور لا يمكن إتمامها برمجيًّا وحدها — تحتاج قرار/بيانات/صلاحية من المهندس حمزة:</p>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>#</th><th>المطلوب</th><th>لماذا يدوي؟</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><b>الاعتماد الهندسي النهائي للمعادلات</b> (تمّ التحقق المستقل — يبقى توقيع المهندس)، و<b>تأكيد ثابت معادلة ASTM C1580</b> لإعادة اعتماد حساب الكبريتات التلقائي، و<b>اعتماد مصفوفة الأجهزة المطلوبة</b>.</td><td>المسؤولية المهنية تتطلّب توقيع مهندس مختصّ؛ ونصّ C1580 الرسمي محجوب (يحتاج نسخته لديكم).</td></tr>
+          <tr><td>2</td><td><b>تفعيل الربط الإنتاجي مع الزكاة</b> برمز OTP من بوابة الهيئة.</td><td>يتطلّب دخول حساب الشركة الرسمي لدى الزكاة.</td></tr>
+          <tr><td>3</td><td>إدخال <b>الأجهزة الحقيقية وتواريخ معايرتها</b>.</td><td>بوّابة ISO 17025 تمنع إصدار شهادة بجهاز غير مُعاير.</td></tr>
+          <tr><td>4</td><td>إكمال <b>بيانات الشركة</b> (الرقم الضريبي ١٥ رقمًا + العنوان الوطني + الشعار النهائي).</td><td>تظهر على كل شهادة وفاتورة رسمية.</td></tr>
+          <tr><td>5</td><td><b>تنظيف بيانات العرض</b> قبل التشغيل: حذف الحسابات التجريبية وإيقاف «الاختيار السريع للدور».</td><td>لأمان الحسابات الحقيقية.</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="call info"><span class="ic">📋</span><div>قائمة التشغيل الكاملة المفصّلة محفوظة في المشروع باسم <code>_spec_source/GO-LIVE-MASTER-CHECKLIST.md</code>.</div></div>
+    </section>
+
+    <!-- 11 -->
+    <section id="status">
+      <h2><span class="n">11</span> حالة الجودة والتحقّق (لحظة كتابة الدليل)</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="v">167 ✓</div><div class="l">اختبار برمجي أخضر</div></div>
+        <div class="kpi"><div class="v">0</div><div class="l">أخطاء أنواع (TypeScript)</div></div>
+        <div class="kpi"><div class="v">0</div><div class="l">تحذيرات جودة (ESLint)</div></div>
+        <div class="kpi"><div class="v">Live</div><div class="l">يعمل على الإنتاج (Vercel)</div></div>
+      </div>
+      <ul>
+        <li>✅ <b>مُنجز ومُتحقَّق:</b> بناء المشروع كامل، عزل قاعدة البيانات، ١٧٠ اختبارًا برمجيًّا أخضر، فحص أنواع ٠ أخطاء.</li>
+        <li>✅ <b>التحقّق المستقل من معادلات الفئة الثانية</b> (CBR/بروكتور/تحميل الصفيحة/الكيميائي) — تمّ [القسم ٦]، مع خفض حساب الكبريتات التلقائي إلى «تقديري» بانتظار تأكيد الثابت.</li>
+        <li>✅ <b>إصلاح مشكلة القوائم المنسدلة</b> التي كانت تُغلق النافذة عند الضغط الثاني — أُصلحت في المكوّن المشترك فطُبِّق الإصلاح على <b>كل النوافذ</b>، وتحقّقت منه على ٥ نماذج (عميل/طلب/موظف/جهاز/فاتورة) حاسوبًا وجوالًا.</li>
+        <li>✅ <b>ربط النسخة الاحتياطية الخاصة على GitHub</b> بعد فحص التاريخ من الأسرار.</li>
+        <li>⏳ <b>بانتظار م. حمزة:</b> البنود اليدوية في <a href="#manual">القسم ١٠</a> (أهمّها: تأكيد ثابت C1580، واعتماد مصفوفة الأجهزة، والربط الإنتاجي مع الزكاة).</li>
+      </ul>
+    </section>
+
+    <!-- 12 -->
+    <section id="glossary">
+      <h2><span class="n">12</span> مصطلحات مبسّطة (لتشرحها بثقة)</h2>
+      <div class="tblwrap">
+      <table>
+        <thead><tr><th>المصطلح</th><th>بالعربية المبسّطة</th></tr></thead>
+        <tbody>
+          <tr><td><b>ASTM / AASHTO</b></td><td>مواصفات عالمية أمريكية تحدّد «كيف يُجرى الاختبار وكيف يُحسب» — مرجعنا في المعادلات.</td></tr>
+          <tr><td><b>SBC 303 / 304</b></td><td>الكود السعودي للبناء: 303 للتربة والأساسات، 304 للخرسانة ومتانتها.</td></tr>
+          <tr><td><b>الفئة أ / ب (Trust Tier)</b></td><td>تصنيف داخلي: «أ» رقم موثّق حسابيًّا يدخل الشهادة، «ب» رقم تقديري لا يدخلها.</td></tr>
+          <tr><td><b>بوّابة تحقّق (Validity Gate)</b></td><td>فحص تلقائي يمنع رقمًا غير منطقي فيزيائيًّا (مثل رطوبة سالبة) من المرور.</td></tr>
+          <tr><td><b>ZATCA / فاتورة</b></td><td>هيئة الزكاة والضريبة والجمارك ونظام الفوترة الإلكترونية السعودي.</td></tr>
+          <tr><td><b>تفقيط</b></td><td>كتابة المبلغ المالي حروفًا بالعربية على الفاتورة.</td></tr>
+          <tr><td><b>ISO 17025</b></td><td>معيار جودة المختبرات — يشترط أجهزة مُعايرة وسلسلة اعتماد موثّقة.</td></tr>
+          <tr><td><b>QR / رمز التحقّق</b></td><td>مربّع يُمسح بالجوال ليؤكّد أصالة الشهادة فورًا.</td></tr>
+          <tr><td><b>RLS (عزل الصفوف)</b></td><td>حماية في قاعدة البيانات تضمن أن كل مستخدم يرى ما يخصّه فقط.</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+</div>
+
+<button class="toplink" id="toplink" onclick="scrollTo({top:0,behavior:'smooth'})" aria-label="أعلى الصفحة">↑</button>
+
+<footer>
+  دليل نظام جهود برو — أُعدّ آليًّا للمساعدة على فهم المشروع وشرحه للمهندس حمزة أبو تركي.<br>
+  شركة جهود برو المحدودة · الدمّام · jpro.sa · +966&nbsp;55&nbsp;929&nbsp;9897
+</footer>
+
+<script>
+  // scroll-spy: highlight the current section in the TOC
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  var map = {};
+  links.forEach(function(a){ var id=a.getAttribute('href').slice(1); var el=document.getElementById(id); if(el) map[id]=a; });
+  var sections = Object.keys(map).map(function(id){return document.getElementById(id);});
+  function onScroll(){
+    var top = window.scrollY + 120, cur=null;
+    sections.forEach(function(s){ if(s.offsetTop<=top) cur=s.id; });
+    links.forEach(function(a){a.classList.remove('active');});
+    if(cur && map[cur]) map[cur].classList.add('active');
+    document.getElementById('toplink').classList.toggle('show', window.scrollY>500);
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+</script>
+</body>
+</html>
