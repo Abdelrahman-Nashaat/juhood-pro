@@ -142,7 +142,7 @@ export const TEST_KEY_AR: Record<TestKey, string> = {
   atterberg: "حدود أتربرغ",
   field_density: "الكثافة الحقلية",
   cbr: "نسبة تحمّل كاليفورنيا (CBR)",
-  plate_load: "اختبار تحميل الصفيحة",
+  plate_load: "قرص التحميل (تحميل الصفيحة)",
   chemical: "التحليل الكيميائي",
 };
 

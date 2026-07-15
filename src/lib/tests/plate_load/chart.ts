@@ -27,10 +27,11 @@ export function plateLoadChartOption(summary: Summary): EChartsOption {
     });
   }
   return {
-    grid: { left: 54, right: 18, top: 30, bottom: 46 },
+    // محور الإجهاد أعلى الرسم والهبوط نازلًا — نفس اتجاه منحنى كشف المختبر المعتمد.
+    grid: { left: 54, right: 18, top: unload.length ? 64 : 44, bottom: 24 },
     tooltip: { trigger: "axis" },
     legend: unload.length ? { top: 0 } : undefined,
-    xAxis: { type: "value", name: "الضغط q (kN/m²)", nameLocation: "middle", nameGap: 28, scale: true },
+    xAxis: { type: "value", name: "الضغط q (kN/m²)", nameLocation: "middle", nameGap: 28, scale: true, position: "top" },
     yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameGap: 34, scale: true },
     series,
   } as EChartsOption;

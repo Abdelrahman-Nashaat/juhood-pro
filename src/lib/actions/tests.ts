@@ -8,6 +8,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { getTestDefinition } from "@/lib/tests/registry";
 import { runTestCalc } from "@/lib/tests/run";
 import { notify, roleRecipients } from "@/lib/notify";
+import { riyadhTodayIso } from "@/lib/utils";
 import type { Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -65,7 +66,7 @@ export async function saveTestResultAction(input: {
   const supabase = await createClient();
   const { data: test, error: tErr } = await supabase
     .from("tests")
-    .select("id, test_key, status")
+    .select("id, test_key, status, performed_date")
     .eq("id", input.testId)
     .single();
   if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
@@ -110,7 +111,8 @@ export async function saveTestResultAction(input: {
       passed: run.result.passed,
       remarks: input.remarks ?? null,
       performed_by: ctx.employee.id,
-      performed_date: input.performed_date ?? null,
+      // تاريخ التنفيذ يُطبع على الكشوف (DATE TESTED) — لا يُترك فارغًا: الوارد، وإلا المحفوظ، وإلا اليوم بتوقيت الرياض.
+      performed_date: input.performed_date ?? test.performed_date ?? riyadhTodayIso(),
       status,
     })
     .eq("id", input.testId);

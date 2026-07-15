@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
 
         <p className="relative z-10 text-xs text-white/40">
-          الدمام · الفيصلية · jpro.sa
+          الدمام · حي المنار · jpro.sa
         </p>
       </div>
 

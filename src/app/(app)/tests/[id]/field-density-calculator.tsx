@@ -3,8 +3,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -15,12 +17,59 @@ import { NumField, CalcBlocked, useUnsavedGuard, UnsavedChip } from "@/component
 import { runTestCalc } from "@/lib/tests/run";
 import { saveTestResultAction } from "@/lib/actions/tests";
 import type { StandardOption } from "@/lib/tests/types";
+import type { FieldDensityPointResult } from "@/lib/tests/field_density";
 
 const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
-const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ? "" : String(v));
+const numStr = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? String(v) : "");
+const txtStr = (v: unknown) => (typeof v === "string" ? v : "");
 
-type ProctorRef = { id: string; label: string; mdd: number };
-type RawShape = Record<string, unknown> & { method?: "sand_cone" | "nuclear"; mdd_source_test_id?: string | null };
+type ProctorRef = { id: string; label: string; mdd: number; omc: number | null };
+
+/** خانات نقطة واحدة (عمود على الكشف) — كلها نصوص إدخال حرة تتحول أرقامًا عند البناء. */
+type PointForm = {
+  point_no: string; layer_no: string; material: string;
+  wet_soil_g: string; jar_cone_before_g: string; jar_cone_after_g: string;
+  cone_plate_sand_g: string; sand_density_g_cm3: string;
+  wet_density_g_cm3: string;
+  can_no: string; wet_soil_can_g: string; dry_soil_can_g: string; can_g: string;
+  w_percent: string;
+};
+
+const emptyPoint = (n: number): PointForm => ({
+  point_no: String(n), layer_no: "", material: "",
+  wet_soil_g: "", jar_cone_before_g: "", jar_cone_after_g: "",
+  cone_plate_sand_g: "", sand_density_g_cm3: "",
+  wet_density_g_cm3: "",
+  can_no: "", wet_soil_can_g: "", dry_soil_can_g: "", can_g: "",
+  w_percent: "",
+});
+
+/** يقرأ الشكل الجديد (points[]) أو القديم (حقول مسطّحة) من raw_inputs المحفوظة. */
+function initPoints(init: Record<string, unknown>): PointForm[] {
+  const points = init.points as Record<string, unknown>[] | undefined;
+  if (Array.isArray(points) && points.length) {
+    return points.map((p, i) => ({
+      point_no: txtStr(p.point_no) || String(i + 1),
+      layer_no: txtStr(p.layer_no), material: txtStr(p.material),
+      wet_soil_g: numStr(p.wet_soil_g), jar_cone_before_g: numStr(p.jar_cone_before_g),
+      jar_cone_after_g: numStr(p.jar_cone_after_g), cone_plate_sand_g: numStr(p.cone_plate_sand_g),
+      sand_density_g_cm3: numStr(p.sand_density_g_cm3), wet_density_g_cm3: numStr(p.wet_density_g_cm3),
+      can_no: txtStr(p.can_no), wet_soil_can_g: numStr(p.wet_soil_can_g),
+      dry_soil_can_g: numStr(p.dry_soil_can_g), can_g: numStr(p.can_g),
+      w_percent: numStr(p.w_percent),
+    }));
+  }
+  // الشكل القديم — نقطة مفردة بأسماء الحقول السابقة
+  const legacy = emptyPoint(1);
+  legacy.wet_soil_g = numStr(init.wet_soil_mass_g);
+  legacy.jar_cone_before_g = numStr(init.sand_before_g);
+  legacy.jar_cone_after_g = numStr(init.sand_after_g);
+  legacy.cone_plate_sand_g = numStr(init.cone_sand_mass_g);
+  legacy.sand_density_g_cm3 = numStr(init.sand_density_g_cm3);
+  legacy.wet_density_g_cm3 = numStr(init.wet_density_g_cm3);
+  legacy.w_percent = numStr(init.w_percent);
+  return [legacy];
+}
 
 export function FieldDensityCalculator({
   testId, standard, standards, initialRaw, readOnly, proctorRefs,
@@ -28,50 +77,65 @@ export function FieldDensityCalculator({
   testId: string; standard: string; standards: StandardOption[]; initialRaw: Record<string, unknown>; readOnly: boolean; proctorRefs: ProctorRef[];
 }) {
   const router = useRouter();
-  const init = initialRaw as RawShape;
+  const init = initialRaw;
   const [std, setStd] = React.useState(standard);
-  const [method, setMethod] = React.useState<"sand_cone" | "nuclear">(init.method ?? "sand_cone");
-  const [f, setF] = React.useState<Record<string, string>>({
-    sand_density_g_cm3: numStr(init.sand_density_g_cm3 as number),
-    cone_sand_mass_g: numStr(init.cone_sand_mass_g as number),
-    sand_before_g: numStr(init.sand_before_g as number),
-    sand_after_g: numStr(init.sand_after_g as number),
-    wet_soil_mass_g: numStr(init.wet_soil_mass_g as number),
-    wet_density_g_cm3: numStr(init.wet_density_g_cm3 as number),
-    w_percent: numStr(init.w_percent as number),
-    mdd_manual: numStr(init.mdd_ref as number),
-    required_rc_percent: numStr((init.required_rc_percent as number) ?? 95),
+  const [method, setMethod] = React.useState<"sand_cone" | "nuclear">((init.method as "sand_cone" | "nuclear") ?? "sand_cone");
+  const [points, setPoints] = React.useState<PointForm[]>(() => initPoints(init));
+  const [shared, setShared] = React.useState<Record<string, string>>({
+    description: txtStr(init.description),
+    location: txtStr(init.location),
+    mdd_manual: numStr(init.mdd_ref),
+    omc_manual: numStr(init.omc_ref),
+    proctor_method: txtStr(init.proctor_method) || "MODIFIED PROCTOR (ASTM D1557, METHOD D)",
+    required_rc_percent: numStr(init.required_rc_percent) || "95",
+    layer_thickness_cm: numStr(init.layer_thickness_cm),
   });
   const [proctorId, setProctorId] = React.useState<string>((init.mdd_source_test_id as string) ?? "");
   const [pending, start] = React.useTransition();
-  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const setS = (k: string, v: string) => setShared((p) => ({ ...p, [k]: v }));
+  const setP = (i: number, k: keyof PointForm, v: string) =>
+    setPoints((ps) => ps.map((p, idx) => (idx === i ? { ...p, [k]: v } : p)));
 
   const chosenRef = proctorRefs.find((p) => p.id === proctorId) ?? null;
-  const mddRef = chosenRef ? chosenRef.mdd : num(f.mdd_manual) ?? null;
+  const mddRef = chosenRef ? chosenRef.mdd : num(shared.mdd_manual) ?? null;
+  const omcRef = chosenRef ? chosenRef.omc : num(shared.omc_manual) ?? null;
 
-  const raw: RawShape = {
+  const raw: Record<string, unknown> = {
     method, standard: std,
-    sand_density_g_cm3: num(f.sand_density_g_cm3) ?? null,
-    cone_sand_mass_g: num(f.cone_sand_mass_g) ?? null,
-    sand_before_g: num(f.sand_before_g) ?? null,
-    sand_after_g: num(f.sand_after_g) ?? null,
-    wet_soil_mass_g: num(f.wet_soil_mass_g) ?? null,
-    wet_density_g_cm3: num(f.wet_density_g_cm3) ?? null,
-    // blank stays undefined so the schema's Arabic "required" message fires — a silent 0 would
-    // make dry density = wet density and could certify a false RC pass.
-    w_percent: num(f.w_percent),
+    description: shared.description.trim() || null,
+    location: shared.location.trim() || null,
+    points: points.map((p) => ({
+      point_no: p.point_no.trim() || null,
+      layer_no: p.layer_no.trim() || null,
+      material: p.material.trim() || null,
+      wet_soil_g: num(p.wet_soil_g) ?? null,
+      jar_cone_before_g: num(p.jar_cone_before_g) ?? null,
+      jar_cone_after_g: num(p.jar_cone_after_g) ?? null,
+      cone_plate_sand_g: num(p.cone_plate_sand_g) ?? null,
+      sand_density_g_cm3: num(p.sand_density_g_cm3) ?? null,
+      wet_density_g_cm3: num(p.wet_density_g_cm3) ?? null,
+      can_no: p.can_no.trim() || null,
+      wet_soil_can_g: num(p.wet_soil_can_g) ?? null,
+      dry_soil_can_g: num(p.dry_soil_can_g) ?? null,
+      can_g: num(p.can_g) ?? null,
+      // فارغة تبقى undefined كي تُطلق رسالة المخطط العربية — الصفر الصامت يجعل ρd = ρt
+      w_percent: num(p.w_percent),
+    })),
     mdd_ref: mddRef,
+    omc_ref: omcRef,
+    proctor_method: shared.proctor_method.trim() || null,
     mdd_source_test_id: chosenRef?.id ?? null,
-    required_rc_percent: num(f.required_rc_percent) ?? null,
+    required_rc_percent: num(shared.required_rc_percent) ?? null,
+    layer_thickness_cm: num(shared.layer_thickness_cm) ?? null,
   };
 
   const run = runTestCalc("field_density", raw);
   const result = run.ok ? run.result : null;
+  const computed = (result?.summary.points ?? []) as FieldDensityPointResult[];
   const hasErrors = result ? result.gates.some((g) => g.severity === "error" && !g.passed) : true;
-  const hasInput = [
-    f.sand_density_g_cm3, f.cone_sand_mass_g, f.sand_before_g, f.sand_after_g,
-    f.wet_soil_mass_g, f.wet_density_g_cm3, f.w_percent, f.mdd_manual,
-  ].some((s) => s.trim() !== "") || !!chosenRef;
+  const hasInput =
+    points.some((p) => Object.entries(p).some(([k, v]) => k !== "point_no" && v.trim() !== "")) ||
+    shared.mdd_manual.trim() !== "" || !!chosenRef;
   const { dirty, markClean } = useUnsavedGuard(raw);
 
   function save(finalize: boolean) {
@@ -83,12 +147,64 @@ export function FieldDensityCalculator({
     });
   }
 
+  const fmt = (v: number | null | undefined, dp = 3) => (v == null ? "—" : v.toFixed(dp).replace(/\.?0+$/, (m) => (m.startsWith(".") ? "" : m)));
+
+  /** صف إدخال رقمي في جدول الكشف: خلية لكل نقطة. */
+  const numRow = (labelAr: string, labelEn: string, key: keyof PointForm) => (
+    <tr className="border-b border-border/60">
+      <th scope="row" className="bg-muted/40 p-2 text-start align-middle">
+        <span className="block text-xs font-semibold text-navy">{labelAr}</span>
+        <span className="block text-[10px] text-muted-foreground" dir="ltr">{labelEn}</span>
+      </th>
+      {points.map((p, i) => (
+        <td key={i} className="p-1.5">
+          <Input
+            type="number" dir="ltr" min={0} step="any" inputMode="decimal"
+            aria-label={`${labelAr} — نقطة ${p.point_no || i + 1}`}
+            value={p[key]} onChange={(e) => setP(i, key, e.target.value)} disabled={readOnly}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+
+  const textRow = (labelAr: string, labelEn: string, key: keyof PointForm, placeholder?: string) => (
+    <tr className="border-b border-border/60">
+      <th scope="row" className="bg-muted/40 p-2 text-start align-middle">
+        <span className="block text-xs font-semibold text-navy">{labelAr}</span>
+        <span className="block text-[10px] text-muted-foreground" dir="ltr">{labelEn}</span>
+      </th>
+      {points.map((p, i) => (
+        <td key={i} className="p-1.5">
+          <Input
+            aria-label={`${labelAr} — نقطة ${p.point_no || i + 1}`} placeholder={placeholder}
+            value={p[key]} onChange={(e) => setP(i, key, e.target.value)} disabled={readOnly}
+          />
+        </td>
+      ))}
+    </tr>
+  );
+
+  const calcRow = (labelAr: string, labelEn: string, pick: (r: FieldDensityPointResult | undefined) => string, highlight = false) => (
+    <tr className={`border-b border-border/60 ${highlight ? "bg-gold/10" : "bg-muted/20"}`}>
+      <th scope="row" className="p-2 text-start align-middle">
+        <span className="block text-xs font-semibold text-navy">{labelAr}</span>
+        <span className="block text-[10px] text-muted-foreground" dir="ltr">{labelEn}</span>
+      </th>
+      {points.map((_, i) => (
+        <td key={i} className={`p-2 text-center font-mono text-sm ${highlight ? "font-bold text-navy" : "text-navy"}`} dir="ltr">
+          {pick(computed[i])}
+        </td>
+      ))}
+    </tr>
+  );
+
   return (
     <>
       <Card>
-        <CardHeader><CardTitle>إدخال الكثافة الحقلية</CardTitle></CardHeader>
+        <CardHeader><CardTitle>كشف الكثافة الحقلية — {method === "sand_cone" ? "المخروط الرملي" : "الجهاز النووي"}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
               <Select value={std} onValueChange={(v) => { setStd(v); setMethod(v.includes("D6938") ? "nuclear" : "sand_cone"); }} disabled={readOnly}>
@@ -96,38 +212,94 @@ export function FieldDensityCalculator({
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <NumField label="نسبة الرطوبة w (%)" value={f.w_percent} onChange={(v) => set("w_percent", v)} readOnly={readOnly} />
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <Label className="text-xs">وصف العمل (يُطبع على الكشف)</Label>
+              <Input value={shared.description} onChange={(e) => setS("description", e.target.value)} placeholder="مثال: دمك دفان القواعد - طبقة ثالثة" disabled={readOnly} />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-3">
+              <Label className="text-xs">الموقع (رقم القطعة / المخطط / الحي)</Label>
+              <Input value={shared.location} onChange={(e) => setS("location", e.target.value)} placeholder="مثال: رقم القطعة (184) رقم المخطط (4A) حي اجيال - الظهران" disabled={readOnly} />
+            </div>
           </div>
 
-          {method === "sand_cone" ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <NumField label="كثافة الرمل المعايرة (g/cm³)" value={f.sand_density_g_cm3} onChange={(v) => set("sand_density_g_cm3", v)} readOnly={readOnly} />
-              <NumField label="رمل المخروط+القاعدة (g)" value={f.cone_sand_mass_g} onChange={(v) => set("cone_sand_mass_g", v)} readOnly={readOnly} />
-              <NumField label="الوعاء قبل (g)" value={f.sand_before_g} onChange={(v) => set("sand_before_g", v)} readOnly={readOnly} />
-              <NumField label="الوعاء بعد (g)" value={f.sand_after_g} onChange={(v) => set("sand_after_g", v)} readOnly={readOnly} />
-              <NumField label="التربة الرطبة المستخرجة (g)" value={f.wet_soil_mass_g} onChange={(v) => set("wet_soil_mass_g", v)} readOnly={readOnly} />
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <NumField label="الكثافة الرطبة (جهاز نووي) g/cm³" value={f.wet_density_g_cm3} onChange={(v) => set("wet_density_g_cm3", v)} readOnly={readOnly} />
-            </div>
+          {/* جدول الكشف: صفوف الورقة × أعمدة النقاط */}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b-2 border-navy">
+                  <th className="p-2 text-start text-xs font-bold text-navy">البيان</th>
+                  {points.map((p, i) => (
+                    <th key={i} className="min-w-[110px] p-2 text-center text-xs font-bold text-navy">
+                      <div className="flex items-center justify-center gap-1.5">
+                        نقطة {p.point_no || i + 1}
+                        {!readOnly && points.length > 1 && (
+                          <button type="button" aria-label={`حذف النقطة ${p.point_no || i + 1}`} onClick={() => setPoints((ps) => ps.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {textRow("رقم النقطة", "TEST NO.", "point_no")}
+                {textRow("رقم الطبقة", "LAYER NO.", "layer_no", "مثال: 3rd")}
+                {textRow("المادة", "MATERIAL", "material", "مثال: BASECOURSE")}
+                {method === "sand_cone" ? (
+                  <>
+                    {numRow("وزن التربة الرطبة (جم)", "WET SOIL WT. (GM)", "wet_soil_g")}
+                    {numRow("الوعاء + المخروط قبل (جم)", "JAR + CONE BEFORE (GM)", "jar_cone_before_g")}
+                    {numRow("الوعاء + المخروط بعد (جم)", "JAR + CONE AFTER (GM)", "jar_cone_after_g")}
+                    {calcRow("رمل المخروط + الحفرة (جم)", "SAND IN CONE + HOLE", (r) => fmt(r?.sand_cone_hole_g, 1))}
+                    {numRow("رمل المخروط + القاعدة (جم)", "SAND IN CONE + PLATE (GM)", "cone_plate_sand_g")}
+                    {calcRow("الرمل في الحفرة (جم)", "SAND IN HOLE", (r) => fmt(r?.sand_in_hole_g, 1))}
+                    {numRow("كثافة الرمل المعايرة (جم/سم³)", "SAND BULK DENSITY", "sand_density_g_cm3")}
+                    {calcRow("حجم الحفرة (سم³)", "TEST HOLE VOLUME", (r) => fmt(r?.volume_cm3, 1))}
+                    {calcRow("الكثافة الرطبة (جم/سم³)", "FILL WET DENSITY", (r) => fmt(r?.wet_density, 3))}
+                  </>
+                ) : (
+                  numRow("الكثافة الرطبة المقيسة (جم/سم³)", "WET DENSITY (NUCLEAR)", "wet_density_g_cm3")
+                )}
+                {textRow("رقم العلبة", "CAN NO.", "can_no", "مثال: B-1")}
+                {numRow("تربة رطبة + علبة (جم)", "WET SOIL + CAN (GM)", "wet_soil_can_g")}
+                {numRow("تربة جافة + علبة (جم)", "DRY SOIL + CAN (GM)", "dry_soil_can_g")}
+                {numRow("وزن العلبة (جم)", "CAN WEIGHT (GM)", "can_g")}
+                {calcRow("نسبة الرطوبة (%)", "WATER CONTENT (%)", (r) => (r?.w_source === "cans" ? fmt(r?.w_percent, 1) : "—"))}
+                {numRow("أو: نسبة الرطوبة مباشرة (%)", "MOISTURE (DIRECT ENTRY)", "w_percent")}
+                {calcRow("الكثافة الجافة (جم/سم³)", "FILL DRY DENSITY", (r) => fmt(r?.dry_density, 3), true)}
+                {calcRow("نسبة الدك (%)", "PERCENT COMPACTION", (r) => (r?.rc == null ? "—" : `${fmt(r.rc, 1)}${r.passed == null ? "" : r.passed ? " ✓" : " ✗"}`), true)}
+              </tbody>
+            </table>
+          </div>
+          {!readOnly && points.length < 12 && (
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPoints((ps) => [...ps, emptyPoint(ps.length + 1)])}>
+              <Plus className="h-4 w-4" /> إضافة نقطة اختبار
+            </Button>
           )}
 
+          {/* مرجع بروكتور + متطلبات المواصفة */}
           <div className="rounded-lg border border-border p-3">
-            <p className="mb-2 text-sm font-medium text-navy">المرجع (كثافة بروكتور القصوى MDD)</p>
+            <p className="mb-2 text-sm font-medium text-navy">مرجع بروكتور المعدل والمتطلبات (تُطبع على الكشف)</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5 sm:col-span-2">
-                <Label className="text-xs">اربط باختبار بروكتور معتمد (تُجمَّد القيمة)</Label>
+                <Label className="text-xs">اربط باختبار بروكتور معتمد (تُجمَّد القيم)</Label>
                 <Select value={proctorId || "manual"} onValueChange={(v) => setProctorId(v === "manual" ? "" : v)} disabled={readOnly}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="manual">إدخال يدوي</SelectItem>
-                    {proctorRefs.map((p) => <SelectItem key={p.id} value={p.id}>{p.label} — MDD {p.mdd}</SelectItem>)}
+                    {proctorRefs.map((p) => <SelectItem key={p.id} value={p.id}>{p.label} — MDD {p.mdd}{p.omc != null ? ` / OMC ${p.omc}%` : ""}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-              <NumField label="MDD (g/cm³)" value={chosenRef ? String(chosenRef.mdd) : f.mdd_manual} onChange={(v) => set("mdd_manual", v)} readOnly={readOnly || !!chosenRef} />
-              <NumField label="نسبة الدك المطلوبة %" value={f.required_rc_percent} onChange={(v) => set("required_rc_percent", v)} readOnly={readOnly} />
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-xs">طريقة بروكتور (تُطبع كما هي)</Label>
+                <Input value={shared.proctor_method} onChange={(e) => setS("proctor_method", e.target.value)} disabled={readOnly} dir="ltr" />
+              </div>
+              <NumField label="MDD القصوى (جم/سم³)" value={chosenRef ? String(chosenRef.mdd) : shared.mdd_manual} onChange={(v) => setS("mdd_manual", v)} readOnly={readOnly || !!chosenRef} />
+              <NumField label="OMC المثلى (%)" value={chosenRef && chosenRef.omc != null ? String(chosenRef.omc) : shared.omc_manual} onChange={(v) => setS("omc_manual", v)} readOnly={readOnly || (!!chosenRef && chosenRef.omc != null)} />
+              <NumField label="نسبة الدك المطلوبة (%)" value={shared.required_rc_percent} onChange={(v) => setS("required_rc_percent", v)} readOnly={readOnly} />
+              <NumField label="سماكة الطبقة المحددة (سم)" value={shared.layer_thickness_cm} onChange={(v) => setS("layer_thickness_cm", v)} readOnly={readOnly} />
             </div>
           </div>
 
@@ -145,7 +317,7 @@ export function FieldDensityCalculator({
         <CardHeader><CardTitle>النتائج</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
           {result ? (<><ResultsGrid fields={result.fields} /><ValidityGates gates={result.gates} /></>) : (
-            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={hasInput} hint="أدخل قراءات المخروط الرملي ونسبة الرطوبة لعرض النتائج." />
+            <CalcBlocked error={run.ok ? undefined : run.error} hasInput={hasInput} hint="أدخل قراءات المخروط الرملي وأوزان علب الرطوبة لعرض النتائج." />
           )}
         </CardContent>
       </Card>

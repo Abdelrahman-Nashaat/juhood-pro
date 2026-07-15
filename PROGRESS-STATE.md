@@ -29,6 +29,56 @@ User says **«لسه في اشياء كثيرة مش تمام»** and is tired o
   `node scripts/verify-tests.mjs|verify-reports.mjs|verify-zatca.mjs` · live E2E via playwright-core
   (scratchpad `sbc-reader/` has node_modules) · deploy `npx vercel --prod --yes`.
 
+## SESSION 2026-07-15 — Hamza feedback: «هذا الإختبارات مش كويسه» + 2 real lab PDFs → worksheet-parity rebuild
+
+Hamza (WhatsApp) rejected the deployed tests and sent TWO real issued reports (now in
+`_spec_source/real_reports/`): PLT `JHDPRO-26-7-004` (ASTM D-1196, jack-pressure loading, 2 gauges
+× time intervals 0:30–6:00, unload cycle, K=P/S=66318.38, footing-settlement page S=4S₁/(1+D₁/D)²)
+and a 3-point sand-cone field-density sheet (can moisture, Modified Proctor ref, spec remarks).
+These PDFs are now the **primary known-answer anchors** for both modules.
+
+- **field_density rebuilt multi-point:** schema = shared header (description/location/mdd_ref/omc_ref/
+  proctor_method/required_rc/layer_thickness_cm — names `mdd_ref`/`mdd_source_test_id` kept for the
+  server provenance guard) + `points[]` (worksheet weights incl. jar/cone + can moisture per D2216);
+  legacy flat shape auto-upgrades via z.preprocess (no data migration). Calc computes per point +
+  min_rc; verdict = all points pass. **Goldens pinned to the real sheet** (V=1210.8/1175.6/1199.4,
+  ρt 1.739/1.813/1.818, w 4.0/4.1, ρd 1.742/1.747, RC 96.8/97.0). ⚠ The lab's own Excel had point-1
+  ρd=ρt (cell slip) → printed RC 96.6 «مطابق»; correct math = 1.672 → RC 92.9 FAIL. We pin the
+  CORRECT value (told the user; Hamza should know his template has this bug).
+- **plate_load rebuilt to the lab worksheet:** stages accept `pressure_mpa` (+ optional linear
+  `jack_factor_kn_per_mpa`, manual per-stage load from the jack calibration chart wins) +
+  `jack_correction_kn` (corrected force = load − 0.05, display column like the sheet; stress stays
+  load/area = sheet behavior) + `intervals[]` per stage (t_label/t_min/gauges; stage settlement =
+  mean of LARGEST-t interval) for loading AND unloading; `footing_checks[]` (isolated/strip/raft,
+  bearing kg/cm²×98.0665, S₁ from curve or manual, allowable 25/25/50 default, Safe verdict; formula
+  ≡ Terzaghi-Peck cohesionless at Bp=0.3 — warning gate for other plate sizes); header fields
+  point_no/easting/northing/weather/soil_desc/location. New certified `ks_max` = q_max/s_max
+  («Sub Grade Modulus K=P/S», golden = 66318 from the real report) + max_settlement; ks@1.25mm kept.
+  Default standard now **ASTM D1196** (the sheet's citation); label = «قرص التحميل (تحميل الصفيحة)».
+  summary gains stage_detail/unload_detail (pressure/load/corrected/q/s/intervals) + footing_results.
+- **Worksheet A4 reports** (`report/worksheets.tsx`): FieldDensityWorksheet (rows × N point columns,
+  proctor block, remarks + compliance line) + PlateLoadWorksheet (header grid, per-stage interval
+  blocks, unloading, summary table, conclusion K=P/S, footing-estimation table) — rendered instead
+  of the generic table for those keys (generic table now shows certified-only below). PLT chart
+  x-axis moved to TOP (sheet orientation).
+- **Calculator UIs rewritten:** FD = worksheet grid (rows × add/remove point columns, live computed
+  rows, proctor/OMC picker now snapshots omc too — page.tsx pick includes omc). PLT = pressure mode
+  + intervals editor («الفترات القياسية م1..م5» prefill 0:30/1/2/3/6) + footing table + header block;
+  display means now use Decimal roundTo (2.885→2.89 parity with print).
+- **saveTestResultAction:** `performed_date` never left null — falls back to stored else
+  `riyadhTodayIso()` (DATE TESTED prints on worksheets).
+- **company_settings updated from the OFFICIAL letterhead** (was my ZATCA-era placeholders):
+  CR **2050204481** (real, from the seal), address «الدمام - أمام الراجحي - شارع أبوبكر - حي المنار»,
+  district المنار/street شارع أبوبكر, name_en «Johood Pro Company Limited», phone «00966 0511451505»
+  (letterhead; the older +966 55 929 9897 from the original chat was replaced — Hamza can edit in
+  /settings), report_footer_ar = services tagline. Login-page hardcoded «الفيصلية» → «حي المنار».
+- **Verified:** vitest **183** (170→183; all real-sheet goldens) · tsc 0 · eslint 0 · build ·
+  verify-tests 17/17 · full browser E2E (create→enter real data→live values match sheet→finalize→
+  approve→worksheet report renders; legacy PLT row [Hamza's 2/2.5/3 kN attempt today] loads fine) ·
+  0 console errors. E2E showcase tests KEPT as demo (FD JPR-S-2026-00015 approved «غير مطابق» honest
+  verdict; PLT JPR-S-2026-00016 approved, K=66318.14).
+- Both PDFs committed under `_spec_source/real_reports/`.
+
 ## Current status (updated 2026-07-11 — R1→R4 COMPLETE, converged; final handoff next)
 
 - **Round:** CONVERGED after R4. R1 (81 findings, Batches A–I) → R2 (2 significant) → R3 (1 minor) →

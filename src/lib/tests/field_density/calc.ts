@@ -1,61 +1,163 @@
 import { pct, roundTo } from "../num";
 import type { CalcResult, ComputedField, ValidityGate } from "../types";
-import type { FieldDensityRaw } from "./schema";
+import type { FieldDensityRaw, FieldDensityPoint } from "./schema";
 
 const CITE_FD = "Sand cone: V_hole=M_sand_in_hole/ρ_sand; ρt=M_wet/V; ρd=ρt/(1+w/100) — ASTM D1556 (worked example w=9.1%, ρt=2.118, ρd=1.941).";
 const CITE_RC = "Relative compaction RC = ρd,field/MDD ×100 — standard QC / USDA-NRCS ETN-4.";
+const CITE_W = "ASTM D2216 §11.1 Eq.(1): w = (M_cws−M_cs)/(M_cs−M_c)×100 — نفس المعادلة المتحقَّق منها في وحدة الرطوبة.";
+
+/** نتيجة نقطة واحدة — تُطبع كعمود في كشف الكثافة الحقلية. */
+export type FieldDensityPointResult = {
+  point_no: string;
+  layer_no: string | null;
+  material: string | null;
+  // أصداء ورقة الكشف (لطباعة الكشف كما هو):
+  wet_soil_g: number | null;
+  jar_cone_before_g: number | null;
+  jar_cone_after_g: number | null;
+  cone_plate_sand_g: number | null;
+  sand_density_g_cm3: number | null;
+  can_no: string | null;
+  wet_soil_can_g: number | null;
+  dry_soil_can_g: number | null;
+  can_g: number | null;
+  // المشتقات:
+  sand_cone_hole_g: number | null; // SAND IN CONE + HOLE = قبل − بعد
+  sand_in_hole_g: number | null;   // SAND IN HOLE = السابق − رمل المخروط+القاعدة
+  volume_cm3: number | null;
+  wet_density: number | null;
+  w_percent: number | null;
+  w_source: "cans" | "direct" | null;
+  dry_density: number | null;
+  rc: number | null;
+  passed: boolean | null;
+};
 
 export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
   const gates: ValidityGate[] = [];
-  let wet: number | null = null;
-  let volume: number | null = null;
-
-  if (raw.method === "nuclear") {
-    wet = raw.wet_density_g_cm3 ?? null;
-    if (wet == null) gates.push({ id: "nuclear", labelAr: "أدخل الكثافة الرطبة المقيسة بالجهاز النووي", severity: "error", passed: false });
-  } else {
-    const used = (raw.sand_before_g ?? 0) - (raw.sand_after_g ?? 0);
-    const inHole = used - (raw.cone_sand_mass_g ?? 0);
-    const rhoSand = raw.sand_density_g_cm3 ?? 0;
-    if (rhoSand <= 0) gates.push({ id: "sand_density", labelAr: "أدخل الكثافة المعايرة للرمل", severity: "error", passed: false });
-    if (inHole <= 0) gates.push({ id: "sand_used", labelAr: "كتلة الرمل في الحفرة غير موجبة — راجع قراءات الرمل ووزن المخروط", severity: "error", passed: false });
-    if (!(raw.wet_soil_mass_g && raw.wet_soil_mass_g > 0)) {
-      gates.push({ id: "wet_mass", labelAr: "أدخل كتلة التربة الرطبة المستخرجة من الحفرة", severity: "error", passed: false });
-    }
-    if (rhoSand > 0 && inHole > 0) {
-      volume = inHole / rhoSand;
-      if (raw.wet_soil_mass_g && volume > 0) wet = raw.wet_soil_mass_g / volume;
-    }
-  }
-
-  // Moisture plausibility: a forgotten w (0) silently makes ρd = ρt and can flip the RC
-  // verdict to a false PASS — the classic QC slip this test exists to catch.
-  if (raw.w_percent === 0) gates.push({ id: "w_zero", labelAr: "نسبة الرطوبة 0% غير واقعية ميدانيًا — أدخل الرطوبة الفعلية للعينة (بدونها الكثافة الجافة = الرطبة)", severity: "warning", passed: false });
-  else if (raw.w_percent > 50) gates.push({ id: "w_high", labelAr: `نسبة الرطوبة ${raw.w_percent}% مرتفعة جدًا لأعمال الدك — تأكد من القيمة (خطأ عشري شائع: 9.1 تُكتب 91)`, severity: "warning", passed: false });
-
-  const dry = wet != null ? wet / (1 + raw.w_percent / 100) : null;
   const mdd = raw.mdd_ref ?? null;
-  const rc = dry != null && mdd ? pct(dry, mdd) : null;
-  let passed: boolean | null = null;
-  if (rc != null && raw.required_rc_percent) passed = roundTo(rc, 1) >= raw.required_rc_percent;
+  const required = raw.required_rc_percent ?? null;
+  const d3 = (v: number | null) => (v == null ? null : roundTo(v, 3));
+  const d1 = (v: number | null) => (v == null ? null : roundTo(v, 1));
+
+  const results: FieldDensityPointResult[] = raw.points.map((p: FieldDensityPoint, i: number) => {
+    const n = p.point_no?.trim() || String(i + 1);
+    const tag = raw.points.length > 1 ? ` — نقطة ${n}` : "";
+    let wet: number | null = null;
+    let volume: number | null = null;
+    let sandConeHole: number | null = null;
+    let sandInHole: number | null = null;
+
+    if (raw.method === "nuclear") {
+      wet = p.wet_density_g_cm3 ?? null;
+      if (wet == null) gates.push({ id: `p${i + 1}_nuclear`, labelAr: `أدخل الكثافة الرطبة المقيسة بالجهاز النووي${tag}`, severity: "error", passed: false });
+    } else {
+      const missing = p.jar_cone_before_g == null || p.jar_cone_after_g == null || p.cone_plate_sand_g == null;
+      if (missing) {
+        gates.push({ id: `p${i + 1}_sand_readings`, labelAr: `أكمل أوزان المخروط الرملي (الوعاء قبل/بعد + رمل المخروط والقاعدة)${tag}`, severity: "error", passed: false });
+      } else {
+        sandConeHole = p.jar_cone_before_g! - p.jar_cone_after_g!;
+        sandInHole = sandConeHole - p.cone_plate_sand_g!;
+        if (sandInHole <= 0) gates.push({ id: `p${i + 1}_sand_used`, labelAr: `كتلة الرمل في الحفرة غير موجبة — راجع قراءات الرمل ووزن المخروط${tag}`, severity: "error", passed: false });
+      }
+      const rhoSand = p.sand_density_g_cm3 ?? 0;
+      if (rhoSand <= 0) gates.push({ id: `p${i + 1}_sand_density`, labelAr: `أدخل الكثافة المعايرة للرمل${tag}`, severity: "error", passed: false });
+      if (!(p.wet_soil_g && p.wet_soil_g > 0)) {
+        gates.push({ id: `p${i + 1}_wet_mass`, labelAr: `أدخل كتلة التربة الرطبة المستخرجة من الحفرة${tag}`, severity: "error", passed: false });
+      }
+      if (rhoSand > 0 && sandInHole != null && sandInHole > 0) {
+        volume = sandInHole / rhoSand;
+        if (p.wet_soil_g && volume > 0) wet = p.wet_soil_g / volume;
+      }
+    }
+
+    // الرطوبة: أوزان العلبة أولوية (D2216)، وإلا الإدخال المباشر.
+    let w: number | null = null;
+    let wSource: "cans" | "direct" | null = null;
+    if (p.wet_soil_can_g != null && p.dry_soil_can_g != null && p.can_g != null) {
+      const dryNet = p.dry_soil_can_g - p.can_g;
+      const water = p.wet_soil_can_g - p.dry_soil_can_g;
+      if (dryNet <= 0) gates.push({ id: `p${i + 1}_can_dry`, labelAr: `وزن التربة الجافة مع العلبة يجب أن يتجاوز وزن العلبة الفارغة${tag}`, severity: "error", passed: false });
+      else if (water < 0) gates.push({ id: `p${i + 1}_can_wet`, labelAr: `الوزن الرطب مع العلبة أقل من الجاف — راجع أوزان علبة الرطوبة${tag}`, severity: "error", passed: false });
+      else { w = pct(water, dryNet); wSource = "cans"; }
+    } else if (p.w_percent != null) {
+      w = p.w_percent;
+      wSource = "direct";
+    }
+
+    // معقولية الرطوبة: w المنسية (0) تجعل ρd = ρt بصمت وقد تقلب حكم RC إلى نجاح زائف.
+    if (w === 0) gates.push({ id: `p${i + 1}_w_zero`, labelAr: `نسبة الرطوبة 0% غير واقعية ميدانيًا — أدخل الرطوبة الفعلية${tag} (بدونها الكثافة الجافة = الرطبة)`, severity: "warning", passed: false });
+    else if (w != null && w > 50) gates.push({ id: `p${i + 1}_w_high`, labelAr: `نسبة الرطوبة ${roundTo(w, 1)}% مرتفعة جدًا لأعمال الدك${tag} — تأكد من القيمة (خطأ عشري شائع: 9.1 تُكتب 91)`, severity: "warning", passed: false });
+
+    const dry = wet != null && w != null ? wet / (1 + w / 100) : null;
+    const rc = dry != null && mdd ? pct(dry, mdd) : null;
+    let pPassed: boolean | null = null;
+    if (rc != null && required) pPassed = roundTo(rc, 1) >= required;
+    if (rc != null && roundTo(rc, 1) > 110) gates.push({ id: `p${i + 1}_rc_high`, labelAr: `نسبة الدك ${roundTo(rc, 1)}%${tag} تتجاوز الحد الفيزيائي المعتاد (~105–110%) — راجع MDD المرجعية أو قياسات الكثافة`, severity: "warning", passed: false });
+
+    return {
+      point_no: n,
+      layer_no: p.layer_no?.trim() || null,
+      material: p.material?.trim() || null,
+      wet_soil_g: p.wet_soil_g ?? null,
+      jar_cone_before_g: p.jar_cone_before_g ?? null,
+      jar_cone_after_g: p.jar_cone_after_g ?? null,
+      cone_plate_sand_g: p.cone_plate_sand_g ?? null,
+      sand_density_g_cm3: p.sand_density_g_cm3 ?? null,
+      can_no: p.can_no?.trim() || null,
+      wet_soil_can_g: p.wet_soil_can_g ?? null,
+      dry_soil_can_g: p.dry_soil_can_g ?? null,
+      can_g: p.can_g ?? null,
+      sand_cone_hole_g: d1(sandConeHole),
+      sand_in_hole_g: d1(sandInHole),
+      volume_cm3: d1(volume),
+      wet_density: d3(wet),
+      w_percent: d1(w),
+      w_source: wSource,
+      dry_density: d3(dry),
+      rc: d1(rc),
+      passed: pPassed,
+    };
+  });
 
   if (mdd == null) gates.push({ id: "mdd", labelAr: "لم تُربط كثافة بروكتور القصوى (MDD) — لا يمكن حساب نسبة الدك", severity: "warning", passed: false });
   else if (mdd < 1.0 || mdd > 2.5) gates.push({ id: "mdd_range", labelAr: `MDD المُدخلة (${mdd}) خارج النطاق المعتاد للتربة 1.0–2.5 g/cm³ — تأكد من القيمة والوحدة`, severity: "warning", passed: false });
-  if (rc != null && roundTo(rc, 1) > 110) gates.push({ id: "rc_high", labelAr: `نسبة الدك ${roundTo(rc, 1)}% تتجاوز الحد الفيزيائي المعتاد (~105–110%) — راجع MDD المرجعية أو قياسات الكثافة الميدانية`, severity: "warning", passed: false });
 
-  const d3 = (v: number | null) => (v == null ? null : roundTo(v, 3));
+  // الحكم الكلي: كل النقاط التي حُسبت لها RC يجب أن تنجح؛ اكتمال ناقص = بلا حكم (تحجبه بوابات الخطأ).
+  const rcs = results.filter((r) => r.rc != null);
+  let passed: boolean | null = null;
+  if (required && rcs.length) {
+    if (rcs.some((r) => r.passed === false)) passed = false;
+    else if (rcs.length === results.length && rcs.every((r) => r.passed === true)) passed = true;
+  }
+  const minRc = rcs.length ? Math.min(...rcs.map((r) => r.rc!)) : null;
+
+  const multi = results.length > 1;
   const fields: ComputedField[] = [];
-  if (volume != null) fields.push({ key: "volume", labelAr: "حجم الحفرة", value: roundTo(volume, 1), unit: "cm³", trust: "A", citation: CITE_FD });
-  fields.push({ key: "wet_density", labelAr: "الكثافة الرطبة ρt", value: d3(wet), unit: "g/cm³", trust: "A", citation: CITE_FD });
-  fields.push({ key: "dry_density", labelAr: "الكثافة الجافة الميدانية ρd", value: d3(dry), unit: "g/cm³", trust: "A", citation: CITE_FD, certified: true });
-  if (rc != null) fields.push({ key: "rc", labelAr: "نسبة الدك النسبية (RC)", value: roundTo(rc, 1), unit: "%", trust: "A", citation: CITE_RC, certified: true, note: passed == null ? undefined : passed ? "مطابق" : "غير مطابق للحد المطلوب" });
+  results.forEach((r, i) => {
+    const tag = multi ? ` — نقطة ${r.point_no}` : "";
+    fields.push({ key: `p${i + 1}_wet_density`, labelAr: `الكثافة الرطبة ρt${tag}`, value: r.wet_density, unit: "g/cm³", trust: "A", citation: CITE_FD });
+    fields.push({ key: `p${i + 1}_w`, labelAr: `نسبة الرطوبة w${tag}`, value: r.w_percent, unit: "%", trust: "A", citation: r.w_source === "cans" ? CITE_W : CITE_FD });
+    fields.push({ key: `p${i + 1}_dry_density`, labelAr: `الكثافة الجافة الميدانية ρd${tag}`, value: r.dry_density, unit: "g/cm³", trust: "A", citation: CITE_FD, certified: true });
+    if (r.rc != null) fields.push({ key: `p${i + 1}_rc`, labelAr: `نسبة الدك النسبية (RC)${tag}`, value: r.rc, unit: "%", trust: "A", citation: CITE_RC, certified: true, note: r.passed == null ? undefined : r.passed ? "مطابق" : "غير مطابق للحد المطلوب" });
+  });
+  if (multi && minRc != null && rcs.length === results.length) {
+    fields.push({ key: "min_rc", labelAr: "أدنى نسبة دك بين النقاط", value: roundTo(minRc, 1), unit: "%", trust: "A", citation: CITE_RC, certified: true, note: passed == null ? undefined : passed ? "جميع النقاط مطابقة" : "توجد نقاط غير مطابقة" });
+  }
 
   const summary = {
-    method: raw.method, volume_cm3: volume == null ? null : roundTo(volume, 1),
-    wet_density: d3(wet), dry_density: d3(dry), w_percent: raw.w_percent,
-    mdd_ref: mdd, rc: rc == null ? null : roundTo(rc, 1), required_rc: raw.required_rc_percent ?? null,
+    method: raw.method,
+    description: raw.description?.trim() || null,
+    location: raw.location?.trim() || null,
+    points: results,
+    mdd_ref: mdd,
+    omc_ref: raw.omc_ref ?? null,
+    proctor_method: raw.proctor_method?.trim() || null,
     mdd_source_test_id: raw.mdd_source_test_id ?? null,
-    citations: { density: CITE_FD, rc: CITE_RC },
+    required_rc: required,
+    layer_thickness_cm: raw.layer_thickness_cm ?? null,
+    min_rc: minRc == null ? null : roundTo(minRc, 1),
+    citations: { density: CITE_FD, rc: CITE_RC, moisture: CITE_W },
   };
 
   return { fields, summary, gates, passed };

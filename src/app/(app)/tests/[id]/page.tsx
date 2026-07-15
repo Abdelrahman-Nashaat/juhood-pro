@@ -106,11 +106,12 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
   const proctorRefs = ((proctorRes.data ?? []) as { id: string; computed: unknown; samples: { code: string } | null }[])
     .map((t) => {
-      const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; curveValid?: boolean };
+      const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; omc?: number | null; omc_corrected?: number | null; curveValid?: boolean };
       const mdd = c.mdd_corrected ?? c.mdd;
-      return mdd && c.curveValid === true ? { id: t.id, label: t.samples?.code ?? t.id.slice(0, 8), mdd } : null;
+      const omc = c.omc_corrected ?? c.omc ?? null;
+      return mdd && c.curveValid === true ? { id: t.id, label: t.samples?.code ?? t.id.slice(0, 8), mdd, omc } : null;
     })
-    .filter((x): x is { id: string; label: string; mdd: number } => x !== null);
+    .filter((x): x is { id: string; label: string; mdd: number; omc: number | null } => x !== null);
 
   return (
     <div>

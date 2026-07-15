@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/utils";
 import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
+import { FieldDensityWorksheet, PlateLoadWorksheet } from "./worksheets";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +18,13 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const supabase = await createClient();
 
-  const { data: test } = await supabase
+  const { data: test, error: tErr } = await supabase
     .from("tests")
     .select("*, samples(code, sample_type, description), service_requests(serial, title, client_id, project_id)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
+  if (tErr) console.error("REPORT QUERY ERROR:", tErr.message, tErr.details, tErr.hint);
   if (!test) notFound();
 
   const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;
@@ -120,12 +122,37 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           <Meta label="المواصفة" value={test.standard} />
         </dl>
 
+        {/* كشفا المختبر الحقيقيان (الكثافة الحقلية / قرص التحميل) — بنية الورقة الصادرة فعليًا */}
+        {result && test.test_key === "field_density" && (
+          <FieldDensityWorksheet
+            summary={result.summary as Parameters<typeof FieldDensityWorksheet>[0]["summary"]}
+            clientName={(client as { name_ar?: string } | null)?.name_ar ?? null}
+            projectName={(project as { name_ar?: string } | null)?.name_ar ?? null}
+            sampleCode={sample?.code ?? null}
+            performedDate={test.performed_date ? formatDate(test.performed_date) : null}
+            passed={result.passed}
+          />
+        )}
+        {result && test.test_key === "plate_load" && (
+          <PlateLoadWorksheet
+            summary={result.summary as Parameters<typeof PlateLoadWorksheet>[0]["summary"]}
+            clientName={(client as { name_ar?: string } | null)?.name_ar ?? null}
+            performedDate={test.performed_date ? formatDate(test.performed_date) : null}
+            testNo={sample?.code ?? req?.serial ?? null}
+          />
+        )}
+
         {/* Results */}
-        <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">النتائج</h2>
+        <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">
+          {test.test_key === "field_density" || test.test_key === "plate_load" ? "النتائج المعتمدة" : "النتائج"}
+        </h2>
         {result ? (
           <table className="mt-3 w-full border-collapse text-sm">
             <tbody>
-              {result.fields.map((f) => (
+              {(test.test_key === "field_density" || test.test_key === "plate_load"
+                ? result.fields.filter((f) => f.certified && f.value != null)
+                : result.fields
+              ).map((f) => (
                 <tr key={f.key} className="border-b border-border/60">
                   <td className="py-1.5 text-muted-foreground">{f.labelAr}{f.trust === "B" && <span className="ms-2 rounded bg-orange-100 px-1 py-0.5 text-[9px] text-orange-700">{TIER_B_LABEL_AR}</span>}</td>
                   <td className="py-1.5 text-end font-semibold text-navy">{f.value ?? "—"}{f.value != null && f.unit ? ` ${f.unit}` : ""}</td>
