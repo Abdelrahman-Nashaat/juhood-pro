@@ -42,12 +42,13 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   const client = (request as typeof request & { clients: { id: string; name_ar: string; code: string } | null }).clients;
   const project = (request as typeof request & { projects: { id: string; name_ar: string; code: string } | null }).projects;
 
-  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: employeeRows }, { data: cert }, { data: tests }, { data: linkedInvoices }] = await Promise.all([
+  const [{ data: assignee }, { data: samples }, { data: clientRows }, { data: projectRows }, { data: employeeRows }, { data: cert }, { data: tests }, { data: linkedInvoices }] = await Promise.all([
     request.assigned_to
       ? supabase.from("employees").select("full_name").eq("id", request.assigned_to).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("samples").select("*").eq("request_id", id).order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name_ar, code").order("name_ar"),
+    supabase.from("projects").select("id, name_ar, code, client_id").is("deleted_at", null).order("name_ar"),
     supabase.from("employees").select("id, full_name").eq("is_active", true).order("full_name"),
     supabase
       .from("certificates")
@@ -68,6 +69,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
 
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
   const employees = (employeeRows ?? []).map((e) => ({ id: e.id, label: e.full_name }));
+  const projects = (projectRows ?? []).map((p) => ({ id: p.id, label: `${p.name_ar} (${p.code})`, client_id: p.client_id }));
 
   // Pre-fill invoice line items from the request's tests — one line per test, Arabic name + method,
   // test_key carried for traceability, price left blank for the accountant (no price catalog is assumed).
@@ -107,6 +109,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             mode="edit"
             request={request}
             clients={clients}
+            projects={projects}
             employees={employees}
             trigger={<Button variant="outline"><Pencil className="h-4 w-4" /> تعديل</Button>}
           />

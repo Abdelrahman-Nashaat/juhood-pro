@@ -17,17 +17,20 @@ import { REQUEST_PRIORITY_AR, type ServiceRequest, type RequestPriority } from "
 import { createRequestAction, updateRequestAction, type RequestInput } from "@/lib/actions/requests";
 
 type Option = { id: string; label: string };
+export type ProjectOption = Option & { client_id: string };
 
 const REQUEST_TYPES = [
   "فحص تربة", "فحص خرسانة", "فحص أسفلت", "فحص ركام", "تحليل كيميائي", "اختبار تحميل بالصفيحة", "دراسة جيوتقنية", "أخرى",
 ];
 
 export function RequestForm({
-  mode = "create", request, clients, employees, trigger, open: openProp, onOpenChange,
+  mode = "create", request, clients, projects = [], employees, trigger, open: openProp, onOpenChange,
 }: {
   mode?: "create" | "edit";
   request?: ServiceRequest;
   clients: Option[];
+  /** All active projects; the picker narrows them to the chosen client. */
+  projects?: ProjectOption[];
   employees: Option[];
   trigger?: React.ReactNode;
   open?: boolean;
@@ -41,15 +44,22 @@ export function RequestForm({
   const [pending, start] = React.useTransition();
 
   const [clientId, setClientId] = React.useState(request?.client_id ?? "");
+  const [projectId, setProjectId] = React.useState(request?.project_id ?? "");
   const [priority, setPriority] = React.useState<RequestPriority>(request?.priority ?? "normal");
   const [requestType, setRequestType] = React.useState(request?.request_type ?? "");
   const [assignedTo, setAssignedTo] = React.useState(request?.assigned_to ?? "");
+
+  const clientProjects = React.useMemo(
+    () => projects.filter((p) => p.client_id === clientId),
+    [projects, clientId]
+  );
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const input: RequestInput = {
       client_id: clientId,
+      project_id: projectId,
       title: String(fd.get("title") ?? ""),
       request_type: requestType,
       priority,
@@ -82,14 +92,36 @@ export function RequestForm({
         </DialogHeader>
 
         <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <div className="flex flex-col gap-1.5">
             <Label>العميل *</Label>
-            <Select value={clientId} onValueChange={setClientId}>
+            <Select
+              value={clientId}
+              onValueChange={(v) => {
+                setClientId(v);
+                // A project belongs to one client, so a client change invalidates the choice.
+                setProjectId("");
+              }}
+            >
               <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
               <SelectContent>
                 {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>المشروع</Label>
+            <Select value={projectId} onValueChange={setProjectId} disabled={!clientId || clientProjects.length === 0}>
+              <SelectTrigger>
+                <SelectValue placeholder={!clientId ? "اختر العميل أولًا" : clientProjects.length ? "بدون مشروع" : "لا مشاريع لهذا العميل"} />
+              </SelectTrigger>
+              <SelectContent>
+                {clientProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground">
+              ربط الطلب بمشروع يجمع طلباته وعيّناته وجسّاته في مكان واحد.
+            </p>
           </div>
 
           <div className="flex flex-col gap-1.5 sm:col-span-2">

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, Building2, Phone, Mail, MapPin, FileText, FolderKanban, Wallet } from "lucide-react";
+import { Pencil, Plus, Building2, Phone, Mail, MapPin, FileText, FolderKanban, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { ProjectForm } from "../../projects/project-form";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +26,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const ctx = await getEmployeeContext();
   const canManage = ctx?.can("clients.manage") ?? false;
   const canFinance = ctx?.can("finance.view") ?? false;
+  const canProjects = ctx?.can("projects.manage") ?? false;
 
   const supabase = await createClient();
   const { data: client } = await supabase.from("clients").select("*").eq("id", id).maybeSingle();
@@ -142,6 +144,20 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
         <TabsContent value="projects">
           <Card>
+            {canProjects && (
+              <div className="flex items-center justify-between border-b border-border p-4">
+                <p className="text-sm text-muted-foreground">مشاريع هذا العميل — الطلبات والعينات تُنسب إليها.</p>
+                <ProjectForm
+                  clients={[{ id: client.id, name_ar: client.name_ar, code: client.code }]}
+                  fixedClientId={client.id}
+                  trigger={
+                    <Button size="sm">
+                      <Plus className="h-4 w-4" /> مشروع جديد
+                    </Button>
+                  }
+                />
+              </div>
+            )}
             <Table>
               <TableHeader>
                 <TableRow>
@@ -156,7 +172,11 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                 {projects?.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell className="font-mono text-xs">{p.code}</TableCell>
-                    <TableCell className="font-semibold text-navy">{p.name_ar}</TableCell>
+                    <TableCell>
+                      <Link href={`/projects/${p.id}`} className="font-semibold text-navy hover:text-gold-600">
+                        {p.name_ar}
+                      </Link>
+                    </TableCell>
                     <TableCell><Badge tone="neutral">{PROJECT_STATUS_AR[p.status]}</Badge></TableCell>
                     <TableCell className="text-sm text-muted-foreground">{p.location ?? p.city ?? "—"}</TableCell>
                   </TableRow>

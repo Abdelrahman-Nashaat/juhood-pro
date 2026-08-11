@@ -47,12 +47,14 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     return `/requests${params.size ? `?${params}` : ""}`;
   };
 
-  const [{ data: clientRows }, { data: employeeRows }] = await Promise.all([
+  const [{ data: clientRows }, { data: projectRows }, { data: employeeRows }] = await Promise.all([
     supabase.from("clients").select("id, name_ar, code").order("name_ar"),
+    supabase.from("projects").select("id, name_ar, code, client_id").is("deleted_at", null).order("name_ar"),
     supabase.from("employees").select("id, full_name").eq("is_active", true).order("full_name"),
   ]);
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
   const employees = (employeeRows ?? []).map((e) => ({ id: e.id, label: e.full_name }));
+  const projects = (projectRows ?? []).map((p) => ({ id: p.id, label: `${p.name_ar} (${p.code})`, client_id: p.client_id }));
 
   return (
     <div>
@@ -60,6 +62,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         {canCreate && clients.length > 0 && (
           <RequestForm
             clients={clients}
+            projects={projects}
             employees={employees}
             trigger={<Button><Plus className="h-4 w-4" /> طلب جديد</Button>}
           />
@@ -117,7 +120,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                   <TableCell><Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge></TableCell>
                   <TableCell className="text-sm text-muted-foreground">{formatDate(r.due_date)}</TableCell>
                   <TableCell>
-                    <RequestRowActions request={r} clients={clients} employees={employees} canEdit={canEdit} canDelete={canDelete} />
+                    <RequestRowActions request={r} clients={clients} projects={projects} employees={employees} canEdit={canEdit} canDelete={canDelete} />
                   </TableCell>
                 </TableRow>
               );

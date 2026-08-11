@@ -12,17 +12,18 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { RequestForm } from "./request-form";
+import { RequestForm, type ProjectOption } from "./request-form";
 import { deleteRequestAction, updateRequestStatusAction } from "@/lib/actions/requests";
 import { REQUEST_STATUS_AR, type ServiceRequest, type RequestStatus } from "@/lib/types";
 
 type Option = { id: string; label: string };
 
 export function RequestRowActions({
-  request, clients, employees, canEdit, canDelete,
+  request, clients, projects = [], employees, canEdit, canDelete,
 }: {
   request: ServiceRequest;
   clients: Option[];
+  projects?: ProjectOption[];
   employees: Option[];
   canEdit: boolean;
   canDelete: boolean;
@@ -81,7 +82,7 @@ export function RequestRowActions({
       </DropdownMenu>
 
       {canEdit && (
-        <RequestForm mode="edit" request={request} clients={clients} employees={employees} open={editOpen} onOpenChange={setEditOpen} />
+        <RequestForm mode="edit" request={request} clients={clients} projects={projects} employees={employees} open={editOpen} onOpenChange={setEditOpen} />
       )}
 
       <Dialog open={delOpen} onOpenChange={setDelOpen}>
