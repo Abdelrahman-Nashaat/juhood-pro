@@ -171,3 +171,45 @@ These PDFs are now the **primary known-answer anchors** for both modules.
 - CRON_SECRET set (fail-closed cron); `/api/cron` exempt from session gate by design.
 - Commits stay on `main` (user authorized autonomous fixing after the 2026-07-04 merge).
 - Awaiting from user (do NOT start): Aramco SAES files; Hamza's go-live manual items.
+
+---
+
+## 2026-08-11/12 — Master Plan M1.2 approved · M0 + CORE wave 1 (branch `m0-safety`)
+
+Plan file: `C:\Users\WindowS 10\.claude\plans\graceful-moseying-dream.md`.
+Approved scope: **M0 + P0 + CP1**, then continuous re-planning without re-asking.
+
+**Standing rules for this build** (from the owner-side user, explicit):
+- Full permissions incl. production; the constraint belongs on the *automation*, not on access.
+  A `/goal` loop must never touch prod; deliberate operations may.
+- General approval for production deploys once the gate is green.
+- Keep the role-picker login. Login is settled — do not polish it further.
+- **The core is the priority, not scaffolding.**
+- **ZATCA is out of scope. Never rotate `ZATCA_ENC_KEY`** — rotating without re-encrypting
+  destroys the stored EGS keys.
+- Never print secret values in commands or reports.
+- Blocked / need a manual step / question for Eng. Hamza → **AskUserQuestion**, never prose.
+
+**Corrections to earlier project beliefs**
+- `/goal` is an official built-in command (v2.1.139+; this machine 2.1.227) — no custom stop hook.
+- `scripts/verify-*.mjs` **write to the production database**. They must never sit in an automatic gate.
+  Pending: hard staging-ref allowlist + removal of the hardcoded absolute `.env.local` path.
+- `jhoodhamza26@gmail.com` is the on-machine user's address, not Eng. Hamza's.
+
+**Verified baseline (executed, not claimed):** `tsc` 0 · `eslint` 0 · `vitest` **183/183** ·
+`next build` ok · live browser E2E with zero console errors.
+Note: `--reporter=basic` no longer exists in vitest 4 and makes the run exit 1 *without running
+anything* — exactly the silent-failure mode `vitest.config.ts` warns about. Use a bare `vitest run`.
+
+**Shipped**
+| Commit | What |
+|---|---|
+| `4125a47`, `e5efe4a` | Owner manager account; role picker gated behind a one-time preview link (`/preview?k=…` → httpOnly cookie holding an **HMAC**, not the key). Gate re-checked inside the server action. `autoCompactEnabled: true`. |
+| `e545f68` + migration **`0020_certificate_integrity.sql`** (applied to prod) | `issue_certificate` froze company facts **hardcoded in migration 0005** — every certificate carried the superseded phone `+966 55 929 9897`; it now reads `company_settings` at issue time (plus CR, VAT, address, accreditation). And `verify_certificate` was enumerable: `p_ip` was optional so a direct RPC call skipped the cap, and sequential cert numbers were accepted as keys. Now only the opaque `verify_token` returns the full payload; `cert_number`/`subject_serial` return status + issuing company only; the cap always applies. The certificate QR now encodes the token. |
+| `94534f0` | **Projects module** — `src/lib/actions/projects.ts`, `/projects`, `/projects/[id]`, project picker on the request form (narrowed to the client), "new project" on the client tab. The table had existed since 0002 with RLS and a permission and *no write path*. |
+| `aafe32e` | **Samples + equipment editable** — update/delete for both, with the right refusals: samples locked once a test is reviewed/approved, equipment undeletable once linked to a test (ISO 17025 traceability) with retirement offered instead. New `/samples` list. |
+
+**Next:** boreholes + SPT + boring log + geotechnical study report → live Excel engine
+(**Univer, Apache-2.0 — HyperFormula is GPLv3/commercial and is banned**) + field-data import →
+safety net (CI, Playwright E2E in-repo, Sentry, secret rotation, staging project) → **CP1**: hand
+Eng. Hamza one real end-to-end job and let his usage reorder everything after it.
