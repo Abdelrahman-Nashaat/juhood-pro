@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Quick sign-in by ROLE (the picker on /login). It is a genuine Supabase Auth sign-in — same RLS,
@@ -19,18 +20,38 @@ import { cookies } from "next/headers";
 
 export const PREVIEW_COOKIE = "jpro_preview";
 
+/**
+ * What actually goes in the cookie: an HMAC of a fixed label under the access key — never the key
+ * itself. A leaked cookie is then only a bearer token for this browser; it cannot be replayed
+ * against /preview?k=, and the key cannot be recovered from it.
+ */
+export function previewCookieValue(key: string): string {
+  return createHmac("sha256", key).update("jpro-preview-v1").digest("hex");
+}
+
+/** Constant-time compare that does not leak length via early exit. */
+export function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  // Hash both sides to a fixed width so timingSafeEqual never sees mismatched lengths.
+  const ah = createHmac("sha256", "cmp").update(ab).digest();
+  const bh = createHmac("sha256", "cmp").update(bb).digest();
+  return timingSafeEqual(ah, bh) && ab.length === bb.length;
+}
+
 export function demoLoginEnabled(): boolean {
   if (!process.env.DEMO_LOGINS) return false;
   if (process.env.VERCEL_ENV === "production" && process.env.DEMO_LOGINS_ALLOW_PRODUCTION !== "true") return false;
   return true;
 }
 
-/** Gate 2: does this visitor hold the preview access cookie? */
+/** Gate 2: does this visitor hold a valid preview cookie? */
 export async function previewAccessGranted(): Promise<boolean> {
   const key = process.env.PREVIEW_ACCESS_KEY;
   if (!key) return true; // no key configured → gate disabled (local dev)
-  const jar = await cookies();
-  return jar.get(PREVIEW_COOKIE)?.value === key;
+  const got = (await cookies()).get(PREVIEW_COOKIE)?.value;
+  if (!got) return false;
+  return safeEqual(got, previewCookieValue(key));
 }
 
 /** Both gates — the single check every caller should use. */
