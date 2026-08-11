@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { demoLoginEnabled } from "@/lib/auth/demo";
+import { quickLoginAvailable } from "@/lib/auth/demo";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -11,16 +11,22 @@ export async function signOut() {
 }
 
 /**
- * Quick demo sign-in by ROLE — for Eng. Hamza's preview. Signs in server-side with the pre-seeded
- * account for the chosen role, so RLS + permissions behave exactly as production (no back door: it
- * uses the same Supabase Auth as a normal login). Credentials live only in the server-side
- * DEMO_LOGINS env var (a JSON map role → {email, password}); nothing is shipped to the browser and
- * nothing is committed. The normal email/password form stays available alongside this.
+ * Quick sign-in by ROLE. Signs in server-side with the account mapped to the chosen role, so RLS
+ * and permissions behave exactly as any other login — it is a real Supabase Auth sign-in, only
+ * without the password step. Credentials live solely in the server-side DEMO_LOGINS env var
+ * (a JSON map role → {email, password}); nothing is shipped to the browser and nothing is
+ * committed. The normal email/password form stays available alongside this.
+ *
+ * `owner` is Eng. Hamza's OWN account — one click, and every action he takes is attributed to him
+ * in the audit log rather than to a shared demo identity.
+ *
+ * Both gates are re-checked here, not just in the page: a server action is a public endpoint, so
+ * without this a caller could POST to it directly and bypass the preview-access cookie.
  */
-export type DemoRole = "manager" | "engineer" | "technician" | "accountant";
+export type DemoRole = "owner" | "manager" | "engineer" | "technician" | "accountant";
 
 export async function demoLogin(role: DemoRole): Promise<{ error: string } | never> {
-  if (!demoLoginEnabled()) return { error: "الدخول السريع للعرض غير مُفعّل في هذه البيئة." };
+  if (!(await quickLoginAvailable())) return { error: "الدخول السريع غير متاح في هذه البيئة." };
   const raw = process.env.DEMO_LOGINS!;
   let creds: { email?: string; password?: string } | undefined;
   try {

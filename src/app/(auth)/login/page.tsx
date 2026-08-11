@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { demoLoginEnabled } from "@/lib/auth/demo";
+import { quickLoginAvailable } from "@/lib/auth/demo";
 import LoginForm from "./login-form";
 
 export const metadata: Metadata = {
@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
-  const demoEnabled = demoLoginEnabled();
+  const demoEnabled = await quickLoginAvailable();
   const { reason } = await searchParams;
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
