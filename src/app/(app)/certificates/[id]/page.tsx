@@ -28,9 +28,13 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   ]);
   if (!cert) notFound();
 
-  const url = verifyUrl(cert.cert_number ?? cert.verify_token);
+  // The QR carries the OPAQUE token, never the sequential certificate number: only the token
+  // returns the full record from verify_certificate, so a scan of this document shows everything
+  // while someone walking JPR-CERT-2026-00001..N learns nothing but "valid / revoked".
+  // The barcode stays the human-facing document id — it is for filing, not for verification.
+  const url = verifyUrl(cert.verify_token);
   const [qr, barcode] = await Promise.all([
-    qrDataUrl(cert.cert_number ?? cert.verify_token),
+    qrDataUrl(cert.verify_token),
     barcodeDataUrl(cert.cert_number ?? cert.verify_token),
   ]);
 

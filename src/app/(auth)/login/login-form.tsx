@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, HardHat, FlaskConical, Calculator, ChevronDown, Crown } from "lucide-react";
+import { ShieldCheck, HardHat, FlaskConical, Calculator, ChevronDown } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { demoLogin, type DemoRole } from "@/lib/actions/auth";
 
@@ -55,25 +55,7 @@ export default function LoginForm({ demoEnabled = false }: { demoEnabled?: boole
       {demoEnabled && (
         <>
           <div className="flex flex-col gap-3">
-            <p className="text-center text-sm font-medium text-navy">اختر حسابك للدخول</p>
-
-            {/* The owner signs into HIS OWN account — actions stay attributable to him in the audit log. */}
-            <button
-              type="button"
-              onClick={() => pickRole("owner")}
-              disabled={pending}
-              className="flex items-center gap-3 rounded-xl border-2 border-gold/50 bg-gold/5 px-4 py-3.5 text-right transition hover:border-gold hover:bg-gold/10 hover:shadow-sm disabled:opacity-60"
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy text-gold">
-                <Crown className="h-5 w-5" />
-              </span>
-              <span className="flex flex-col">
-                <span className="text-sm font-bold text-navy">م. حمزة أبو تركي</span>
-                <span className="text-[11px] text-muted-foreground">مالك المختبر — مدير النظام</span>
-              </span>
-            </button>
-
-            <p className="text-center text-[11px] text-muted-foreground">أو ادخل بحساب فريق العمل</p>
+            <p className="text-center text-sm font-medium text-navy">اختر دورك للدخول</p>
             <div className="grid grid-cols-2 gap-3">
               {DEMO_ROLES.map((r) => (
                 <button
