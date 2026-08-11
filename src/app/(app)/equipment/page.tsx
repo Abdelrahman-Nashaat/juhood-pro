@@ -10,7 +10,8 @@ import {
 import { EQUIPMENT_CATEGORY_AR } from "@/lib/types";
 import { calibrationStatus, CAL_STATUS_AR, CAL_STATUS_TONE } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
-import { EquipmentForm } from "./equipment-forms";
+import { EquipmentForm, EQUIPMENT_STATUS_AR, type EquipmentRow } from "./equipment-forms";
+import { EquipmentRowActions } from "./equipment-row-actions";
 
 export const metadata = { title: "الأجهزة والمعايرة — جهود برو" };
 
@@ -21,7 +22,7 @@ export default async function EquipmentPage() {
   const supabase = await createClient();
   const { data: rows } = await supabase
     .from("equipment")
-    .select("id, code, name_ar, category, serial_no, requires_calibration, calibrations(calibrated_at, due_at)")
+    .select("id, code, name_ar, name_en, category, serial_no, manufacturer, model, location, status, requires_calibration, notes, calibrations(calibrated_at, due_at)")
     .is("deleted_at", null)
     .order("code");
 
@@ -56,11 +57,13 @@ export default async function EquipmentPage() {
                 <TableHead>الفئة</TableHead>
                 <TableHead>آخر معايرة</TableHead>
                 <TableHead>الاستحقاق</TableHead>
-                <TableHead>الحالة</TableHead>
+                <TableHead>المعايرة</TableHead>
+                <TableHead>حالة الجهاز</TableHead>
+                <TableHead className="w-12"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {equipment.length === 0 && <TableEmpty colSpan={6}>لا توجد أجهزة مسجّلة بعد.</TableEmpty>}
+              {equipment.length === 0 && <TableEmpty colSpan={8}>لا توجد أجهزة مسجّلة بعد.</TableEmpty>}
               {equipment.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell className="font-mono text-xs">
@@ -71,6 +74,14 @@ export default async function EquipmentPage() {
                   <TableCell className="text-xs">{e.latest ? formatDate(e.latest.calibrated_at) : "—"}</TableCell>
                   <TableCell className="text-xs">{e.latest?.due_at ? formatDate(e.latest.due_at) : "—"}</TableCell>
                   <TableCell><Badge tone={CAL_STATUS_TONE[e.st]}>{CAL_STATUS_AR[e.st]}</Badge></TableCell>
+                  <TableCell>
+                    <Badge tone={e.status === "active" ? "success" : e.status === "out_of_service" ? "warning" : "neutral"}>
+                      {EQUIPMENT_STATUS_AR[e.status] ?? e.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <EquipmentRowActions equipment={e as unknown as EquipmentRow} canManage={canManage} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
