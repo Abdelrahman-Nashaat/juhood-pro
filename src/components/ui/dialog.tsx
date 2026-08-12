@@ -35,7 +35,8 @@ export const DialogContent = React.forwardRef<
     (node: HTMLDivElement | null) => {
       innerRef.current = node;
       if (typeof ref === "function") ref(node);
-      else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      // React 19: RefObject صار قابلًا للكتابة، وMutableRefObject مهجور.
+      else if (ref) (ref as React.RefObject<HTMLDivElement | null>).current = node;
     },
     [ref]
   );
@@ -49,7 +50,12 @@ export const DialogContent = React.forwardRef<
           // left-1/2 (physical) + -translate-x-1/2 centers in BOTH directions; start-1/2 under
           // dir=rtl compiles to right:50% which, combined with the physical -translate-x-1/2,
           // pushed every dialog a full width leftward (near-offscreen on mobile).
-          "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-content-in",
+          // max-h + overflow-y: without them a dialog taller than the viewport is simply cut
+          // off with NO way to scroll — the submit button sits below the fold and the form
+          // cannot be submitted at all on a laptop. Caught on the 14-field borehole form, but
+          // it applied to every long dialog (project, equipment, sample, stratum).
+          // 100dvh (not vh) so mobile browser chrome doesn't hide the footer either.
+          "fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-content-in",
           className
         )}
         onInteractOutside={(e) => {
