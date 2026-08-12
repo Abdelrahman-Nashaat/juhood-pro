@@ -50,6 +50,12 @@ export const REQUIRED_EQUIPMENT: Record<TestKey, EquipmentRequirement[]> = {
   chemical: [
     { id: "balance", categories: ["balance"], labelAr: "ميزان معاير" },
   ],
+  // SPT: الجهاز الذي يُنتج النتيجة هو نظام الدقّ نفسه — كتلة المطرقة ومسافة سقوطها (ونسبة
+  // طاقتها ER) وأبعاد الآخذة المشقوقة. بلا تحقّق منها تكون N رقمًا بلا أثر معايرة.
+  spt: [
+    { id: "spt_hammer", categories: ["spt_hammer"], labelAr: "مطرقة SPT مُتحقَّق من كتلتها (٦٣٫٥ كجم) ومسافة سقوطها (٧٦٢ مم)" },
+    { id: "split_spoon", categories: ["split_spoon"], labelAr: "آخذة مشقوقة قياسية مُتحقَّق من أبعادها (٥١/٣٥ مم)" },
+  ],
 };
 
 /** A linked instrument with its category + current calibration status. */

@@ -111,6 +111,75 @@ export type Database = {
           },
         ]
       }
+      borehole_strata: {
+        Row: {
+          borehole_id: string
+          color: string | null
+          consistency: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          depth_from: number
+          depth_to: number
+          description_ar: string
+          description_en: string | null
+          id: string
+          moisture: string | null
+          notes: string | null
+          updated_at: string
+          uscs: string | null
+        }
+        Insert: {
+          borehole_id: string
+          color?: string | null
+          consistency?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          depth_from: number
+          depth_to: number
+          description_ar?: string
+          description_en?: string | null
+          id?: string
+          moisture?: string | null
+          notes?: string | null
+          updated_at?: string
+          uscs?: string | null
+        }
+        Update: {
+          borehole_id?: string
+          color?: string | null
+          consistency?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          depth_from?: number
+          depth_to?: number
+          description_ar?: string
+          description_en?: string | null
+          id?: string
+          moisture?: string | null
+          notes?: string | null
+          updated_at?: string
+          uscs?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "borehole_strata_borehole_id_fkey"
+            columns: ["borehole_id"]
+            isOneToOne: false
+            referencedRelation: "boreholes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "borehole_strata_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       boreholes: {
         Row: {
           code: string
@@ -1825,6 +1894,7 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           assigned_to: string | null
+          borehole_id: string | null
           computed: Json
           created_at: string
           created_by: string
@@ -1849,6 +1919,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           assigned_to?: string | null
+          borehole_id?: string | null
           computed?: Json
           created_at?: string
           created_by?: string
@@ -1873,6 +1944,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           assigned_to?: string | null
+          borehole_id?: string | null
           computed?: Json
           created_at?: string
           created_by?: string
@@ -1906,6 +1978,13 @@ export type Database = {
             columns: ["assigned_to"]
             isOneToOne: false
             referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tests_borehole_id_fkey"
+            columns: ["borehole_id"]
+            isOneToOne: false
+            referencedRelation: "boreholes"
             referencedColumns: ["id"]
           },
           {
@@ -2137,6 +2216,7 @@ export type Database = {
         Args: { p_equipment_id: string; p_on?: string }
         Returns: boolean
       }
+      gen_borehole_code: { Args: { p_project_id: string }; Returns: string }
       gen_installments: {
         Args: {
           p_count: number

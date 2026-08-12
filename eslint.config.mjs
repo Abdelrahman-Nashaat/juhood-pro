@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Plugin scratch state (git-ignored via .remember/.gitignore). Linting it let a tool's
+    // temp file fail `gate:fast`, which makes the gate untrustworthy rather than strict.
+    ".remember/**",
   ]),
 ]);
 

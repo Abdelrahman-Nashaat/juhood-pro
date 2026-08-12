@@ -50,7 +50,8 @@ export type TestStatus = Database["public"]["Enums"]["test_status"];
 // `test_key` is free text in the DB; this is the app-side closed set of built modules.
 export type TestKey =
   | "moisture" | "proctor" | "sieve" | "atterberg"
-  | "field_density" | "cbr" | "plate_load" | "chemical";
+  | "field_density" | "cbr" | "plate_load" | "chemical"
+  | "spt";
 
 // Trust tier for any computed value (see the Formula Trust Model). Only Tier A may be certified.
 export type TrustTier = "A" | "B" | "C";
@@ -144,6 +145,7 @@ export const TEST_KEY_AR: Record<TestKey, string> = {
   cbr: "نسبة تحمّل كاليفورنيا (CBR)",
   plate_load: "قرص التحميل (تحميل الصفيحة)",
   chemical: "التحليل الكيميائي",
+  spt: "الاختراق القياسي (SPT)",
 };
 
 export const TEST_KEY_EN: Record<TestKey, string> = {
@@ -155,6 +157,7 @@ export const TEST_KEY_EN: Record<TestKey, string> = {
   cbr: "California Bearing Ratio",
   plate_load: "Plate Load Test",
   chemical: "Chemical Analysis",
+  spt: "Standard Penetration Test",
 };
 
 export const INVOICE_STATUS_AR: Record<InvoiceStatus, string> = {
@@ -254,6 +257,8 @@ export const EQUIPMENT_CATEGORY_AR: Record<string, string> = {
   cbr_apparatus: "جهاز CBR",
   casagrande: "جهاز كازاجراندي",
   titration: "أدوات معايرة كيميائية",
+  spt_hammer: "مطرقة الاختراق القياسي (SPT)",
+  split_spoon: "آخذة مشقوقة (Split-Spoon)",
   other: "أخرى",
 };
 

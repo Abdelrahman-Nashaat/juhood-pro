@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  Droplets, Mountain, Layers, Waves, Gauge, Activity, ArrowDownToLine, FlaskConical, type LucideIcon,
+  Droplets, Mountain, Layers, Waves, Gauge, Activity, ArrowDownToLine, FlaskConical, Drill, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
@@ -22,11 +22,12 @@ import { TestsFilters } from "./tests-filters";
 export const metadata = { title: "الاختبارات — جهود برو" };
 
 const ALL_KEYS: TestKey[] = [
-  "moisture", "proctor", "sieve", "atterberg", "field_density", "cbr", "plate_load", "chemical",
+  "moisture", "proctor", "sieve", "atterberg", "field_density", "cbr", "plate_load", "chemical", "spt",
 ];
 const ICONS: Record<TestKey, LucideIcon> = {
   moisture: Droplets, proctor: Mountain, sieve: Layers, atterberg: Waves,
   field_density: Gauge, cbr: Activity, plate_load: ArrowDownToLine, chemical: FlaskConical,
+  spt: Drill,
 };
 const PAGE_SIZE = 25;
 
