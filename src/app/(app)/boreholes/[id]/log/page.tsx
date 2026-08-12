@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -9,7 +10,7 @@ import type { SptIntervalResult } from "@/lib/tests/spt";
 import { PrintButton } from "../../../tests/[id]/report/print-button";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "سجلّ الجسّة | جهود برو" };
+export const metadata: Metadata = { title: "سجلّ الجسّة | جهود برو" };
 
 /** لون تخطيطي لكل مجموعة USCS — تمييز بصري على السجلّ، لا تصنيف. */
 const USCS_FILL: Record<string, string> = {
@@ -75,7 +76,13 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
     ...(samples ?? []).map((s) => s.depth_to ?? 0),
     1,
   );
-  const COL_H = 620; // px لعمود الرسم على A4
+  /**
+   * ارتفاع عمود الرسم (px). كان ٦٢٠ ثابتًا فيخرج السجلّ ١٢٢٦ بكسل — أطول من A4 المتاحة
+   * (≈١٠٤٦) بقليل، فتهبط التواقيع وحدها إلى صفحة ثانية. ٤٥٠ تُبقي جسّة عادية في صفحة واحدة،
+   * و٣٠ بكسل/متر حدٌّ أدنى للوضوح: الجسّات العميقة تمتدّ لصفحة ثانية **عن قصد**، كما تفعل
+   * سجلّات الجسّات المعيارية، بدل أن تُضغط حتى تتراكب أوصاف الطبقات.
+   */
+  const COL_H = Math.max(450, Math.round(deepest * 30));
   const yOf = (d: number) => (d / deepest) * COL_H;
   const ticks = Array.from({ length: Math.floor(deepest) + 1 }, (_, i) => i).filter((i) => i % Math.max(1, Math.ceil(deepest / 20)) === 0);
   const wt = borehole.water_table_depth;
@@ -89,7 +96,7 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
         <PrintButton />
       </div>
 
-      <div className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+      <div className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:p-0 print:shadow-none">
         {/* الترويسة */}
         <div className="flex items-center justify-between border-b-2 border-navy pb-4">
           <div className="flex items-center gap-3">
@@ -177,7 +184,13 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
                   style={{ top: yOf(s.depth_from), height: Math.max(14, yOf(s.depth_to) - yOf(s.depth_from)) }}
                 >
                   <p className="text-[11px] leading-snug text-navy">
-                    {s.uscs && <span className="me-1 font-mono font-bold" dir="ltr">{s.uscs}</span>}
+                    {/*
+                      رمز USCS لاتيني داخل فقرة عربية. الفاصل مسافة نصّية لا هامشًا منطقيًّا:
+                      `me-*` تُحلّ باتجاه العنصر **نفسه**، وdir="ltr" عليه كان يجعلها يمينًا في
+                      فقرة RTL — أي فراغًا عند حافة العمود والتصاقًا بالوصف: «GPردم حصوي».
+                      و<bdi> يعزل الرمز فلا تُعاد ترتيب المحايدات حوله.
+                    */}
+                    {s.uscs && <><bdi className="font-mono font-bold">{s.uscs}</bdi>{" "}</>}
                     {s.description_ar}
                   </p>
                   {(s.consistency || s.color || s.moisture) && (
@@ -221,7 +234,9 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
           </div>
         </div>
 
-        {/* مفتاح الرموز + الأساس المرجعي */}
+        {/* مفتاح الرموز + الأساس المرجعي — كتلة واحدة لا تنقسم بين صفحتين عند الجسّات العميقة،
+            حتى لا تصل التواقيع بلا الأساس المرجعي الذي تُوقَّع عليه. */}
+        <div className="break-inside-avoid">
         <div className="mt-4 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
           {Object.entries({ G: "حصى", S: "رمل", M: "غرين", C: "طين", O: "عضوية", P: "خث" }).map(([k, v]) => (
             <span key={k} className="inline-flex items-center gap-1">
@@ -257,6 +272,7 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
           {["الفني المنفّذ", "المهندس المشرف", "مدير الجودة"].map((t) => (
             <div key={t} className="border-t border-navy/40 pt-1.5 text-center text-muted-foreground">{t}</div>
           ))}
+        </div>
         </div>
       </div>
     </div>
