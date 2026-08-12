@@ -94,16 +94,39 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
     await expect(submit).toBeVisible();
   });
 
-  test("النقر مرّتين على منتقٍ داخل نافذة لا يغلقها", async ({ page }) => {
+  test("فتح المنتقي واختيار قيمة ثم فتحه ثانيةً لا يغلق النافذة", async ({ page }) => {
+    // هذا هو المسار الذي اصطدم به المالك فعلًا: منتقي Radix يضبط pointer-events:none
+    // على <body> وهو مفتوح، فتسقط النقرة الثانية إلى الغطاء ويقرأها Radix «نقرة خارجية».
+    await loginAs(page, "مدير");
+    await page.goto("/boreholes");
+    await page.getByRole("button", { name: "جسّة جديدة" }).click();
+    const dialog = page.getByRole("dialog");
+    const combo = dialog.getByRole("combobox").first();
+
+    await combo.click();
+    await page.getByRole("option").first().click();
+    await expect(dialog, "النافذة أُغلقت بعد اختيار قيمة من المنتقي").toBeVisible();
+    const chosen = await combo.innerText();
+
+    await combo.click();
+    await expect(dialog, "النافذة أُغلقت عند فتح المنتقي مرّة ثانية").toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // والقيمة المختارة لم تُفقد — إغلاق صامت للنافذة يعني ضياع النموذج كلّه.
+    await expect(combo).toHaveText(chosen);
+  });
+
+  test("Escape يغلق قائمة المنتقي وحدها لا النافذة الحاملة لها", async ({ page }) => {
     await loginAs(page, "مدير");
     await page.goto("/boreholes");
     await page.getByRole("button", { name: "جسّة جديدة" }).click();
     const dialog = page.getByRole("dialog");
 
-    const combo = dialog.getByRole("combobox").first();
-    await combo.click();
+    await dialog.getByRole("combobox").first().click();
+    await expect(page.getByRole("listbox")).toBeVisible();
     await page.keyboard.press("Escape");
-    await combo.click();
-    await expect(dialog, "النافذة أُغلقت عند النقرة الثانية على المنتقي").toBeVisible();
+
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(dialog, "Escape أسقط النموذج كلّه لا القائمة وحدها").toBeVisible();
   });
 });

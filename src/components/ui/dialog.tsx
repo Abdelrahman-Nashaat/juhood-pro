@@ -64,10 +64,29 @@ export const DialogContent = React.forwardRef<
           // select trigger therefore falls THROUGH to the dialog overlay, and Radix misreads it as
           // an outside click and dismisses the whole form — the bug the owner hit on every add/edit
           // form. We can't discriminate by DOM state (the dialog is itself modal, so body is always
-          // pointer-events:none while open; the select popper has already unmounted by the time this
-          // fires). Geometry is the reliable signal: a redirected trigger click lands INSIDE the
-          // dialog's box; a genuine dismiss click lands outside it. Suppress only the former.
-          const orig = e.detail.originalEvent as { clientX?: number; clientY?: number } | undefined;
+          // pointer-events:none while open). Two independent signals, because the dismissal
+          // arrives by two different routes:
+          const orig = e.detail.originalEvent as (Event & { clientX?: number; clientY?: number }) | undefined;
+
+          // (1) FOCUS route. `onInteractOutside` also fires for focus leaving the dialog, and a
+          // FocusEvent carries NO coordinates — so the geometry test below silently opts out and
+          // the form is dismissed. But focus moving INTO a popper this dialog itself opened is
+          // not "outside" in any sense the user would recognise: the select IS part of the form.
+          // Radix renders it in a portal, which is a DOM detail, not a user-facing boundary.
+          // Missing this is how a keyboard user loses a half-filled form by opening a dropdown.
+          const el = (t: unknown) => (t instanceof Element ? t : null);
+          const inOwnPopper = [
+            el(orig?.target),
+            el((orig as FocusEvent | undefined)?.relatedTarget),
+          ].some((n) => n?.closest('[data-radix-popper-content-wrapper],[role="listbox"],[role="menu"]'));
+          if (inOwnPopper) {
+            e.preventDefault();
+            onInteractOutside?.(e);
+            return;
+          }
+
+          // (2) POINTER route. A redirected trigger click lands INSIDE the dialog's box; a genuine
+          // dismiss click lands outside it. Suppress only the former.
           const box = innerRef.current?.getBoundingClientRect();
           if (
             box && orig && typeof orig.clientX === "number" && typeof orig.clientY === "number" &&

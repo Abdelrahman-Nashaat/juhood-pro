@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // تحميل .env.local بلا اعتمادية إضافية: الاختبارات تحتاج PREVIEW_ACCESS_KEY لتكوين
 // كعكة المعاينة، وE2E_ALLOWED_SUPABASE_REFS لحارس الكتابة. القيم لا تُطبع أبدًا.
+// (المسار عبر process.cwd() لا import.meta — Playwright يُحمّل الإعداد كـCommonJS.)
 try {
-  for (const line of readFileSync(new URL("./.env.local", import.meta.url), "utf8").split(/\r?\n/)) {
+  for (const line of readFileSync(resolve(process.cwd(), ".env.local"), "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].trim().replace(/^["']|["']$/g, "");
   }
