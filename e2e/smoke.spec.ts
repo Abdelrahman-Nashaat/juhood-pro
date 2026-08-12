@@ -1,0 +1,109 @@
+import { expect } from "@playwright/test";
+import { smokeTest as test } from "./guard";
+import { loginAs } from "./fixtures";
+
+/**
+ * رحلات قراءة فقط — آمنة على أي بيئة بما فيها الإنتاج، فهي بوّابة النشر الوحيدة
+ * التي تعمل قبل وجود staging.
+ */
+
+test.describe("الدخول والتنقّل", () => {
+  test("منتقي الأدوار يُدخل مديرًا إلى لوحة التحكم", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("كل صفحة رئيسية تفتح بلا خطأ في الطرفية", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    page.on("pageerror", (e) => errors.push(String(e)));
+
+    await loginAs(page, "مدير");
+
+    const routes = [
+      "/dashboard", "/requests", "/clients", "/projects", "/certificates",
+      "/samples", "/boreholes", "/tests", "/equipment", "/reports",
+      "/archive", "/finance", "/employees", "/audit", "/settings",
+    ];
+    for (const r of routes) {
+      const res = await page.goto(r);
+      expect(res?.status(), `${r} ردّ بحالة غير ٢٠٠`).toBeLessThan(400);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${r} بلا عنوان`).toBeVisible();
+    }
+
+    // أخطاء الطرفية تكشف انهيارًا صامتًا في مكوّن عميل لا يظهر في HTML.
+    expect(errors, `أخطاء طرفية: ${errors.join(" | ")}`).toEqual([]);
+  });
+});
+
+test.describe("فحص الصحّة", () => {
+  test("‏/api/health يردّ ok ويثبت وصول القاعدة", async ({ request }) => {
+    const res = await request.get("/api/health");
+    expect(res.status(), "الصحّة ليست ٢٠٠ — القاعدة غير قابلة للوصول").toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe("ok");
+    expect(body.db).toBe(true);
+    // لا يكشف شيئًا: أي مفتاح غير المتوقَّع تسريبٌ محتمل.
+    expect(Object.keys(body).sort()).toEqual(["checked_at", "db", "deployment", "latency_ms", "status"]);
+  });
+});
+
+test.describe("صلاحيات الأدوار", () => {
+  test("المحاسب يفتح الفوترة", async ({ page }) => {
+    await loginAs(page, "محاسب");
+    await page.goto("/finance");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("الفنّي لا تُعرض له صفحة الموظفين", async ({ page }) => {
+    await loginAs(page, "فني");
+    await page.goto("/employees");
+    // إمّا إعادة توجيه أو منع — المهم ألّا يُعرض **محتوى** الصفحة. رابط الشريط الجانبي
+    // نصّه «الموظفون» أيضًا، فالفحص على العنوان الرئيسي وحده لا على أي نصّ مطابق.
+    await expect(page.getByRole("heading", { level: 1, name: "الموظفون" })).toHaveCount(0);
+  });
+
+  test("الفنّي لا يرى الفوترة والمحاسبة — المبالغ للمحاسب والمدير", async ({ page }) => {
+    await loginAs(page, "فني");
+    await page.goto("/finance");
+    await expect(page.getByRole("heading", { level: 1, name: /الفوترة/ })).toHaveCount(0);
+  });
+});
+
+test.describe("نافذة الحوار — الانحدار الذي عطّل النماذج الطويلة", () => {
+  test("نافذة أطول من الشاشة تبقى قابلة للتمرير وزرّ الحفظ في المتناول", async ({ page }) => {
+    // شاشة لابتوب قصيرة: هي بالضبط ما كشف العطل أول مرة.
+    await page.setViewportSize({ width: 1366, height: 620 });
+    await loginAs(page, "مدير");
+    await page.goto("/boreholes");
+    await page.getByRole("button", { name: "جسّة جديدة" }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    const box = await dialog.evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      overflowY: getComputedStyle(el).overflowY,
+    }));
+    // النافذة أطول من الشاشة هنا؛ الشرط أن يكون لها تمرير لا أن تُقتطع.
+    expect(box.overflowY, "النافذة بلا تمرير — زرّ الحفظ سيقع خارج الشاشة").toMatch(/auto|scroll/);
+
+    const submit = dialog.getByRole("button", { name: "إضافة الجسّة" });
+    await submit.scrollIntoViewIfNeeded();
+    await expect(submit).toBeVisible();
+  });
+
+  test("النقر مرّتين على منتقٍ داخل نافذة لا يغلقها", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/boreholes");
+    await page.getByRole("button", { name: "جسّة جديدة" }).click();
+    const dialog = page.getByRole("dialog");
+
+    const combo = dialog.getByRole("combobox").first();
+    await combo.click();
+    await page.keyboard.press("Escape");
+    await combo.click();
+    await expect(dialog, "النافذة أُغلقت عند النقرة الثانية على المنتقي").toBeVisible();
+  });
+});

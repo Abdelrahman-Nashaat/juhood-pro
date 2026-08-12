@@ -1,0 +1,147 @@
+import { expect, type Page } from "@playwright/test";
+import { test } from "@playwright/test";
+import { describeWrites } from "./guard";
+import { loginAs, expectToast } from "./fixtures";
+
+/**
+ * الرحلة الكاملة: جسّة ← مقطع طبقي ← اختراق قياسي ← سجلّ مطبوع.
+ *
+ * هذه بالضبط الرحلة التي كُشفت بها ثلاثة عيوب حقيقية يدويًّا (نافذة لا تُرسَل، فترة
+ * رفض تُعطّل الإكمال، رمز USCS ملتصق بالوصف) — فمكانها الطبيعي بوّابة آلية لا ذاكرتي.
+ *
+ * تكتب في القاعدة ⇒ لا تعمل إلا على مرجع مذكور في E2E_ALLOWED_SUPABASE_REFS.
+ */
+
+/** قيم مقيسة يدويًّا من ASTM D1586 + Youd et al. (2001) — تُنسخ من الاختبارات الذهبية. */
+const INTERVALS = [
+  { from: "1.5", b1: "4", b2: "6", b3: "8", n: "14", n60: "15.1" },
+  { from: "3", b1: "3", b2: "5", b3: "6", n: "11", n60: "11.9" },
+  { from: "4.5", b1: "1", b2: "2", b3: "2", n: "4", n60: "4.9" },
+  { from: "6", b1: "1", b2: "1", b3: "2", n: "3", n60: "4.1" },
+  { from: "7.5", b1: "8", b2: "14", b3: "19", n: "33", n60: "45.1" },
+  { from: "9", b1: "20", b2: "28", b3: "32", n: "60", n60: "82.1" },
+];
+
+async function pickOption(page: Page, combo: ReturnType<Page["getByRole"]>, startsWith: string) {
+  await combo.click();
+  const opt = page.getByRole("option").filter({ hasText: startsWith }).first();
+  await opt.click();
+}
+
+describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة", () => {
+  test("الرحلة الكاملة بقيم محسوبة يدويًّا", async ({ page }) => {
+    test.setTimeout(180_000);
+    await loginAs(page, "مدير");
+
+    // ── ١. الجسّة ──
+    await page.goto("/boreholes");
+    await page.getByRole("button", { name: "جسّة جديدة" }).click();
+    const dlg = page.getByRole("dialog");
+    await pickOption(page, dlg.getByRole("combobox").first(), "—");
+    await dlg.getByLabel("موقع الجسّة").fill("موقع اختبار آلي");
+    await dlg.getByLabel("العمق الكلي (م)").fill("12");
+    await dlg.getByLabel("منسوب المياه الجوفية (م)").fill("3.5");
+    await dlg.getByRole("button", { name: "إضافة الجسّة" }).click();
+    await expectToast(page, "success");
+
+    const code = page.getByRole("link", { name: /^BH-\d+$/ }).first();
+    await expect(code).toBeVisible();
+    await code.click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("الجسّة");
+
+    // ── ٢. طبقتان، والثانية متداخلة عمدًا لإثبات رفض التداخل ──
+    await page.getByRole("button", { name: "طبقة", exact: true }).click();
+    let s = page.getByRole("dialog");
+    await s.getByLabel("العمق من (م)").fill("0");
+    await s.getByLabel("العمق إلى (م)").fill("1.5");
+    await s.getByLabel("وصف الطبقة").fill("ردم حصوي مدكوك");
+    await s.getByLabel("رمز USCS").fill("GP");
+    await s.getByRole("button", { name: "إضافة", exact: true }).click();
+    await expectToast(page, "success");
+
+    await page.getByRole("button", { name: "طبقة", exact: true }).click();
+    s = page.getByRole("dialog");
+    await s.getByLabel("العمق من (م)").fill("1");
+    await s.getByLabel("العمق إلى (م)").fill("4");
+    await s.getByLabel("وصف الطبقة").fill("تداخل متعمّد");
+    await s.getByRole("button", { name: "إضافة", exact: true }).click();
+    await expectToast(page, "error", "تتداخل");
+
+    // تصحيح الحدّ ثم الحفظ
+    await s.getByLabel("العمق من (م)").fill("1.5");
+    await s.getByLabel("وصف الطبقة").fill("سبخة: طين سلتي رخو مع بلورات ملحية");
+    await s.getByLabel("رمز USCS").fill("CL");
+    await s.getByRole("button", { name: "إضافة", exact: true }).click();
+    await expectToast(page, "success");
+
+    const boreholeUrl = page.url();
+
+    // ── ٣. اختبار الاختراق القياسي ──
+    await page.goto("/tests");
+    await page.getByRole("button", { name: /اختبار جديد/ }).click();
+    const t = page.getByRole("dialog");
+    await pickOption(page, t.getByRole("combobox").first(), "الاختراق القياسي");
+
+    // بلا جسّة يُرفض — الاختراق القياسي بلا جسّة سجلٌّ بلا أرض.
+    await t.getByRole("button", { name: "إنشاء" }).click();
+    await expectToast(page, "error", "الجسّة");
+
+    await pickOption(page, t.getByRole("combobox").nth(2), "BH-");
+    await t.getByRole("button", { name: "إنشاء" }).click();
+    await expectToast(page, "success");
+    await page.waitForURL(/\/tests\/[0-9a-f-]{36}$/);
+
+    // ── ٤. رأس الكشف + الفترات ──
+    await page.getByLabel("نسبة طاقة المطرقة ER (%)").fill("72");
+    await page.getByLabel("قطر الجسّة (مم)").fill("100");
+    await page.getByLabel("منسوب المياه (م)").fill("3.5");
+    await page.getByLabel("الوزن الوحدي γ (kN/m³)").fill("18");
+    await page.getByLabel("الوزن المشبع γ_sat (kN/m³)").fill("19.5");
+    await pickOption(page, page.getByRole("combobox").nth(2), "بلا بطانة");
+
+    for (let i = 1; i < INTERVALS.length + 1; i++) {
+      if (i > 1) await page.getByRole("button", { name: "إضافة فترة" }).click();
+    }
+    for (let i = 0; i < INTERVALS.length; i++) {
+      const iv = INTERVALS[i], n = i + 1;
+      await page.getByLabel(`العمق من (م) — صف ${n}`).fill(iv.from);
+      await page.getByLabel(`ضربات الزيادة ١ — صف ${n}`).fill(iv.b1);
+      await page.getByLabel(`ضربات الزيادة ٢ — صف ${n}`).fill(iv.b2);
+      await page.getByLabel(`ضربات الزيادة ٣ — صف ${n}`).fill(iv.b3);
+    }
+
+    // فترة الرفض: ٥٠ ضربة خلال ٧٥ مم، بلا زيادة ثالثة — D1586 توقف الدقّ.
+    await page.getByRole("button", { name: "إضافة فترة" }).click();
+    const last = INTERVALS.length + 1;
+    await page.getByLabel(`العمق من (م) — صف ${last}`).fill("10.5");
+    await page.getByLabel(`ضربات الزيادة ١ — صف ${last}`).fill("12");
+    await page.getByLabel(`ضربات الزيادة ٢ — صف ${last}`).fill("50");
+    await page.getByLabel(`اختراق الزيادة ٢ — صف ${last}`).fill("75");
+
+    // ── ٥. القيم المحسوبة ──
+    for (const iv of INTERVALS) {
+      await expect(page.getByText(`N₆₀ ${iv.n60}`).first(), `N₆₀ للفترة ${iv.from} م`).toBeVisible();
+    }
+    await expect(page.getByText("50/75mm").first(), "الرفض يُبلَّغ بصيغة ضربات/مم").toBeVisible();
+
+    const results = page.getByRole("heading", { name: "النتائج" }).locator("xpath=ancestor::*[self::section or self::div][1]");
+    await expect(results).toContainText("10.5"); // عمق أول رفض
+    await expect(results).toContainText("27.2"); // متوسط N60
+    await expect(results).toContainText("28.5"); // متوسط (N1)60
+
+    // ⛔ الانحدار الأساسي: فترة الرفض لا تمنع الإكمال.
+    const finish = page.getByRole("button", { name: "إكمال الإدخال" });
+    await expect(finish, "فترة الرفض عطّلت إكمال الإدخال — عاد العيب").toBeEnabled();
+    await finish.click();
+    await expectToast(page, "success");
+
+    // ── ٦. السجلّ المطبوع ──
+    await page.goto(`${boreholeUrl}/log`);
+    const card = page.locator(".max-w-\\[820px\\]");
+    await expect(card).toContainText("BORING LOG");
+    // رمز USCS منفصل عن الوصف — لا «GPردم».
+    await expect(card).toContainText("GP ردم حصوي مدكوك");
+    await expect(card).toContainText("50/75mm");
+    await expect(card).toContainText("ASTM D1586");
+  });
+});

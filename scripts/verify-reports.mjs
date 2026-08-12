@@ -2,18 +2,14 @@
 // Proves: reports.edit RLS (technician/accountant blocked), the approval guard
 // (reports.approve required; an APPROVED report's content is immutable via REST),
 // reports.delete gate, anon cannot SELECT reports, and audit captured report writes.
-import { readFileSync } from "node:fs";
-const env = {};
-for (const line of readFileSync("c:/hamza_claude/soil_and_building_materials_analysis/.env.local", "utf8").split(/\r?\n/)) {
-  const m = line.match(/^\s*([A-Z_]+)=(.*)$/); if (m) env[m[1]] = m[2].trim();
-}
+import { loadEnv, assertWritableTarget, verifyUsers } from "./_guard.mjs";
+
+// يقرأ البيئة بمسار نسبي (لا مسار مطلق مثبّت) ويرفض العمل على أي مرجع غير مذكور
+// صراحةً في VERIFY_ALLOWED_SUPABASE_REFS — هذه السكربتات تكتب وتحذف.
+const env = loadEnv();
+assertWritableTarget(env);
 const URL = env.NEXT_PUBLIC_SUPABASE_URL, ANON = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const USERS = {
-  manager: { email: "emara01111@gmail.com", pass: "Jpro!VkZfPJ54" },
-  engineer: { email: "engineer@jpro.sa", pass: "Jpro@Eng2026!" },
-  technician: { email: "technician@jpro.sa", pass: "Jpro@Tech2026!" },
-  accountant: { email: "accountant@jpro.sa", pass: "Jpro@Acct2026!" },
-};
+const USERS = verifyUsers(env);
 let pass = 0, fail = 0;
 const check = (n, c, d = "") => c ? (pass++, console.log(`  ✓ ${n}`)) : (fail++, console.log(`  ✗ ${n}  ${d}`));
 async function login(email, password) {

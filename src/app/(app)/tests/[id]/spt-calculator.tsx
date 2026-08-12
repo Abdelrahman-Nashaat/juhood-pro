@@ -148,15 +148,17 @@ export function SptCalculator({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
+              {/* aria-label على المُشغِّل: <Label> بلا htmlFor لا يُسمّي منتقي Radix،
+                  فيُنطق للقارئ الشاشي بقيمته وحدها بلا ما هي. */}
               <Select value={std} onValueChange={setStd} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger>
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>نوع المطرقة</Label>
               <Select value={hammer} onValueChange={setHammer} disabled={readOnly}>
-                <SelectTrigger><SelectValue placeholder="اختياري" /></SelectTrigger>
+                <SelectTrigger aria-label="نوع المطرقة"><SelectValue placeholder="اختياري" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="donut">دونات (Donut)</SelectItem>
                   <SelectItem value="safety">أمان (Safety)</SelectItem>
@@ -179,7 +181,7 @@ export function SptCalculator({
             <div className="flex flex-col gap-1.5">
               <Label>الآخذة</Label>
               <Select value={liner} onValueChange={setLiner} disabled={readOnly}>
-                <SelectTrigger><SelectValue placeholder="اختياري" /></SelectTrigger>
+                <SelectTrigger aria-label="الآخذة"><SelectValue placeholder="اختياري" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="with_liner">ببطانة (قياسية)</SelectItem>
                   <SelectItem value="without_liner">بلا بطانة</SelectItem>
@@ -246,7 +248,7 @@ export function SptCalculator({
                       <td className="p-1.5"><Input aria-label={`وصف التربة — صف ${i + 1}`} value={r.description} onChange={(e) => setRow(i, { description: e.target.value })} disabled={readOnly} /></td>
                       <td className="p-1.5">
                         <Select value={r.behavior} onValueChange={(v) => setRow(i, { behavior: v as Row["behavior"] })} disabled={readOnly}>
-                          <SelectTrigger className="min-w-[100px]"><SelectValue placeholder="—" /></SelectTrigger>
+                          <SelectTrigger className="min-w-[100px]" aria-label={`سلوك التربة — صف ${i + 1}`}><SelectValue placeholder="—" /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="granular">حبيبية</SelectItem>
                             <SelectItem value="cohesive">متماسكة</SelectItem>

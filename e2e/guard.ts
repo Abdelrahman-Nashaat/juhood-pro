@@ -1,0 +1,56 @@
+import { test } from "@playwright/test";
+
+/**
+ * حارس الكتابة في E2E.
+ *
+ * الرحلات التي تُنشئ سجلات (مشروع، جسّة، اختبار) تكتب في قاعدة حقيقية. تشغيلها على
+ * قاعدة الإنتاج يعني ملء سجلات العميل بمشاريع وهمية وأرقام تسلسلية محروقة لا تُستعاد.
+ *
+ * لذلك: **قائمة سماح صريحة، بلا متغيّر تجاوز**. مرجع Supabase المستهدَف يجب أن يكون
+ * مذكورًا بالاسم في `E2E_ALLOWED_SUPABASE_REFS` (مفصولة بفواصل). متغيّر «تجاوز» تستطيع
+ * أي أتمتة ضبطه ليس حارسًا — وهذا الفرق كامل بين الحماية والادعاء بها.
+ *
+ * القراءة فقط تعمل في كل مكان: `smokeTest` بلا شروط.
+ */
+
+/** مرجع المشروع من عنوان Supabase (الجزء قبل `.supabase.co`). */
+export function supabaseRef(): string | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const m = /^https?:\/\/([a-z0-9-]+)\.supabase\./i.exec(url);
+  return m ? m[1] : null;
+}
+
+export function writesAllowed(): { ok: boolean; reason: string } {
+  const ref = supabaseRef();
+  if (!ref) return { ok: false, reason: "NEXT_PUBLIC_SUPABASE_URL غير مضبوط أو غير مفهوم" };
+
+  const allowed = (process.env.E2E_ALLOWED_SUPABASE_REFS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (!allowed.length) {
+    return { ok: false, reason: "E2E_ALLOWED_SUPABASE_REFS فارغة — لا مرجع مسموح بالكتابة فيه" };
+  }
+  if (!allowed.includes(ref)) {
+    // المرجع نفسه لا يُطبع: عام بحكم NEXT_PUBLIC_ لكن لا داعي لتكراره في سجلّات CI.
+    return { ok: false, reason: "المرجع المستهدَف ليس ضمن E2E_ALLOWED_SUPABASE_REFS" };
+  }
+  return { ok: true, reason: "" };
+}
+
+/** رحلة قراءة فقط — آمنة على أي بيئة، بما فيها الإنتاج. */
+export const smokeTest = test;
+
+/**
+ * رحلة تكتب في القاعدة — تُتخطّى ما لم يُسمح بالمرجع صراحةً.
+ * التخطّي مُعلَن بسببه في التقرير حتى لا يُقرأ «أخضر» على أنه تغطية.
+ */
+export function describeWrites(title: string, fn: () => void) {
+  const { ok, reason } = writesAllowed();
+  if (!ok) {
+    test.describe.skip(`${title} — متخطّاة: ${reason}`, fn);
+    return;
+  }
+  test.describe(title, fn);
+}

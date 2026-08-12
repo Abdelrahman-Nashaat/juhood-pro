@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, m0-safety]
+  pull_request:
+    branches: [main]
+
+# إلغاء الجولة السابقة على الفرع نفسه — لا فائدة من التحقق من التزام تجاوزه آخر.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate-fast:
+    name: البوّابة السريعة (tsc · eslint · vitest · build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    # ⚠️ هذه الوظيفة بلا شبكة إلى أي بيئة حيّة بقصد: لا مفاتيح إنتاج ولا staging هنا.
+    # سكربتات verify-*.mjs تكتب في قاعدة حقيقية، فلا تعمل في CI إطلاقًا.
+    # قيم البناء أدناه وهمية صالحة الشكل فقط، تكفي لأن يُقلع Next ويُجمَّع.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-key
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # gitleaks يحتاج التاريخ الكامل لا آخر التزام فقط.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: tsc --noEmit
+        run: npm run typecheck
+
+      - name: eslint (بلا أي تحذير)
+        run: npx eslint . --max-warnings 0
+
+      - name: vitest
+        run: npx vitest run --reporter=verbose
+
+      - name: حدّ أدنى لعدد الاختبارات
+        # يمنع «أخضر» ناتجًا عن حذف اختبارات أو انهيار الاكتشاف. يُرفع الرقم مع نموّ المجموعة.
+        run: |
+          COUNT=$(npx vitest run --reporter=json --outputFile=/tmp/vitest.json >/dev/null 2>&1; node -e "console.log(require('/tmp/vitest.json').numTotalTests)")
+          echo "عدد الاختبارات: $COUNT"
+          if [ "$COUNT" -lt 200 ]; then echo "::error::عدد الاختبارات $COUNT أقل من الحدّ الأدنى 200"; exit 1; fi
+
+      - name: next build
+        run: npm run build
+
+  secrets-scan:
+    name: مسح الأسرار (تاريخ Git الكامل)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        # إصدار مثبّت: أداة أمنية تتحرّك تحتنا تعني بوّابة تتغيّر بلا مراجعة.
+        uses: gitleaks/gitleaks-action@v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

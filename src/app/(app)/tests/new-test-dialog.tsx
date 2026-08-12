@@ -101,7 +101,7 @@ export function NewTestDialog({
           <div className="flex flex-col gap-1.5">
             <Label>نوع الاختبار *</Label>
             <Select value={testKey} onValueChange={(v) => setTestKey(v as TestKey)}>
-              <SelectTrigger><SelectValue placeholder="اختر النوع" /></SelectTrigger>
+              <SelectTrigger aria-label="نوع الاختبار"><SelectValue placeholder="اختر النوع" /></SelectTrigger>
               <SelectContent>
                 {BUILT_TEST_KEYS.map((k) => <SelectItem key={k} value={k}>{TEST_KEY_AR[k]}</SelectItem>)}
               </SelectContent>
@@ -111,7 +111,7 @@ export function NewTestDialog({
           <div className="flex flex-col gap-1.5">
             <Label>الطلب</Label>
             <Select value={requestId} onValueChange={(v) => { setRequestId(v); setSampleId(""); }}>
-              <SelectTrigger><SelectValue placeholder="بدون ربط بطلب" /></SelectTrigger>
+              <SelectTrigger aria-label="الطلب"><SelectValue placeholder="بدون ربط بطلب" /></SelectTrigger>
               <SelectContent>
                 {requests.map((r) => <SelectItem key={r.id} value={r.id}>{r.label || r.id}</SelectItem>)}
               </SelectContent>
@@ -122,7 +122,7 @@ export function NewTestDialog({
             <div className="flex flex-col gap-1.5">
               <Label>الجسّة *</Label>
               <Select value={boreholeId} onValueChange={setBoreholeId}>
-                <SelectTrigger><SelectValue placeholder={boreholes.length ? "اختر الجسّة" : "لا توجد جسّات — أضف جسّة أولًا"} /></SelectTrigger>
+                <SelectTrigger aria-label="الجسّة"><SelectValue placeholder={boreholes.length ? "اختر الجسّة" : "لا توجد جسّات — أضف جسّة أولًا"} /></SelectTrigger>
                 <SelectContent>
                   {boreholes.map((b) => (
                     <SelectItem key={b.id} value={b.id}>{b.code}{b.project_name ? ` — ${b.project_name}` : ""}</SelectItem>
@@ -146,7 +146,7 @@ export function NewTestDialog({
               <div className="flex flex-col gap-1.5">
                 <Label>نوع العينة</Label>
                 <Select value={sampleType} onValueChange={(v) => setSampleType(v as SampleType)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="نوع العينة"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(Object.keys(SAMPLE_TYPE_AR) as SampleType[]).map((t) => <SelectItem key={t} value={t}>{SAMPLE_TYPE_AR[t]}</SelectItem>)}
                   </SelectContent>
@@ -161,7 +161,7 @@ export function NewTestDialog({
             <div className="flex flex-col gap-1.5">
               <Label>العينة</Label>
               <Select value={sampleId} onValueChange={setSampleId}>
-                <SelectTrigger><SelectValue placeholder={reqSamples.length ? "اختر العينة" : "لا توجد عينات لهذا الطلب"} /></SelectTrigger>
+                <SelectTrigger aria-label="العينة"><SelectValue placeholder={reqSamples.length ? "اختر العينة" : "لا توجد عينات لهذا الطلب"} /></SelectTrigger>
                 <SelectContent>
                   {reqSamples.map((s) => <SelectItem key={s.id} value={s.id}>{s.code} — {SAMPLE_TYPE_AR[s.sample_type]}</SelectItem>)}
                 </SelectContent>

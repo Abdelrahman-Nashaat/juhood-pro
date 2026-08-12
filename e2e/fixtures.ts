@@ -1,0 +1,80 @@
+import { createHmac } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * منتقي الأدوار محميّ ببوّابتين (src/lib/auth/demo.ts): متغيّر البيئة، **وكعكة معاينة**
+ * تُنال مرّة من `/preview?k=<key>`. متصفّح اختبار جديد لا يحملها، فلا يرى إلا نموذج
+ * البريد وكلمة المرور — وهذا تصميم سليم لا عطل.
+ *
+ * لذلك تُشتقّ الكعكة هنا من `PREVIEW_ACCESS_KEY` بنفس خوارزمية الخادم، بلا زيارة
+ * `/preview?k=` — فلا يمرّ المفتاح في عنوان ولا في أمر ولا في سجلّ.
+ */
+const PREVIEW_COOKIE = "jpro_preview";
+
+function previewCookieValue(key: string): string {
+  return createHmac("sha256", key).update("jpro-preview-v1").digest("hex");
+}
+
+/** يمنح السياق كعكة المعاينة إن توفّر المفتاح. يعيد false إن لم يتوفّر. */
+export async function grantPreviewAccess(page: Page): Promise<boolean> {
+  const key = process.env.PREVIEW_ACCESS_KEY;
+  if (!key) return false;
+  const base = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000");
+  await page.context().addCookies([{
+    name: PREVIEW_COOKIE,
+    value: previewCookieValue(key),
+    domain: base.hostname,
+    path: "/",
+    httpOnly: true,
+    secure: base.protocol === "https:",
+    sameSite: "Lax",
+  }]);
+  return true;
+}
+
+const ROLE_ENV: Record<string, string> = {
+  "مدير": "MANAGER", "مهندس": "ENGINEER", "فني": "TECHNICIAN", "محاسب": "ACCOUNTANT",
+};
+
+/**
+ * الدخول بدور. يجرّب منتقي الأدوار أولًا (طريقة الدخول التي طلبها المالك)، ثم يسقط
+ * إلى البريد وكلمة المرور من البيئة. وإن لم يتوفّر أيّهما **يتخطّى الاختبار بسببه
+ * معلنًا** — لأن «أخضر» بلا تسجيل دخول ليس تغطية.
+ */
+export async function loginAs(page: Page, role: "مدير" | "مهندس" | "فني" | "محاسب") {
+  const hasPreview = await grantPreviewAccess(page);
+  await page.goto("/login");
+
+  const picker = page.getByRole("button", { name: role, exact: false }).first();
+  if (hasPreview && await picker.isVisible().catch(() => false)) {
+    await picker.click();
+    await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
+    return;
+  }
+
+  const suffix = ROLE_ENV[role];
+  const email = process.env[`E2E_${suffix}_EMAIL`];
+  const password = process.env[`E2E_${suffix}_PASSWORD`];
+  test.skip(
+    !email || !password,
+    `لا وسيلة دخول لدور «${role}»: لا PREVIEW_ACCESS_KEY ولا E2E_${suffix}_EMAIL/PASSWORD`,
+  );
+
+  await page.getByLabel("البريد الإلكتروني").fill(email!);
+  await page.getByLabel("كلمة المرور").fill(password!);
+  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
+}
+
+/**
+ * ينتظر تنبيه sonner ويعيد نصّه.
+ *
+ * التنبيه يختفي خلال ثوانٍ، فقراءته لقطةً بعد النقر غير موثوقة — الانتظار صراحةً هو
+ * الفرق بين اختبار يرصد الرفض واختبار يظنّ أن شيئًا لم يحدث.
+ */
+export async function expectToast(page: Page, kind: "success" | "error", contains?: string) {
+  const toast = page.locator(`[data-sonner-toast][data-type="${kind}"]`).first();
+  await expect(toast).toBeVisible({ timeout: 20_000 });
+  if (contains) await expect(toast).toContainText(contains);
+  return (await toast.innerText()).trim();
+}

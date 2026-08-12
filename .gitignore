@@ -42,3 +42,12 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# حالة مؤقتة لإضافات محلية — ليست مصدرًا ولا تُراجَع
+/.remember/
