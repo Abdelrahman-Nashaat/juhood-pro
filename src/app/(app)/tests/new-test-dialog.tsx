@@ -20,8 +20,11 @@ import { createSampleAction } from "@/lib/actions/samples";
 
 type Req = { id: string; label: string };
 type Smp = { id: string; code: string; request_id: string | null; sample_type: SampleType };
+type Bh = { id: string; code: string; project_name: string | null };
 
-export function NewTestDialog({ requests, samples }: { requests: Req[]; samples: Smp[] }) {
+export function NewTestDialog({
+  requests, samples, boreholes = [],
+}: { requests: Req[]; samples: Smp[]; boreholes?: Bh[] }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [pending, start] = React.useTransition();
@@ -30,7 +33,11 @@ export function NewTestDialog({ requests, samples }: { requests: Req[]; samples:
   const [sampleMode, setSampleMode] = React.useState<"existing" | "new">("new");
   const [sampleId, setSampleId] = React.useState("");
   const [sampleType, setSampleType] = React.useState<SampleType>("disturbed");
+  const [boreholeId, setBoreholeId] = React.useState("");
 
+  // SPT is an in-hole test: one run covers the whole borehole, so it takes no sample.
+  // Recovered samples are registered separately at their own depths.
+  const isBoreholeTest = testKey === "spt";
   const reqSamples = samples.filter((s) => !requestId || s.request_id === requestId);
   // Sample creation and test creation are two calls. If the second fails, remember the sample we
   // already registered so a retry attaches to it instead of minting a duplicate chain-of-custody row.
@@ -39,8 +46,22 @@ export function NewTestDialog({ requests, samples }: { requests: Req[]; samples:
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!testKey) { toast.error("اختر نوع الاختبار"); return; }
+    if (isBoreholeTest && !boreholeId) { toast.error("اختر الجسّة التي أُجري فيها الاختراق القياسي"); return; }
     const fd = new FormData(e.currentTarget);
     const description = String(fd.get("description") ?? "");
+
+    if (isBoreholeTest) {
+      start(async () => {
+        const res = await createTestAction({ test_key: testKey, borehole_id: boreholeId, request_id: requestId || null });
+        if (res.ok && res.id) {
+          toast.success("تم إنشاء اختبار الاختراق القياسي");
+          setOpen(false);
+          router.push(`/tests/${res.id}`);
+        } else if (!res.ok) toast.error(res.error);
+      });
+      return;
+    }
+
     start(async () => {
       let sid: string | null = sampleMode === "existing" ? sampleId || null : null;
       if (sampleMode === "new") {
@@ -97,12 +118,30 @@ export function NewTestDialog({ requests, samples }: { requests: Req[]; samples:
             </Select>
           </div>
 
+          {isBoreholeTest ? (
+            <div className="flex flex-col gap-1.5">
+              <Label>الجسّة *</Label>
+              <Select value={boreholeId} onValueChange={setBoreholeId}>
+                <SelectTrigger><SelectValue placeholder={boreholes.length ? "اختر الجسّة" : "لا توجد جسّات — أضف جسّة أولًا"} /></SelectTrigger>
+                <SelectContent>
+                  {boreholes.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>{b.code}{b.project_name ? ` — ${b.project_name}` : ""}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                الاختراق القياسي يُسجَّل للجسّة كاملة بكل فتراتها في اختبار واحد — بلا عيّنة.
+                العيّنات المستخرجة تُسجَّل مستقلّة بأعماقها وتُربط بالجسّة.
+              </p>
+            </div>
+          ) : (
           <div className="flex gap-2 text-sm">
             <button type="button" onClick={() => setSampleMode("new")} className={`rounded-lg border px-3 py-1.5 ${sampleMode === "new" ? "border-gold bg-gold/10 text-navy" : "border-border text-muted-foreground"}`}>عيّنة جديدة</button>
             <button type="button" onClick={() => setSampleMode("existing")} className={`rounded-lg border px-3 py-1.5 ${sampleMode === "existing" ? "border-gold bg-gold/10 text-navy" : "border-border text-muted-foreground"}`}>عيّنة موجودة</button>
           </div>
+          )}
 
-          {sampleMode === "new" ? (
+          {isBoreholeTest ? null : sampleMode === "new" ? (
             <>
               <div className="flex flex-col gap-1.5">
                 <Label>نوع العينة</Label>

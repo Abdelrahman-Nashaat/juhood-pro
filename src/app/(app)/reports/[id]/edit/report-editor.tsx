@@ -23,13 +23,13 @@ import {
 } from "@/lib/reports/blocks";
 import type { ReportStatus, ReportType } from "@/lib/types";
 import { saveReportAction, submitReportForReviewAction, saveReportAsTemplateAction } from "@/lib/actions/reports";
-import { BlockEditor, type AvailableTest } from "./block-editor";
+import { BlockEditor, type AvailableTest, type AvailableBorehole } from "./block-editor";
 import { AttachmentsPanel, type AttachmentRow } from "./attachments-panel";
 
 const SINGLE_TEST_BOUND = new Set<BlockType>(["test_results", "test_chart", "classification", "method_equation"]);
 
 export function ReportEditor({
-  reportId, status, reportType, initialTitle, initialContent, tests, attachments,
+  reportId, status, reportType, initialTitle, initialContent, tests, boreholes = [], attachments,
 }: {
   reportId: string;
   status: ReportStatus;
@@ -37,6 +37,7 @@ export function ReportEditor({
   initialTitle: string;
   initialContent: ReportContent;
   tests: AvailableTest[];
+  boreholes?: AvailableBorehole[];
   attachments: AttachmentRow[];
 }) {
   const router = useRouter();
@@ -246,7 +247,7 @@ export function ReportEditor({
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
             <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
               {blocks.map((b) => (
-                <SortableBlock key={b.id} block={b} onChange={(nb) => updateBlock(b.id, nb)} onRemove={() => removeBlock(b.id)} tests={tests} reportId={reportId} />
+                <SortableBlock key={b.id} block={b} onChange={(nb) => updateBlock(b.id, nb)} onRemove={() => removeBlock(b.id)} tests={tests} boreholes={boreholes} reportId={reportId} />
               ))}
             </SortableContext>
           </DndContext>
@@ -274,7 +275,7 @@ export function ReportEditor({
   );
 }
 
-function SortableBlock({ block, onChange, onRemove, tests, reportId }: { block: Block; onChange: (b: Block) => void; onRemove: () => void; tests: AvailableTest[]; reportId: string }) {
+function SortableBlock({ block, onChange, onRemove, tests, boreholes, reportId }: { block: Block; onChange: (b: Block) => void; onRemove: () => void; tests: AvailableTest[]; boreholes: AvailableBorehole[]; reportId: string }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const def = BLOCK_DEFS.find((d) => d.type === block.type);
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 };
@@ -289,7 +290,7 @@ function SortableBlock({ block, onChange, onRemove, tests, reportId }: { block: 
         <button onClick={onRemove} className="text-red-500 hover:text-red-700" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
       </div>
       <div className="p-3">
-        <BlockEditor block={block} onChange={onChange} tests={tests} reportId={reportId} />
+        <BlockEditor block={block} onChange={onChange} tests={tests} boreholes={boreholes} reportId={reportId} />
       </div>
     </div>
   );

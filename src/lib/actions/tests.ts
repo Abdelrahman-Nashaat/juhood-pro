@@ -12,12 +12,17 @@ import { riyadhTodayIso } from "@/lib/utils";
 import type { Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
-/** Create an empty test of a given type, attached to a sample and/or request. */
+/**
+ * Create an empty test of a given type, attached to a sample and/or request — or, for
+ * in-hole field tests like SPT, to a borehole with no sample at all (the whole hole is one
+ * test; recovered samples are separate rows at their own depths).
+ */
 export async function createTestAction(input: {
   test_key: string;
   standard?: string;
   sample_id?: string | null;
   request_id?: string | null;
+  borehole_id?: string | null;
   assigned_to?: string | null;
 }): Promise<ActionResult> {
   const ctx = await getEmployeeContext();
@@ -25,6 +30,21 @@ export async function createTestAction(input: {
   if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية إدخال الاختبارات." };
   const def = getTestDefinition(input.test_key);
   if (!def) return { ok: false, error: "نوع اختبار غير مدعوم بعد." };
+  // An SPT result is meaningless without the hole it came from — and the boring log is
+  // assembled by querying tests BY borehole, so an unlinked SPT would be invisible.
+  if (input.test_key === "spt" && !input.borehole_id) {
+    return { ok: false, error: "اختبار الاختراق القياسي يجب أن يرتبط بجسّة — اختر الجسّة أولًا." };
+  }
+  // One SPT run per hole: a second row would silently split the log in two.
+  if (input.test_key === "spt" && input.borehole_id) {
+    const sb = await createClient();
+    const { count } = await sb
+      .from("tests").select("id", { count: "exact", head: true })
+      .eq("borehole_id", input.borehole_id).eq("test_key", "spt").is("deleted_at", null);
+    if ((count ?? 0) > 0) {
+      return { ok: false, error: "لهذه الجسّة اختبار اختراق قياسي مسجَّل بالفعل — افتحه وأضف الفترات إليه بدل إنشاء اختبار ثانٍ." };
+    }
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -34,6 +54,7 @@ export async function createTestAction(input: {
       standard: input.standard ?? def.defaultStandard,
       sample_id: input.sample_id || null,
       request_id: input.request_id || null,
+      borehole_id: input.borehole_id || null,
       assigned_to: input.assigned_to || null,
       status: "pending",
     })
@@ -42,6 +63,7 @@ export async function createTestAction(input: {
   if (error) return { ok: false, error: arDbError(error) };
   revalidatePath("/tests");
   if (input.request_id) revalidatePath(`/requests/${input.request_id}`);
+  if (input.borehole_id) revalidatePath(`/boreholes/${input.borehole_id}`);
   return { ok: true, id: data.id };
 }
 

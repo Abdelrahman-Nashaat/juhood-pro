@@ -5,19 +5,22 @@ import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import type { Block } from "@/lib/reports/blocks";
 import { uploadReportImageAction } from "@/lib/actions/reports";
+import { pullBoreholeLogAction } from "@/lib/actions/boreholes";
 import { RichTextEditor } from "./rich-text-editor";
 
 export type AvailableTest = { id: string; label: string };
+export type AvailableBorehole = { id: string; label: string };
 
 const inp = "w-full rounded border border-border bg-white px-2 py-1.5 text-sm text-navy focus:border-navy focus:outline-none";
 const lbl = "mb-1 block text-xs font-medium text-muted-foreground";
 
 export function BlockEditor({
-  block, onChange, tests, reportId,
+  block, onChange, tests, boreholes = [], reportId,
 }: {
   block: Block;
   onChange: (b: Block) => void;
   tests: AvailableTest[];
+  boreholes?: AvailableBorehole[];
   reportId: string;
 }) {
   const set = (patch: Partial<Block>) => onChange({ ...block, ...patch } as Block);
@@ -125,7 +128,7 @@ export function BlockEditor({
       return <CustomChartEditor block={block} onChange={onChange} />;
 
     case "borehole_log":
-      return <BoreholeEditor block={block} onChange={onChange} />;
+      return <BoreholeEditor block={block} onChange={onChange} boreholes={boreholes} />;
 
     case "image":
       return <ImageEditor block={block} onChange={onChange} reportId={reportId} />;
@@ -252,11 +255,55 @@ function CustomChartEditor({ block, onChange }: { block: Extract<Block, { type: 
   );
 }
 
-function BoreholeEditor({ block, onChange }: { block: Extract<Block, { type: "borehole_log" }>; onChange: (b: Block) => void }) {
+function BoreholeEditor({
+  block, onChange, boreholes,
+}: {
+  block: Extract<Block, { type: "borehole_log" }>;
+  onChange: (b: Block) => void;
+  boreholes: AvailableBorehole[];
+}) {
+  const [pulling, setPulling] = useState(false);
   const setStratum = (i: number, patch: Partial<{ fromM: number; toM: number; descriptionAr: string; uscs: string }>) =>
     onChange({ ...block, strata: block.strata.map((s, idx) => (idx === i ? { ...s, ...patch } : s)) });
+
+  async function pull(boreholeId: string) {
+    setPulling(true);
+    try {
+      const res = await pullBoreholeLogAction(boreholeId);
+      if (!res.ok) { toast.error(res.error); return; }
+      onChange({
+        ...block,
+        borehole_id: boreholeId,
+        titleAr: block.titleAr || `سجلّ الجسّة ${res.data.code}`,
+        waterTableM: res.data.waterTableM,
+        strata: res.data.strata,
+      });
+      toast.success(`تم سحب ${res.data.strata.length} طبقة من الجسّة ${res.data.code}`);
+    } finally {
+      setPulling(false);
+    }
+  }
+
   return (
     <div className="space-y-2">
+      <div className="rounded border border-gold/40 bg-gold/5 p-2">
+        <label className={lbl}>سحب المقطع الطبقي من جسّة مسجّلة</label>
+        <div className="flex gap-2">
+          <select
+            className={inp}
+            value={block.borehole_id ?? ""}
+            disabled={pulling || boreholes.length === 0}
+            onChange={(e) => e.target.value && pull(e.target.value)}
+          >
+            <option value="">{boreholes.length ? "اختر الجسّة…" : "لا توجد جسّات لهذا المشروع"}</option>
+            {boreholes.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+          </select>
+        </div>
+        <p className="mt-1 text-[10px] text-muted-foreground">
+          تُنسخ الطبقات هنا ثم تُجمَّد مع التقرير عند الاعتماد — تعديل الجسّة لاحقًا لا يغيّر تقريرًا معتمدًا.
+          الغرض من السحب إلغاء إعادة الكتابة، حتى لا يختلف تقريران على الأرض نفسها.
+        </p>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <div><label className={lbl}>عنوان الجسّة</label><input className={inp} value={block.titleAr ?? ""} onChange={(e) => onChange({ ...block, titleAr: e.target.value })} /></div>
         <div><label className={lbl}>منسوب المياه (م)</label><input type="number" className={inp} value={block.waterTableM ?? ""} onChange={(e) => onChange({ ...block, waterTableM: e.target.value === "" ? null : Number(e.target.value) })} /></div>

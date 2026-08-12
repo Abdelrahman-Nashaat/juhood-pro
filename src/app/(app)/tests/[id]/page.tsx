@@ -20,6 +20,7 @@ import { FieldDensityCalculator } from "./field-density-calculator";
 import { CbrCalculator } from "./cbr-calculator";
 import { PlateLoadCalculator } from "./plate-load-calculator";
 import { ChemicalCalculator } from "./chemical-calculator";
+import { SptCalculator } from "./spt-calculator";
 import { ReviewActions } from "./review-actions";
 import { IssueTestCertButton } from "./issue-test-cert-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
@@ -204,6 +205,14 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             />
           ) : def && test.test_key === "chemical" ? (
             <ChemicalCalculator
+              testId={test.id}
+              standard={test.standard ?? def.defaultStandard}
+              standards={def.standards}
+              initialRaw={(test.raw_inputs as Record<string, unknown>) ?? {}}
+              readOnly={!editable}
+            />
+          ) : def && test.test_key === "spt" ? (
+            <SptCalculator
               testId={test.id}
               standard={test.standard ?? def.defaultStandard}
               standards={def.standards}

@@ -4,7 +4,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { TEST_KEY_AR, type ReportStatus, type ReportType, type TestKey } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
 import { ReportEditor } from "./report-editor";
-import type { AvailableTest } from "./block-editor";
+import type { AvailableTest, AvailableBorehole } from "./block-editor";
 import type { AttachmentRow } from "./attachments-panel";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +40,19 @@ export default async function ReportEditPage({ params }: { params: Promise<{ id:
   const { data: atts } = await supabase.from("report_attachments").select("id, name, size_bytes").eq("report_id", id).order("created_at", { ascending: false });
   const attachments: AttachmentRow[] = atts ?? [];
 
+  // Boreholes the log block can pull its strata from: the report's own project first, so a
+  // study for one project doesn't offer another project's holes.
+  const projectId = report.request_id
+    ? (await supabase.from("service_requests").select("project_id").eq("id", report.request_id).maybeSingle()).data?.project_id ?? null
+    : null;
+  let bhQuery = supabase.from("boreholes").select("id, code, projects(name_ar)").is("deleted_at", null).order("code");
+  if (projectId) bhQuery = bhQuery.eq("project_id", projectId);
+  const { data: bhRows } = await bhQuery.limit(200);
+  const boreholes: AvailableBorehole[] = (bhRows ?? []).map((b) => ({
+    id: b.id,
+    label: `${b.code}${b.projects?.name_ar ? ` — ${b.projects.name_ar}` : ""}`,
+  }));
+
   return (
     <div>
       <div className="mb-4">
@@ -53,6 +66,7 @@ export default async function ReportEditPage({ params }: { params: Promise<{ id:
         initialTitle={report.title}
         initialContent={content}
         tests={tests}
+        boreholes={boreholes}
         attachments={attachments}
       />
     </div>

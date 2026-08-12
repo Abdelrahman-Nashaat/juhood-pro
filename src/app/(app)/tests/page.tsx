@@ -58,10 +58,11 @@ export default async function TestsPage({
   if (type) testsQuery = testsQuery.eq("test_key", type);
   testsQuery = testsQuery.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
 
-  const [{ data: testsRaw, count, error: testsErr }, { data: requestsRaw }, { data: samplesRaw }] = await Promise.all([
+  const [{ data: testsRaw, count, error: testsErr }, { data: requestsRaw }, { data: samplesRaw }, { data: boreholesRaw }] = await Promise.all([
     testsQuery,
     supabase.from("service_requests").select("id, serial, title").is("deleted_at", null).order("created_at", { ascending: false }).limit(500),
     supabase.from("samples").select("id, code, request_id, sample_type").is("deleted_at", null).order("created_at", { ascending: false }).limit(500),
+    supabase.from("boreholes").select("id, code, projects(name_ar)").is("deleted_at", null).order("created_at", { ascending: false }).limit(500),
   ]);
   if (testsErr) throw new Error("تعذّر تحميل قائمة الاختبارات — أعد تحميل الصفحة.");
 
@@ -83,11 +84,14 @@ export default async function TestsPage({
   const samples = (samplesRaw ?? []).map((s) => ({
     id: s.id, code: s.code ?? "", request_id: s.request_id, sample_type: s.sample_type as SampleType,
   }));
+  const boreholes = (boreholesRaw ?? []).map((b) => ({
+    id: b.id, code: b.code, project_name: b.projects?.name_ar ?? null,
+  }));
 
   return (
     <div>
       <PageHeader title="الاختبارات" description="وحدات الحساب العلمية — إدخال البيانات واعتماد النتائج وفق المعايير القياسية.">
-        {canEnter && <NewTestDialog requests={requests} samples={samples} />}
+        {canEnter && <NewTestDialog requests={requests} samples={samples} boreholes={boreholes} />}
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

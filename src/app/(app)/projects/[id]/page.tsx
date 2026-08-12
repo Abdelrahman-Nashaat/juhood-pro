@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Building2, MapPin, HardHat, CalendarDays, FileText, FlaskConical } from "lucide-react";
+import { Building2, MapPin, HardHat, CalendarDays, FileText, FlaskConical, Drill } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { ProjectForm } from "../project-form";
+import { BoreholeForm } from "../../boreholes/borehole-form";
 
 export const metadata = { title: "المشروع | جهود برو" };
 
@@ -61,7 +62,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     .maybeSingle();
   if (!project) notFound();
 
-  const [{ data: requests }, { data: samples }, { data: clients }] = await Promise.all([
+  const [{ data: requests }, { data: samples }, { data: clients }, { data: boreholes }] = await Promise.all([
     supabase
       .from("service_requests")
       .select("id, serial, title, status, received_date, due_date")
@@ -75,6 +76,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       .is("deleted_at", null)
       .order("created_at", { ascending: false }),
     supabase.from("clients").select("id, name_ar, code").is("deleted_at", null).order("name_ar"),
+    supabase
+      .from("boreholes")
+      .select("id, code, location, total_depth, water_table_depth, drilled_date")
+      .eq("project_id", id)
+      .is("deleted_at", null)
+      .order("code"),
   ]);
 
   const dateRange =
@@ -159,6 +166,49 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <TableCell className="text-sm text-muted-foreground">
                   {r.due_date ? formatDate(r.due_date) : "—"}
                 </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+
+      <Card>
+        <div className="flex items-center justify-between gap-2 border-b border-border p-4">
+          <div className="flex items-center gap-2">
+            <Drill className="h-4 w-4 text-gold-600" />
+            <h2 className="font-semibold text-navy">الجسّات</h2>
+          </div>
+          {canManage && (
+            <BoreholeForm
+              projects={[{ id: project.id, name_ar: project.name_ar, code: project.code }]}
+              fixedProjectId={project.id}
+              trigger={<Button variant="outline" size="sm">إضافة جسّة</Button>}
+            />
+          )}
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>الكود</TableHead>
+              <TableHead>الموقع</TableHead>
+              <TableHead>العمق (م)</TableHead>
+              <TableHead>منسوب المياه (م)</TableHead>
+              <TableHead>تاريخ الحفر</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(!boreholes || boreholes.length === 0) && (
+              <TableEmpty colSpan={5}>لا توجد جسّات لهذا المشروع بعد.</TableEmpty>
+            )}
+            {boreholes?.map((b) => (
+              <TableRow key={b.id}>
+                <TableCell className="font-mono text-xs">
+                  <Link href={`/boreholes/${b.id}`} className="text-navy hover:text-gold-600">{b.code}</Link>
+                </TableCell>
+                <TableCell className="text-sm">{b.location ?? "—"}</TableCell>
+                <TableCell className="text-sm" dir="ltr">{b.total_depth ?? "—"}</TableCell>
+                <TableCell className="text-sm" dir="ltr">{b.water_table_depth ?? "—"}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{formatDate(b.drilled_date)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
