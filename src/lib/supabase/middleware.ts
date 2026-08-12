@@ -5,7 +5,9 @@ import type { Database } from "./database.types";
 // /api/cron is exempt from the SESSION gate only — those routes enforce their own
 // fail-closed CRON_SECRET Bearer auth (Vercel Cron has no browser session).
 // /preview only sets the preview-access cookie and redirects to /login; it grants no data access.
-const PUBLIC_PREFIXES = ["/login", "/verify", "/auth", "/api/cron", "/preview"];
+// /api/health يقرؤه مراقب خارجي بلا جلسة؛ إعادة توجيهه إلى /login تجعله يردّ ٣٠٧
+// فيُقرأ «حيّ» بينما القاعدة قد تكون ساقطة — أي مراقبة تكذب. المسار نفسه لا يكشف شيئًا.
+const PUBLIC_PREFIXES = ["/login", "/verify", "/auth", "/api/cron", "/api/health", "/preview"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
