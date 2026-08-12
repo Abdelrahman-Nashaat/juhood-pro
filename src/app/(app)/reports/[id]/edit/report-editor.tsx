@@ -25,6 +25,7 @@ import type { ReportStatus, ReportType } from "@/lib/types";
 import { saveReportAction, submitReportForReviewAction, saveReportAsTemplateAction } from "@/lib/actions/reports";
 import { BlockEditor, type AvailableTest, type AvailableBorehole } from "./block-editor";
 import { AttachmentsPanel, type AttachmentRow } from "./attachments-panel";
+import { GeotechChecklistPanel } from "./geotech-checklist-panel";
 
 const SINGLE_TEST_BOUND = new Set<BlockType>(["test_results", "test_chart", "classification", "method_equation"]);
 
@@ -268,6 +269,7 @@ export function ReportEditor({
               ))}
             </div>
           </div>
+          {reportType === "soil_study" && <GeotechChecklistPanel blocks={blocks} />}
           <AttachmentsPanel reportId={reportId} attachments={attachments} />
         </aside>
       </div>
