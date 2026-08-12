@@ -147,7 +147,8 @@ export function calcSpt(raw: SptRaw): CalcResult {
     const pens = incs.map((c, k) => (c?.pen_mm != null ? c.pen_mm : blows[k] != null ? SEATING_MM : 0));
 
     const totalBlows = blows.reduce<number>((a, b) => a + (b ?? 0), 0);
-    const anyIncAt50 = incs.some((c, k) => (blows[k] ?? 0) >= 50 && (c?.pen_mm ?? SEATING_MM) < SEATING_MM);
+    // D1586 يوقف التجربة بمجرّد بلوغ ٥٠ ضربة **داخل** أي زيادة ١٥٠ مم — بصرف النظر عن اكتمال
+    // اختراق تلك الزيادة. كان الشرط هنا يشترط زيادةً ناقصة معها، فيخالف نصّ CITE_REFUSAL نفسه.
     const incHit50 = blows.some((b) => (b ?? 0) >= 50);
     const noAdvance = incs.some((c, k) => (blows[k] ?? 0) >= 10 && (c?.pen_mm ?? SEATING_MM) === 0);
     const incomplete = pens.some((p, k) => blows[k] != null && p < SEATING_MM);
@@ -155,7 +156,7 @@ export function calcSpt(raw: SptRaw): CalcResult {
     let refusal = false;
     let reason: string | null = null;
     if (noAdvance) { refusal = true; reason = "١٠ ضربات أو أكثر بلا تقدّم للآخذة"; }
-    else if (incHit50 && (anyIncAt50 || incomplete)) { refusal = true; reason = "٥٠ ضربة خلال زيادة ١٥٠ مم واحدة"; }
+    else if (incHit50) { refusal = true; reason = "٥٠ ضربة خلال زيادة ١٥٠ مم واحدة"; }
     else if (totalBlows >= 100) { refusal = true; reason = "١٠٠ ضربة إجمالًا"; }
     else if (incomplete) { refusal = true; reason = "لم يكتمل الاختراق المطلوب للزيادة"; }
 
@@ -176,8 +177,16 @@ export function calcSpt(raw: SptRaw): CalcResult {
       else display = `${totalBlows}/${roundTo(pens.reduce((a, b) => a + b, 0), 0)}mm`;
     }
 
-    if (blows[1] == null || blows[2] == null) {
-      gates.push({ id: `iv${i}_blows`, labelAr: `${label}: أدخل ضربات الزيادتين الثانية والثالثة — منهما تُحسب N`, severity: "error", passed: false });
+    // بوّابة النقص تُفتح فقط حين تكون الفترة **ناقصة بلا سبب**: لا N ولا رفض.
+    // عند الرفض توقف D1586 الدقّ بنفسها، فالزيادة غير المدقوقة نتيجةٌ لا نقصُ إدخال — وكان
+    // اشتراطها يعطّل «إكمال الإدخال» لكل جسّة تصل الرفض، وهو الغالب على الطبقات الصخرية هنا.
+    if (nValue == null && !refusal) {
+      gates.push({
+        id: `iv${i}_blows`,
+        labelAr: `${label}: أدخل ضربات الزيادتين الثانية والثالثة — منهما تُحسب N. وإن توقّف الدقّ فسجّل الاختراق الفعلي بالمليمتر ليُبلَّغ رفضًا.`,
+        severity: "error",
+        passed: false,
+      });
     }
 
     const depthTo = iv.depth_to_m ?? roundTo(iv.depth_from_m + 0.45, 2);
@@ -247,7 +256,9 @@ export function calcSpt(raw: SptRaw): CalcResult {
       id: "sbc_sabkha_watch",
       labelAr: `${softCount} فترة بقيمة N ≤ ٨ (تربة لينة جدًا). ${SBC_SABKHA_NOTE} يُنظر في فحوص الأملاح والكبريتات والكلوريدات قبل التوصية بالتأسيس.`,
       severity: "info",
-      passed: true,
+      // `info + passed:true` يعني في ValidityGates «فحصٌ مرّ بلا ما يُقال» فيُخفى. وهذه ملاحظة
+      // على المهندس أن يراها، لا فحص ناجح — فتُعلَن `passed:false` لتُعرَض بنبرة استرشادية.
+      passed: false,
     });
   }
 
@@ -296,6 +307,10 @@ export function calcSpt(raw: SptRaw): CalcResult {
       unit: "م",
       trust: "A",
       citation: CITE_REFUSAL,
+      // الرفض واقعة يعرّفها D1586 نفسها كما يعرّف N — ولجسّة بلغت الصخر مبكرًا فإن عمق الرفض
+      // هو النتيجة المُعتمَدة الوحيدة ذات المعنى، إذ لا N لأي فترة. و`certifiedFields` يُسقط
+      // القيمة الفارغة، فلا يظهر البند على شهادة جسّة لم تصل رفضًا.
+      certified: true,
     },
   ];
 

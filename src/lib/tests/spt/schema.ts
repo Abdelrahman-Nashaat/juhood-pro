@@ -23,10 +23,14 @@ export const SptIncrementSchema = z.object({
 export const SptIntervalSchema = z.object({
   depth_from_m: z.number().nonnegative(),
   depth_to_m: z.number().positive().nullable().optional(), // يُشتق = from + 0.45 إن تُرك فارغًا
-  /** الزيادة ١ = دقّة الاستقرار (لا تدخل في N)، ٢ و٣ = مقاومة الاختراق القياسية. */
-  inc1: SptIncrementSchema,
-  inc2: SptIncrementSchema,
-  inc3: SptIncrementSchema,
+  /**
+   * الزيادة ١ = دقّة الاستقرار (لا تدخل في N)، ٢ و٣ = مقاومة الاختراق القياسية.
+   * تُترك بقيمة `{}` افتراضيًّا لأن الزيادة **قد لا تكون حدثت أصلًا**: عند الرفض توقف D1586
+   * الدقّ، فيصل السجل الحقلي (أو ملف الإكسل) بزيادتين فقط. غيابها واقعة تُسجَّل لا خطأ يُرفض.
+   */
+  inc1: SptIncrementSchema.default({}),
+  inc2: SptIncrementSchema.default({}),
+  inc3: SptIncrementSchema.default({}),
   /** طول القضبان من المطرقة إلى رأس الآخذة (م) — يُشتق من العمق إن تُرك فارغًا. */
   rod_length_m: z.number().positive().nullable().optional(),
   /** استرجاع العينة (مم) من طول الآخذة ٤٥٠ مم. */

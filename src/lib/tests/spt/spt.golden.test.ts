@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calcSpt } from "./calc";
 import { SptRawSchema } from "./schema";
-import { trustViolations } from "../trust";
+import { certifiedFields, trustViolations } from "../trust";
 import type { SptIntervalResult } from "./calc";
 
 const parse = (o: unknown) => SptRawSchema.parse(o);
@@ -71,6 +71,35 @@ describe("SPT — ASTM D1586 (Tier A: تعريف N والرفض)", () => {
     );
     expect(rows(noAdvance)[0].refusal).toBe(true);
     expect(rows(noAdvance)[0].refusal_reason_ar).toContain("بلا تقدّم");
+  });
+
+  it("فترة الرفض لا تُطالَب بالزيادة التي أوقفتها المواصفة نفسها", () => {
+    // رُصد حيًّا على الإنتاج: جسّة بلغت الرفض عند ١٠٫٥ م ⇒ لا زيادة ثالثة أصلًا، ومع ذلك كانت
+    // البوّابة تطلبها كخطأ فيتعطّل «إكمال الإدخال» — أي أن أي جسّة تصل صخرًا تصير غير قابلة للإنهاء.
+    const r = calcSpt(
+      parse({
+        intervals: [
+          full(9.0, 20, 28, 32),
+          { depth_from_m: 10.5, inc1: { blows: 12, pen_mm: 150 }, inc2: { blows: 50, pen_mm: 75 } },
+        ],
+      }),
+    );
+    expect(rows(r)[1].refusal).toBe(true);
+    expect(rows(r)[1].n_display).toBe("50/75mm");
+    expect(r.gates.filter((g) => g.severity === "error")).toEqual([]);
+
+    // وتبقى البوّابة تعمل حين تكون الفترة ناقصة **بلا** رفض — نقص إدخال حقيقي.
+    const missing = calcSpt(parse({ intervals: [{ depth_from_m: 1.5, inc1: { blows: 4, pen_mm: 150 } }] }));
+    expect(missing.gates.some((g) => g.id === "iv0_blows" && g.severity === "error")).toBe(true);
+  });
+
+  it("٥٠ ضربة في زيادة واحدة = رفض ولو اكتمل اختراقها — نصّ D1586 لا يشترط نقصًا", () => {
+    const r = calcSpt(parse({ intervals: [full(7.5, 30, 50, 15)] }));
+    expect(rows(r)[0].refusal).toBe(true);
+    expect(rows(r)[0].refusal_reason_ar).toContain("٥٠ ضربة");
+    // ومع ذلك تُبلَّغ N المقيسة فعلًا — الرفض توقيفٌ للتجربة لا محوٌ لقراءة تمّت.
+    expect(rows(r)[0].n_value).toBe(65);
+    expect(rows(r)[0].n_display).toBe("65");
   });
 
   it("مخالفة أبعاد الآخذة/المطرقة تُفتح بوّابة خطأ (D1586)", () => {
@@ -155,6 +184,8 @@ describe("SPT — الوصف والتحذيرات", () => {
     const g = r.gates.find((x) => x.id === "sbc_sabkha_watch");
     expect(g).toBeDefined();
     expect(g?.severity).toBe("info"); // استرشادي — لا يمنع ولا يعتمد
+    // لكنه لا بدّ أن **يُعرَض**: ValidityGates يُخفي `info + passed:true` بوصفه فحصًا مرّ صامتًا.
+    expect(g?.passed).toBe(false);
     expect(g?.labelAr).toContain("SBC 303-AR-2024");
     // ولا يُصدر حقلًا معتمدًا يدّعي «سبخة»
     expect(r.fields.some((f) => f.key.includes("sabkha"))).toBe(false);
@@ -164,10 +195,34 @@ describe("SPT — الوصف والتحذيرات", () => {
     const r = calcSpt(parse({ energy_ratio_pct: 60, intervals: [full(1.5, 4, 7, 9), full(3.0, 5, 9, 11)] }));
     expect(r.passed).toBeNull();
     const certified = r.fields.filter((f) => f.certified).map((f) => f.key);
-    expect(certified).toEqual(["n_min", "n_max", "max_depth_m"]);
+    expect(certified).toEqual(["n_min", "n_max", "max_depth_m", "refusal_depth_m"]);
     expect(certified).not.toContain("n60_mean");
+    // ولا يبلغ الشهادة إلا ما له قيمة: هذه الجسّة لم ترفض ⇒ يسقط عمق الرفض تلقائيًّا.
+    expect(certifiedFields(r).map((f) => f.key)).toEqual(["n_min", "n_max", "max_depth_m"]);
     expect(r.fields.find((f) => f.key === "n_min")?.value).toBe(16);
     expect(r.fields.find((f) => f.key === "n_max")?.value).toBe(20);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("جسّة كلها رفض: لا N إطلاقًا — ومع ذلك تبقى لها نتيجة معتمدة صادقة", () => {
+    // الحال الشائع في الدمام: صخر كلسي تحت الردم مباشرة. قبل الإصلاح كانت بوّابة الخطأ
+    // تمنع «إكمال الإدخال»؛ وبعده يلزم ألّا تُصدَر شهادة خاوية من كل قيمة معتمدة.
+    const r = calcSpt(
+      parse({
+        intervals: [
+          { depth_from_m: 1.5, inc1: { blows: 35, pen_mm: 150 }, inc2: { blows: 50, pen_mm: 40 } },
+          { depth_from_m: 3.0, inc1: { blows: 50, pen_mm: 60 } },
+        ],
+      }),
+    );
+    expect(r.fields.find((f) => f.key === "n_min")?.value).toBeNull();
+    expect(r.fields.find((f) => f.key === "n_max")?.value).toBeNull();
+    expect(r.gates.filter((g) => g.severity === "error")).toEqual([]); // قابلة للإكمال
+
+    // ما يبقى معتمدًا: أقصى عمق مختبَر وعمق الرفض — وكلاهما Tier A بنصّ D1586.
+    const keys = certifiedFields(r).map((f) => f.key);
+    expect(keys).toEqual(["max_depth_m", "refusal_depth_m"]);
+    expect(r.fields.find((f) => f.key === "refusal_depth_m")?.value).toBe(1.5);
     expect(trustViolations(r)).toEqual([]);
   });
 
