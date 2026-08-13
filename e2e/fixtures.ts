@@ -67,6 +67,22 @@ export async function loginAs(page: Page, role: "مدير" | "مهندس" | "ف�
 }
 
 /**
+ * يفتح نافذة حوار بزرّها ويتأكّد أنها ظهرت فعلًا.
+ *
+ * الزرّ موجود في HTML المُقدَّم من الخادم قبل أن تُركّب React مُعالِجه، وفحوص Playwright
+ * لا تنتظر التركيب — فنقرة مبكّرة تصيب زرًّا بلا سلوك ولا يحدث شيء. المستخدم لا يسبق
+ * الصفحة بهذه السرعة، لكن الآلة تسبقها. الإعادة هنا تعالج سباق التركيب لا عطلًا.
+ */
+export async function openDialog(page: Page, buttonName: string) {
+  const dialog = page.getByRole("dialog");
+  await expect(async () => {
+    await page.getByRole("button", { name: buttonName }).first().click();
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  return dialog;
+}
+
+/**
  * ينتظر تنبيه sonner ويعيد نصّه.
  *
  * التنبيه يختفي خلال ثوانٍ، فقراءته لقطةً بعد النقر غير موثوقة — الانتظار صراحةً هو

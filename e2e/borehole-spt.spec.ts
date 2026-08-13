@@ -1,5 +1,4 @@
-import { expect, type Page } from "@playwright/test";
-import { test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { describeWrites } from "./guard";
 import { loginAs, expectToast } from "./fixtures";
 
@@ -22,9 +21,17 @@ const INTERVALS = [
   { from: "9", b1: "20", b2: "28", b3: "32", n: "60", n60: "82.1" },
 ];
 
-async function pickOption(page: Page, combo: ReturnType<Page["getByRole"]>, startsWith: string) {
+/**
+ * يفتح منتقي Radix **باسمه المتاح** ويختار خيارًا بنصّه.
+ * الأسماء تأتي من aria-label على المُشغِّل — لا ترتيب `nth()`، فترتيب المنتقيات يتغيّر
+ * بتغيّر النموذج بينما الاسم هو ما يراه المستخدم ويقرؤه القارئ الشاشي.
+ */
+async function pickOption(page: Page, name: string | Locator, optionText?: string) {
+  const combo = typeof name === "string" ? page.getByRole("combobox", { name }) : name;
   await combo.click();
-  const opt = page.getByRole("option").filter({ hasText: startsWith }).first();
+  const opt = optionText
+    ? page.getByRole("option").filter({ hasText: optionText }).first()
+    : page.getByRole("option").first();
   await opt.click();
 }
 
@@ -37,7 +44,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await page.goto("/boreholes");
     await page.getByRole("button", { name: "جسّة جديدة" }).click();
     const dlg = page.getByRole("dialog");
-    await pickOption(page, dlg.getByRole("combobox").first(), "—");
+    await pickOption(page, dlg.getByRole("combobox", { name: "المشروع" }));  // أول مشروع متاح
     await dlg.getByLabel("موقع الجسّة").fill("موقع اختبار آلي");
     await dlg.getByLabel("العمق الكلي (م)").fill("12");
     await dlg.getByLabel("منسوب المياه الجوفية (م)").fill("3.5");
@@ -80,13 +87,13 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await page.goto("/tests");
     await page.getByRole("button", { name: /اختبار جديد/ }).click();
     const t = page.getByRole("dialog");
-    await pickOption(page, t.getByRole("combobox").first(), "الاختراق القياسي");
+    await pickOption(page, "نوع الاختبار", "الاختراق القياسي");
 
     // بلا جسّة يُرفض — الاختراق القياسي بلا جسّة سجلٌّ بلا أرض.
     await t.getByRole("button", { name: "إنشاء" }).click();
     await expectToast(page, "error", "الجسّة");
 
-    await pickOption(page, t.getByRole("combobox").nth(2), "BH-");
+    await pickOption(page, "الجسّة", "BH-");
     await t.getByRole("button", { name: "إنشاء" }).click();
     await expectToast(page, "success");
     await page.waitForURL(/\/tests\/[0-9a-f-]{36}$/);
@@ -97,7 +104,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await page.getByLabel("منسوب المياه (م)").fill("3.5");
     await page.getByLabel("الوزن الوحدي γ (kN/m³)").fill("18");
     await page.getByLabel("الوزن المشبع γ_sat (kN/m³)").fill("19.5");
-    await pickOption(page, page.getByRole("combobox").nth(2), "بلا بطانة");
+    await pickOption(page, "الآخذة", "بلا بطانة");
 
     for (let i = 1; i < INTERVALS.length + 1; i++) {
       if (i > 1) await page.getByRole("button", { name: "إضافة فترة" }).click();

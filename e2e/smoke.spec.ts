@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { smokeTest as test } from "./guard";
-import { loginAs } from "./fixtures";
+import { loginAs, openDialog } from "./fixtures";
 
 /**
  * رحلات قراءة فقط — آمنة على أي بيئة بما فيها الإنتاج، فهي بوّابة النشر الوحيدة
@@ -76,22 +76,28 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
     await page.setViewportSize({ width: 1366, height: 620 });
     await loginAs(page, "مدير");
     await page.goto("/boreholes");
-    await page.getByRole("button", { name: "جسّة جديدة" }).click();
-
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
+    const dialog = await openDialog(page, "جسّة جديدة");
 
     const box = await dialog.evaluate((el) => ({
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,
+      viewport: window.innerHeight,
       overflowY: getComputedStyle(el).overflowY,
     }));
-    // النافذة أطول من الشاشة هنا؛ الشرط أن يكون لها تمرير لا أن تُقتطع.
+
+    // ١) محتوى النافذة أطول من إطارها فعلًا — وإلا فالسيناريو غير مُختبَر أصلًا.
+    expect(box.scrollHeight, "النافذة ليست أطول من إطارها هنا — كبّر النموذج أو صغّر الشاشة")
+      .toBeGreaterThan(box.clientHeight);
+    // ٢) وإطارها محدود بالشاشة — هذا ما يفعله max-h، وهو نصف الإصلاح الذي جعل زرّ
+    //    الحفظ في المتناول. بدونه تمتدّ النافذة بطول محتواها فتُقتطع بلا تمرير.
+    expect(box.clientHeight, "النافذة أطول من الشاشة — عاد الاقتطاع بلا تمرير")
+      .toBeLessThanOrEqual(box.viewport);
+    // ٣) والنصف الآخر: تمرير رأسي.
     expect(box.overflowY, "النافذة بلا تمرير — زرّ الحفظ سيقع خارج الشاشة").toMatch(/auto|scroll/);
 
     const submit = dialog.getByRole("button", { name: "إضافة الجسّة" });
     await submit.scrollIntoViewIfNeeded();
-    await expect(submit).toBeVisible();
+    await expect(submit).toBeInViewport();
   });
 
   test("فتح المنتقي واختيار قيمة ثم فتحه ثانيةً لا يغلق النافذة", async ({ page }) => {
@@ -99,8 +105,7 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
     // على <body> وهو مفتوح، فتسقط النقرة الثانية إلى الغطاء ويقرأها Radix «نقرة خارجية».
     await loginAs(page, "مدير");
     await page.goto("/boreholes");
-    await page.getByRole("button", { name: "جسّة جديدة" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = await openDialog(page, "جسّة جديدة");
     const combo = dialog.getByRole("combobox").first();
 
     await combo.click();
@@ -124,8 +129,7 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
   test("Escape يغلق قائمة المنتقي وحدها لا النافذة الحاملة لها", async ({ page }) => {
     await loginAs(page, "مدير");
     await page.goto("/boreholes");
-    await page.getByRole("button", { name: "جسّة جديدة" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = await openDialog(page, "جسّة جديدة");
 
     await dialog.getByRole("combobox").first().click();
     await expect(page.getByRole("listbox")).toBeVisible();
