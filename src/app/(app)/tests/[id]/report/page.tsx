@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/utils";
 import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
-import { FieldDensityWorksheet, PlateLoadWorksheet } from "./worksheets";
+import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +56,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   const actor = (uid: string | null) => actors?.find((a) => a.id === uid) ?? null;
   const run = runTestCalc(test.test_key, test.raw_inputs);
   const result = run.ok ? run.result : null;
+  const worksheet = hasWorksheet(test.test_key);
 
   const validCert = cert?.cert_number ?? null;
   const qr = validCert ? await qrDataUrl(validCert, 132) : null;
@@ -122,34 +123,38 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           <Meta label="المواصفة" value={test.standard} />
         </dl>
 
-        {/* كشفا المختبر الحقيقيان (الكثافة الحقلية / قرص التحميل) — بنية الورقة الصادرة فعليًا */}
-        {result && test.test_key === "field_density" && (
-          <FieldDensityWorksheet
-            summary={result.summary as Parameters<typeof FieldDensityWorksheet>[0]["summary"]}
-            clientName={(client as { name_ar?: string } | null)?.name_ar ?? null}
-            projectName={(project as { name_ar?: string } | null)?.name_ar ?? null}
-            sampleCode={sample?.code ?? null}
-            performedDate={test.performed_date ? formatDate(test.performed_date) : null}
-            passed={result.passed}
-          />
-        )}
-        {result && test.test_key === "plate_load" && (
-          <PlateLoadWorksheet
-            summary={result.summary as Parameters<typeof PlateLoadWorksheet>[0]["summary"]}
-            clientName={(client as { name_ar?: string } | null)?.name_ar ?? null}
-            performedDate={test.performed_date ? formatDate(test.performed_date) : null}
-            testNo={sample?.code ?? req?.serial ?? null}
+        {/*
+          كشف الفحص بنفس بنية ورقة المختبر الصادرة فعليًا. صار لكل فحص كشفه (worksheet-registry)،
+          وحين يوجد كشف يعرض الخام والمشتقّ معًا فجدول «النتائج» بعده يقتصر على المعتمَد كي لا
+          يتكرّر الرقم مرّتين على الورقة نفسها.
+        */}
+        {result && worksheet && (
+          <TestWorksheet
+            testKey={test.test_key}
+            summary={result.summary as Record<string, unknown>}
+            raw={(test.raw_inputs ?? null) as Record<string, unknown> | null}
+            ctx={{
+              clientName: (client as { name_ar?: string } | null)?.name_ar ?? null,
+              projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
+              location: (result.summary as { location?: string | null }).location ?? null,
+              description: (result.summary as { description?: string | null }).description ?? sample?.description ?? null,
+              sampleCode: sample?.code ?? null,
+              performedDate: test.performed_date ? formatDate(test.performed_date) : null,
+              testNo: sample?.code ?? req?.serial ?? null,
+              standard: test.standard ?? null,
+              passed: result.passed,
+            }}
           />
         )}
 
         {/* Results */}
         <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">
-          {test.test_key === "field_density" || test.test_key === "plate_load" ? "النتائج المعتمدة" : "النتائج"}
+          {worksheet ? "النتائج المعتمدة" : "النتائج"}
         </h2>
         {result ? (
           <table className="mt-3 w-full border-collapse text-sm">
             <tbody>
-              {(test.test_key === "field_density" || test.test_key === "plate_load"
+              {(worksheet
                 ? result.fields.filter((f) => f.certified && f.value != null)
                 : result.fields
               ).map((f) => (

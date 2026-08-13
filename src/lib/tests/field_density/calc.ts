@@ -123,6 +123,21 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
   if (mdd == null) gates.push({ id: "mdd", labelAr: "لم تُربط كثافة بروكتور القصوى (MDD) — لا يمكن حساب نسبة الدك", severity: "warning", passed: false });
   else if (mdd < 1.0 || mdd > 2.5) gates.push({ id: "mdd_range", labelAr: `MDD المُدخلة (${mdd}) خارج النطاق المعتاد للتربة 1.0–2.5 g/cm³ — تأكد من القيمة والوحدة`, severity: "warning", passed: false });
 
+  // نسبة الدك كلّها معلّقة على رقم واحد: MDD. حين يُكتب يدويًّا لا شيء يقابله بمصدره،
+  // وهذا بالضبط ما وقع في تقرير المختبر الحقيقي (3rd layer, alkuhaili, 13/7/2026): كتلة
+  // بروكتور المرجعية أعلنت MDD = 2.2 جم/سم³ بينما احتُسبت نسبة الدك على 1.80 — وبـ2.2
+  // تهبط النقاط الثلاث من «96.6/96.8/97.0 مطابق» إلى ما دون 80% أي رسوب تامّ. الربط
+  // بالاختبار المرجعي يجعل الرقمين واحدًا بحكم البناء، ويفعّل حارس المصدر في طبقة الحفظ.
+  const mddManual = mdd != null && !raw.mdd_source_test_id;
+  if (mddManual) {
+    gates.push({
+      id: "mdd_manual",
+      labelAr: `الكثافة الجافة القصوى (${mdd}) مُدخلة يدويًا وغير مربوطة باختبار بروكتور معتمد. نسبة الدك بأكملها مبنية على هذا الرقم — اربطه بالاختبار المرجعي ليُتحقَّق منه آليًا عند كل حفظ.`,
+      severity: "warning",
+      passed: false,
+    });
+  }
+
   // الحكم الكلي: كل النقاط التي حُسبت لها RC يجب أن تنجح؛ اكتمال ناقص = بلا حكم (تحجبه بوابات الخطأ).
   const rcs = results.filter((r) => r.rc != null);
   let passed: boolean | null = null;
@@ -154,6 +169,8 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     omc_ref: raw.omc_ref ?? null,
     proctor_method: raw.proctor_method?.trim() || null,
     mdd_source_test_id: raw.mdd_source_test_id ?? null,
+    /** يُطبع على الكشف: هل MDD مربوطة باختبار معتمد أم مكتوبة يدويًا؟ */
+    mdd_manual: mddManual,
     required_rc: required,
     layer_thickness_cm: raw.layer_thickness_cm ?? null,
     min_rc: minRc == null ? null : roundTo(minRc, 1),

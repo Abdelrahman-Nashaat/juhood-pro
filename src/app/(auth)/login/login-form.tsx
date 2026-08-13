@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, HardHat, FlaskConical, Calculator, ChevronDown } from "lucide-react";
+import { ShieldCheck, HardHat, FlaskConical, Calculator, ChevronDown, Crown, Link2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { demoLogin, type DemoRole } from "@/lib/actions/auth";
 
@@ -13,7 +13,14 @@ const DEMO_ROLES: { role: DemoRole; label: string; desc: string; icon: React.Rea
   { role: "accountant", label: "محاسب", desc: "الفوترة والمدفوعات", icon: <Calculator className="h-5 w-5" /> },
 ];
 
-export default function LoginForm({ demoEnabled = false }: { demoEnabled?: boolean }) {
+export default function LoginForm({
+  demoEnabled = false,
+  invitePending = false,
+}: {
+  demoEnabled?: boolean;
+  /** الدخول السريع مُهيّأ على الخادم، لكن هذا المتصفح لا يحمل كعكة الدعوة. */
+  invitePending?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,7 +62,29 @@ export default function LoginForm({ demoEnabled = false }: { demoEnabled?: boole
       {demoEnabled && (
         <>
           <div className="flex flex-col gap-3">
-            <p className="text-center text-sm font-medium text-navy">اختر دورك للدخول</p>
+            <p className="text-center text-sm font-medium text-navy">اختر حسابك للدخول</p>
+
+            {/*
+              حساب المالك الشخصي. النقرة نفسها واحدة، لكن السجل يسجّل **حمزة** لا هوية عرض
+              مشتركة — وتوقيعه على التقارير يحمل اسمه. أُزيل هذا الزرّ سهوًا في e545f68
+              (التزام يخصّ الشهادات) قبل أن يستخدمه ولو مرة، فأُعيد.
+            */}
+            <button
+              type="button"
+              onClick={() => pickRole("owner")}
+              disabled={pending}
+              className="flex items-center gap-3 rounded-xl border-2 border-gold/50 bg-gold/5 px-4 py-3.5 text-right transition hover:border-gold hover:bg-gold/10 hover:shadow-sm disabled:opacity-60"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy text-gold">
+                <Crown className="h-5 w-5" />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-sm font-bold text-navy">م. حمزة أبو تركي</span>
+                <span className="text-[11px] text-muted-foreground">مالك المختبر — مدير النظام</span>
+              </span>
+            </button>
+
+            <p className="text-center text-[11px] text-muted-foreground">أو استعرض النظام بعيون فريق العمل</p>
             <div className="grid grid-cols-2 gap-3">
               {DEMO_ROLES.map((r) => (
                 <button
@@ -74,6 +103,25 @@ export default function LoginForm({ demoEnabled = false }: { demoEnabled?: boole
             {pending && <p className="text-center text-xs text-muted-foreground">جارٍ الدخول…</p>}
           </div>
         </>
+      )}
+
+      {/*
+        الدعوة مُهيّأة لكنها ليست في هذا المتصفح. أشيع سبب: فُتح الرابط داخل متصفح واتساب
+        المدمج، فحُفظت الكعكة هناك، ثم فُتح الموقع لاحقًا في كروم أو سفاري. بلا هذا الشرح
+        يرى المالك نموذج بريد وكلمة مرور لا يملكهما، فيستنتج أن النظام معطّل.
+      */}
+      {invitePending && (
+        <div className="rounded-xl border border-gold/40 bg-gold/5 p-4 text-sm leading-6 text-navy" role="status">
+          <p className="flex items-center gap-2 font-semibold">
+            <Link2 className="h-4 w-4 shrink-0 text-gold-600" aria-hidden />
+            افتح رابط الدعوة في هذا المتصفح
+          </p>
+          <p className="mt-1.5 text-[13px] leading-6 text-navy/75">
+            الدخول بنقرة واحدة متاح، لكنه مربوط بالمتصفح الذي فُتح فيه رابط الدعوة أول مرة.
+            إن كنت فتحته من داخل واتساب فافتحه مرة أخرى من كروم أو سفاري — يكفي مرة واحدة،
+            ويبقى بعدها سنة كاملة على هذا الجهاز.
+          </p>
+        </div>
       )}
 
       {error && (

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { quickLoginAvailable } from "@/lib/auth/demo";
+import { demoLoginEnabled, previewAccessGranted } from "@/lib/auth/demo";
 import LoginForm from "./login-form";
 
 export const metadata: Metadata = {
@@ -7,7 +7,13 @@ export const metadata: Metadata = {
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
-  const demoEnabled = await quickLoginAvailable();
+  // الحالتان مختلفتان ويجب أن تُقالا للزائر مختلفتين: «لا يوجد دخول سريع هنا» شيء،
+  // و«الدخول السريع موجود لكن هذا المتصفح لا يحمل الدعوة» شيء آخر تمامًا. الثانية هي
+  // ما يحدث فعلًا حين يُفتح رابط الدعوة داخل واتساب ثم يُفتح الموقع لاحقًا في المتصفح
+  // العادي — نموذج بريد وكلمة مرور بلا تفسير يقرأه المالك «التطبيق مش شغال».
+  const pickerConfigured = demoLoginEnabled();
+  const demoEnabled = pickerConfigured && (await previewAccessGranted());
+  const invitePending = pickerConfigured && !demoEnabled;
   const { reason } = await searchParams;
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -67,7 +73,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </div>
           )}
 
-          <LoginForm demoEnabled={demoEnabled} />
+          <LoginForm demoEnabled={demoEnabled} invitePending={invitePending} />
         </div>
       </div>
     </div>

@@ -165,3 +165,83 @@ describe("Field density — Juhood Pro real report (سعود الكحيلي، د
     expect(p2.can_no).toBe("B-2");
   });
 });
+
+/**
+ * التقرير الحقيقي الذي أرسله المالك مع «هذا الإختبارات مش كويسه»:
+ * `_spec_source/real_reports/2026-07-13_field-density_3rd-layer_alkuhaili.pdf`
+ * (طبقة ثالثة — دمك دفان القواعد، BASECOURSE، ٣ نقاط، ASTM D1556-07).
+ *
+ * الورقة الصادرة تحمل عيبين مستقلّين، أُثبت كلاهما بإحداثيات النصّ داخل الـPDF لا بقراءة عابرة.
+ * هذه الاختبارات تُثبّت أن حسابنا لا يقع في أيٍّ منهما.
+ */
+describe("Field density — the lab's own issued sheet (alkuhaili, 13/7/2026) reproduced", () => {
+  const point = (wet: number, before: number, after: number, sand: number, cws: number, cs: number, can: number) => ({
+    wet_soil_g: wet, jar_cone_before_g: before, jar_cone_after_g: after,
+    cone_plate_sand_g: 1457, sand_density_g_cm3: sand,
+    wet_soil_can_g: cws, dry_soil_can_g: cs, can_g: can,
+  });
+
+  // القراءات الخام الثلاث حرفيًا كما في الورقة.
+  const base = {
+    method: "sand_cone" as const,
+    points: [
+      { point_no: "1", layer_no: "3rd", material: "BASECOURSE", ...point(2105, 6519, 3040, 1.67, 129.6, 125.8, 30.2) },
+      { point_no: "2", layer_no: "3rd", material: "BASECOURSE", ...point(2131, 6455, 3070, 1.64, 114.7, 111.5, 32.5) },
+      { point_no: "3", layer_no: "3rd", material: "BASECOURSE", ...point(2180, 6474, 3050, 1.64, 114.7, 111.5, 32.5) },
+    ],
+    required_rc_percent: 95,
+    layer_thickness_cm: 15,
+  };
+
+  it("reproduces every raw-derived number the sheet prints", () => {
+    const p = pts(calcFieldDensity(parse({ ...base, mdd_ref: 1.8 })));
+    // حجم الحفرة والكثافة الرطبة والرطوبة تطابق الورقة رقمًا رقمًا.
+    expect(p.map((x) => x.sand_in_hole_g)).toEqual([2022, 1928, 1967]);
+    expect(p.map((x) => x.volume_cm3)).toEqual([1210.8, 1175.6, 1199.4]);
+    expect(p.map((x) => x.wet_density)).toEqual([1.739, 1.813, 1.818]);
+    expect(p.map((x) => x.w_percent)).toEqual([4, 4.1, 4.1]);
+  });
+
+  it("العيب ١: النقطة الأولى — الورقة طبعت ρd = ρt فقلبت الرسوب نجاحًا", () => {
+    const p = pts(calcFieldDensity(parse({ ...base, mdd_ref: 1.8 })));
+    // الورقة: ρd₁ = 1.739 (= الكثافة الرطبة نفسها، بلا القسمة على 1+w) ⇒ RC 96.6 «مطابق».
+    // الصحيح: 1.739 / 1.04 = 1.672 ⇒ RC 92.9 وهو **دون** الحد 95% المنصوص عليه في الورقة ذاتها.
+    expect(p[0].dry_density).toBe(1.672);
+    expect(p[0].rc).toBe(92.9);
+    expect(p[0].passed).toBe(false);
+    // النقطتان ٢ و٣ حُسبتا في الورقة حسابًا سليمًا، فنطابقهما تمامًا.
+    expect(p[1].dry_density).toBe(1.742);
+    expect(p[2].dry_density).toBe(1.747);
+    expect(p.slice(1).map((x) => x.rc)).toEqual([96.8, 97]);
+  });
+
+  it("العيب ٢: كتلة بروكتور أعلنت MDD = 2.2 بينما حُسبت نسبة الدك على 1.80", () => {
+    // الورقة تطبع الرقمين معًا: صفّ «MAX. DRY DENSITY» = 1.80 وكتلة «MODIFIED PROCTOR
+    // (ASTM D1557, METHOD D) MAXIMUM DRY DENSITY = 2.2». أيّهما صحّ يقلب حكم الورقة كلها.
+    const onSheet = calcFieldDensity(parse({ ...base, mdd_ref: 1.8 }));
+    const onDeclared = calcFieldDensity(parse({ ...base, mdd_ref: 2.2 }));
+
+    expect(onSheet.passed).toBe(false);       // بسبب العيب ١ وحده
+    expect(pts(onSheet).map((x) => x.rc)).toEqual([92.9, 96.8, 97]);
+
+    // وبالقيمة المعلَنة في كتلة بروكتور نفسها ترسب النقاط الثلاث رسوبًا تامًّا:
+    expect(pts(onDeclared).map((x) => x.rc)).toEqual([76, 79.2, 79.4]);
+    expect(pts(onDeclared).every((x) => x.passed === false)).toBe(true);
+    expect(onDeclared.passed).toBe(false);
+
+    // النظام يقرأ MDD من مصدر واحد، فيستحيل أن يطبع 2.2 ويحسب على 1.80 كما فعلت الورقة.
+    expect(onSheet.summary.mdd_ref).toBe(1.8);
+    expect(onDeclared.summary.mdd_ref).toBe(2.2);
+  });
+
+  it("MDD مكتوبة يدويًا تُعلَن على الكشف وتُنبَّه — وهي المدخل الذي مرّ منه العيب ٢", () => {
+    const manual = calcFieldDensity(parse({ ...base, mdd_ref: 1.8 }));
+    expect(manual.summary.mdd_manual).toBe(true);
+    expect(manual.gates.some((g) => g.id === "mdd_manual" && g.severity === "warning")).toBe(true);
+
+    const linked = calcFieldDensity(parse({ ...base, mdd_ref: 1.8, mdd_source_test_id: "11111111-1111-1111-1111-111111111111" }));
+    expect(linked.summary.mdd_manual).toBe(false);
+    expect(linked.gates.some((g) => g.id === "mdd_manual")).toBe(false);
+    expect(trustViolations(linked)).toEqual([]);
+  });
+});

@@ -30,6 +30,7 @@ type FieldDensitySummary = {
   points?: FieldDensityPointResult[];
   mdd_ref?: number | null;
   omc_ref?: number | null;
+  mdd_manual?: boolean;
   proctor_method?: string | null;
   required_rc?: number | null;
   layer_thickness_cm?: number | null;
@@ -139,13 +140,25 @@ export function FieldDensityWorksheet({
             </tr>
           </tbody>
         </table>
-        {/* مرجع بروكتور */}
+        {/*
+          مرجع بروكتور. القيمة المطبوعة هنا و«MAX. DRY DENSITY» في الجدول أعلاه تقرآن
+          `summary.mdd_ref` نفسه، فلا يمكن أن تختلفا — وهو ما اختلف فعلًا في ورقة المختبر
+          المرجعية (أعلنت 2.2 وحسبت على 1.80). ويُذكر مصدر الرقم صراحةً لأن نسبة الدك كلها
+          معلّقة عليه.
+        */}
         <div className="border-t-2 border-navy p-2 text-[11px]">
           <p className="font-bold text-navy" dir="ltr">{summary.proctor_method ?? "PROCTOR REFERENCE"}</p>
           <div className="mt-1 grid grid-cols-2 gap-2">
             <p dir="ltr"><span className="font-semibold">MAXIMUM DRY DENSITY (GM/CM3)</span> = {fmtN(summary.mdd_ref)}</p>
             <p dir="ltr"><span className="font-semibold">MOISTURE CONTENT AT OPTIMUM (%)</span> = {fmtN(summary.omc_ref)}</p>
           </div>
+          {summary.mdd_ref != null && (
+            <p className={`mt-1 text-[10px] ${summary.mdd_manual ? "font-semibold text-orange-700" : "text-muted-foreground"}`}>
+              {summary.mdd_manual
+                ? "مصدر MDD: إدخال يدوي — غير مربوط باختبار بروكتور معتمد في النظام."
+                : "مصدر MDD: اختبار بروكتور معتمد ومربوط — القيمة مُتحقَّق منها آليًا عند كل حفظ."}
+            </p>
+          )}
         </div>
         {/* الملاحظات وحكم المطابقة */}
         <div className="border-t border-navy/50 p-2 text-[11px] leading-5">
