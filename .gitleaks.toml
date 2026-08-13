@@ -1,0 +1,37 @@
+# قواعد gitleaks لجهود برو — تمتدّ من القواعد الافتراضية ولا تحلّ محلّها.
+#
+# السبب: القواعد الافتراضية تلتقط مفاتيح المزوّدين ذات الأنماط المعروفة (AWS، GitHub،
+# Stripe…) ولا تلتقط **كلمة مرور عادية مكتوبة في الشيفرة**. وهذا بالضبط ما حدث هنا:
+# كلمات مرور الحسابات الأربعة عاشت في scripts/verify-*.mjs ومرّت من المسح بلا اعتراض.
+# بوّابة لا تلتقط النوع الوحيد من الأسرار الذي نعرف أنه تسرّب فعلًا ليست بوّابة.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "hardcoded-password-literal"
+description = "كلمة مرور مكتوبة حرفيًّا في الشيفرة"
+# pass/password/passwd متبوعة بنصّ حرفي — لا متغيّر بيئة ولا استيفاء قالب.
+regex = '''(?i)\b(?:pass|passwd|password|pwd)\s*[:=]\s*(?:>\s*)?["'`][^"'`$\{\s]{8,}["'`]'''
+keywords = ["pass", "passwd", "password", "pwd"]
+tags = ["password", "hardcoded"]
+
+  [rules.allowlist]
+  # القيم المأخوذة من البيئة أو المستوفاة من قالب ليست أسرارًا مكتوبة.
+  regexes = [
+    '''(?i)(?:pass|passwd|password|pwd)\s*[:=]\s*["'`]?(?:\$\{|process\.env|env\.|import\.meta\.env)''',
+    '''(?i)(?:pass|password)\s*[:=]\s*["'`]{2}''',
+  ]
+  # القالب التوثيقي أسماء بلا قيم، وملفات القفل ضوضاء تجزئات.
+  paths = [
+    '''\.env\.example$''',
+    '''package-lock\.json$''',
+  ]
+
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "مفتاح Supabase بدور الخدمة (JWT) مكتوب حرفيًّا"
+# رأس JWT ثابت البداية؛ ودور الخدمة تحديدًا يتجاوز RLS كليًّا فتسريبه = القاعدة كلّها.
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'''
+keywords = ["eyJ"]
+tags = ["supabase", "jwt"]

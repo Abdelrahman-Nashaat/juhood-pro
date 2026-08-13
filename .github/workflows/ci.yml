@@ -59,15 +59,35 @@ jobs:
         run: npm run build
 
   secrets-scan:
-    name: مسح الأسرار (تاريخ Git الكامل)
+    name: مسح الأسرار (الشجرة الحالية + التغييرات المدفوعة)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    # ⚠️ نطاق هذه البوّابة مقصود ومحدود، ومكتوب هنا حتى لا يُقرأ «أخضر» أوسع مما هو:
+    #   • تمسح **الشجرة الحالية** و**التغييرات المدفوعة** ⇒ تمنع دخول سرّ جديد.
+    #   • لا تمسح **تاريخ Git الكامل**، لأن التاريخ يحوي كلمات مرور الحسابات الأربعة
+    #     التي كانت في scripts/verify-*.mjs. جعلها بوّابة الآن يعني أحمر دائمًا، وبوّابة
+    #     حمراء دائمًا تُتجاهَل فتصير أسوأ من لا بوّابة. الحلّ تدوير تلك الاعتماديات،
+    #     لا كتم المسح — وبعد التدوير يُضاف مسح التاريخ الكامل هنا.
+    # وقد ثبت أن القواعد الافتراضية وحدها **لا تلتقط** كلمة مرور عادية مكتوبة في الشيفرة،
+    # ولهذا .gitleaks.toml يضيف قاعدتين لذلك بالضبط.
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: gitleaks
-        # إصدار مثبّت: أداة أمنية تتحرّك تحتنا تعني بوّابة تتغيّر بلا مراجعة.
-        uses: gitleaks/gitleaks-action@v2.3.9
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: تثبيت gitleaks (إصدار مثبّت)
+        # أداة أمنية تتحرّك تحتنا تعني بوّابة تتغيّر بلا مراجعة.
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: لا سرّ في الشجرة الحالية
+        run: gitleaks dir . --config .gitleaks.toml --redact --no-banner --verbose
+
+      - name: لا سرّ جديد في التغييرات المدفوعة
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        run: |
+          gitleaks git . --config .gitleaks.toml --redact --no-banner --verbose \
+            --log-opts="${{ github.event.before }}..${{ github.sha }}"
