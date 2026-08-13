@@ -109,10 +109,15 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
     const chosen = await combo.innerText();
 
     await combo.click();
-    await expect(dialog, "النافذة أُغلقت عند فتح المنتقي مرّة ثانية").toBeVisible();
+    // ⚠️ بينما قائمة Radix مفتوحة يوضع aria-hidden على كل ما عداها — بما فيه النافذة.
+    // فـ getByRole («شجرة الوصول») يعيد صفرًا والنافذة قائمة تمامًا في DOM. لذلك الفحص
+    // هنا بمُحدِّد CSS على السمة نفسها، وإلا بلّغ الاختبار عن عطل لا وجود له.
+    await expect(page.locator('[role="dialog"]'), "النافذة أُزيلت من DOM عند فتح المنتقي ثانيةً").toHaveCount(1);
+    await expect(page.getByRole("listbox"), "القائمة لم تُفتح في المرّة الثانية").toBeVisible();
     await page.keyboard.press("Escape");
 
-    // والقيمة المختارة لم تُفقد — إغلاق صامت للنافذة يعني ضياع النموذج كلّه.
+    // بعد إغلاق القائمة تعود النافذة إلى شجرة الوصول بقيمتها المختارة سليمة.
+    await expect(dialog, "النافذة أُغلقت عند فتح المنتقي مرّة ثانية").toBeVisible();
     await expect(combo).toHaveText(chosen);
   });
 
