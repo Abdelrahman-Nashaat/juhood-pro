@@ -20,6 +20,7 @@ import {
   Building2,
   TestTubes,
   Drill,
+  Compass,
   Loader2,
   LogOut,
   Menu,
@@ -40,6 +41,7 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
+  { href: "/start", label: "ابدأ من هنا", icon: Compass, enabled: true },
   { href: "/dashboard", label: "لوحة التحكم", icon: LayoutDashboard, enabled: true },
   { href: "/requests", label: "الطلبات", icon: ClipboardList, enabled: true },
   { href: "/clients", label: "العملاء", icon: Users, enabled: true },

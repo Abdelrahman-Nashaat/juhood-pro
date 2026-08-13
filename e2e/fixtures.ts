@@ -36,13 +36,21 @@ const ROLE_ENV: Record<string, string> = {
   "مدير": "MANAGER", "مهندس": "ENGINEER", "فني": "TECHNICIAN", "محاسب": "ACCOUNTANT",
 };
 
+/** الوجهات المشروعة بعد دخول ناجح. الدخول السريع يهبط على /start، والنموذج على /dashboard. */
+const LANDED = /\/(start|dashboard|requests)/;
+
 /**
  * الدخول بدور. يجرّب منتقي الأدوار أولًا (طريقة الدخول التي طلبها المالك)، ثم يسقط
  * إلى البريد وكلمة المرور من البيئة. وإن لم يتوفّر أيّهما **يتخطّى الاختبار بسببه
  * معلنًا** — لأن «أخضر» بلا تسجيل دخول ليس تغطية.
+ *
+ * ⚠️ لا يُشترط نجاح `grantPreviewAccess` لتجربة المنتقي: حين تُزال `PREVIEW_ACCESS_KEY`
+ * من البيئة تُفتح البوّابة للجميع (`previewAccessGranted` تعيد true بلا مفتاح)، فيظهر
+ * المنتقي بلا كعكة. اشتراط الكعكة كان سيحوّل المجموعة كلّها إلى تخطٍّ صامت يُقرأ أخضر
+ * في اللحظة التي يصير فيها الدخول أسهل. المرجع الوحيد المعتبَر: هل الزرّ في الصفحة؟
  */
 export async function loginAs(page: Page, role: "مدير" | "مهندس" | "فني" | "محاسب") {
-  const hasPreview = await grantPreviewAccess(page);
+  await grantPreviewAccess(page);
   await page.goto("/login");
 
   // ⚠️ زرّ المالك اسمه المتاح «م. حمزة أبو تركي مالك المختبر — مدير النظام» ويسبق أزرار
@@ -50,9 +58,9 @@ export async function loginAs(page: Page, role: "مدير" | "مهندس" | "ف�
   // مديرٌ فعلًا) بينما لم تعد تختبر ما يقوله اسمها. الإرساء على بداية الاسم يفصل بينهما:
   // اسم المالك يبدأ بـ«م.» لا بـ«مدير».
   const picker = page.getByRole("button", { name: new RegExp(`^${role}`) }).first();
-  if (hasPreview && await picker.isVisible().catch(() => false)) {
+  if (await picker.isVisible().catch(() => false)) {
     await picker.click();
-    await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
+    await page.waitForURL(LANDED, { timeout: 30_000 });
     return;
   }
 
@@ -61,13 +69,13 @@ export async function loginAs(page: Page, role: "مدير" | "مهندس" | "ف�
   const password = process.env[`E2E_${suffix}_PASSWORD`];
   test.skip(
     !email || !password,
-    `لا وسيلة دخول لدور «${role}»: لا PREVIEW_ACCESS_KEY ولا E2E_${suffix}_EMAIL/PASSWORD`,
+    `لا وسيلة دخول لدور «${role}»: لا منتقي أدوار ولا E2E_${suffix}_EMAIL/PASSWORD`,
   );
 
   await page.getByLabel("البريد الإلكتروني").fill(email!);
   await page.getByLabel("كلمة المرور").fill(password!);
   await page.getByRole("button", { name: "تسجيل الدخول" }).click();
-  await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
+  await page.waitForURL(LANDED, { timeout: 30_000 });
 }
 
 /**
@@ -99,11 +107,16 @@ export async function expectToast(page: Page, kind: "success" | "error", contain
   return (await toast.innerText()).trim();
 }
 
-/** دخول المالك بحسابه الشخصي — الزرّ الذي يستعمله المهندس حمزة فعليًا. */
+/**
+ * دخول المالك بحسابه الشخصي — الزرّ الذي يستعمله المهندس حمزة فعليًا.
+ *
+ * التخطّي معلَّق على وجود الزرّ لا على وجود المفتاح، للسبب نفسه المشروح في `loginAs`.
+ */
 export async function loginAsOwner(page: Page) {
-  const hasPreview = await grantPreviewAccess(page);
-  test.skip(!hasPreview, "لا PREVIEW_ACCESS_KEY — لا يمكن بلوغ منتقي الحسابات");
+  await grantPreviewAccess(page);
   await page.goto("/login");
-  await page.getByRole("button", { name: /^م\. حمزة/ }).click();
-  await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
+  const owner = page.getByRole("button", { name: /^م\. حمزة/ });
+  test.skip(!(await owner.isVisible().catch(() => false)), "منتقي الحسابات غير ظاهر — لا سبيل لدخول المالك");
+  await owner.click();
+  await page.waitForURL(LANDED, { timeout: 30_000 });
 }

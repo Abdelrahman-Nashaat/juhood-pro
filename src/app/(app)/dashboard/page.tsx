@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2, Activity } from "lucide-react";
+import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2, Activity, Compass, ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { Card } from "@/components/ui/card";
@@ -116,6 +116,29 @@ export default async function DashboardPage() {
           {employee && ROLE_LABELS_AR[employee.role]} · لوحة تحكم نظام مختبر جهود برو
         </p>
       </div>
+
+      {/*
+        الفرق الذي أُصلح يعيش داخل الكشوف، على بُعد ستّ نقرات — ولا أحد يتصفّح نظام مختبر
+        ليكتشف أن حسابًا تغيّر. هذا الشريط هو الطريق إليه من أول شاشة بعد الدخول.
+      */}
+      <Link
+        href="/start"
+        className="group flex items-center gap-4 rounded-xl border border-gold/40 bg-gold/5 p-5 transition hover:border-gold hover:bg-gold/10"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-navy text-gold">
+          <Compass className="h-5 w-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base font-bold text-navy">
+            ابدأ من هنا — تقريراكم المُصدَران، محسوبَين من جديد
+          </span>
+          <span className="mt-0.5 block text-sm leading-6 text-muted-foreground">
+            كشف الكثافة الحقلية طبع 96.6٪ «مطابق»؛ النظام يطبع 92.9٪ «غير مطابق» من البيانات
+            الخام نفسها. الصفحة تضع الرقمين جنبًا إلى جنب وتشرح السبب.
+          </span>
+        </span>
+        <ArrowLeft className="hidden h-5 w-5 shrink-0 text-gold-600 transition group-hover:-translate-x-1 sm:block" aria-hidden />
+      </Link>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((kpi) => {

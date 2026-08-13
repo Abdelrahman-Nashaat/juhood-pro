@@ -40,5 +40,8 @@ export async function demoLogin(role: DemoRole): Promise<{ error: string } | nev
   const { error } = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password });
   if (error) return { error: "تعذّر الدخول السريع — تحقّق من حسابات العرض." };
 
-  redirect("/dashboard");
+  // الدخول السريع هو مسار التجربة: من يدخل به يدخل ليُقيّم لا ليُدير يومه. فيبدأ من صفحة
+  // المقارنة لا من لوحة أرقام لا تقول له ما الذي تغيّر. لوحة التحكم على بُعد نقرة في القائمة،
+  // ودخول البريد وكلمة المرور يبقى على /dashboard كما هو.
+  redirect("/start");
 }

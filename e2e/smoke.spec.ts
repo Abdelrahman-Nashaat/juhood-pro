@@ -21,7 +21,7 @@ test.describe("الدخول والتنقّل", () => {
     await loginAs(page, "مدير");
 
     const routes = [
-      "/dashboard", "/requests", "/clients", "/projects", "/certificates",
+      "/start", "/dashboard", "/requests", "/clients", "/projects", "/certificates",
       "/samples", "/boreholes", "/tests", "/equipment", "/reports",
       "/archive", "/finance", "/employees", "/audit", "/settings",
     ];
@@ -33,6 +33,42 @@ test.describe("الدخول والتنقّل", () => {
 
     // أخطاء الطرفية تكشف انهيارًا صامتًا في مكوّن عميل لا يظهر في HTML.
     expect(errors, `أخطاء طرفية: ${errors.join(" | ")}`).toEqual([]);
+  });
+});
+
+test.describe("صفحة «ابدأ من هنا» — أول ما يراه المالك", () => {
+  test("الدخول السريع يهبط عليها، وتحمل رقمَي المقارنة وروابط الكشوف حيّة", async ({ page }) => {
+    await loginAs(page, "مدير");
+    // الوجهة نفسها جزء من السلوك: الدخول السريع مسار تجربة، فيبدأ من المقارنة.
+    await expect(page).toHaveURL(/\/start/);
+
+    // الرقمان هما كامل قيمة الصفحة. غيابهما يعني أن سجلَّي المقارنة اختفيا من القاعدة
+    // وأن الصفحة صارت تعرض بطاقة «غير متاح» بينما تبدو خضراء في فحص عنوانٍ فقط.
+    await expect(page.getByText("96.6٪ — مطابق ✓")).toBeVisible();
+    await expect(page.getByText("92.9٪ — غير مطابق ✗")).toBeVisible();
+    await expect(page.getByText("11.24")).toBeVisible();
+
+    // كل زرّ «افتح الكشف» يجب أن يصل إلى كشف فعلي — رابط ميّت هنا يهدم الثقة التي تُبنى.
+    const openers = page.getByRole("link", { name: "افتح الكشف كاملًا" });
+    const count = await openers.count();
+    expect(count, "لا بطاقة مقارنة واحدة معروضة").toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const href = await openers.nth(i).getAttribute("href");
+      const res = await page.goto(href!);
+      expect(res?.status(), `${href} ردّ بحالة غير ٢٠٠`).toBeLessThan(400);
+      await page.goBack();
+    }
+  });
+
+  test("قالب بيانات الحقل يُنزَّل ملفَّ إكسل حقيقيًا", async ({ page }) => {
+    await loginAs(page, "مدير");
+    const res = await page.request.get("/api/templates/field-data");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("spreadsheetml");
+    // ملف xlsx هو أرشيف zip: يبدأ بـ PK. فحص الحالة وحده يمرّ على جسم فارغ.
+    const body = await res.body();
+    expect(body.length, "القالب فارغ").toBeGreaterThan(4_000);
+    expect(body.subarray(0, 2).toString("latin1")).toBe("PK");
   });
 });
 
