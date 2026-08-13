@@ -44,9 +44,12 @@ test.describe("صفحة «ابدأ من هنا» — أول ما يراه الم
 
     // الرقمان هما كامل قيمة الصفحة. غيابهما يعني أن سجلَّي المقارنة اختفيا من القاعدة
     // وأن الصفحة صارت تعرض بطاقة «غير متاح» بينما تبدو خضراء في فحص عنوانٍ فقط.
-    await expect(page.getByText("96.6٪ — مطابق ✓")).toBeVisible();
-    await expect(page.getByText("92.9٪ — غير مطابق ✗")).toBeVisible();
-    await expect(page.getByText("11.24")).toBeVisible();
+    // ⚠️ خلايا الجدول لا نصّ الصفحة: الأرقام نفسها تتكرّر في المعادلة وفي فقرتَي السبب
+    // والأثر، فمطابقة نصّية حرّة تلتقط أربعة عناصر وتسقط في وضع Playwright الصارم.
+    await expect(page.getByRole("cell", { name: "96.6٪ — مطابق ✓", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "92.9٪ — غير مطابق ✗", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "9.85", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "11.24", exact: true })).toBeVisible();
 
     // كل زرّ «افتح الكشف» يجب أن يصل إلى كشف فعلي — رابط ميّت هنا يهدم الثقة التي تُبنى.
     const openers = page.getByRole("link", { name: "افتح الكشف كاملًا" });
