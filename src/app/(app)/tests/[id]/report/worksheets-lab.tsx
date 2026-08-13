@@ -1,6 +1,6 @@
 import {
   WorksheetFrame, WorksheetHeader, ColumnSheet, KeyValueSheet, RefBlock, RemarksBlock,
-  thc, td, fmtN, RowLabel, n, s, arr,
+  thc, td, fmtN, RowLabel, trPrint, n, s, arr,
   type WorksheetProps, type SheetRow,
 } from "./worksheet-kit";
 
@@ -152,7 +152,7 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
             const hi = sp ? n(sp.max) : null;
             const ok = sp ? (typeof sp.ok === "boolean" ? sp.ok : null) : null;
             return (
-              <tr key={i}>
+              <tr key={i} className={trPrint}>
                 <td className={`${td} font-semibold`} dir="ltr">{s(r.label) ?? "—"}</td>
                 <td className={td} dir="ltr">{fmtN(n(r.opening_mm))}</td>
                 <td className={td} dir="ltr">{fmtN(n(r.retained_g))}</td>
@@ -293,7 +293,7 @@ export function CbrWorksheet({ summary, ctx }: WorksheetProps) {
             const std = pen == null ? null : CBR_STD_MPA[String(pen)] ?? null;
             const ratio = st != null && std ? Math.round((st / std) * 1000) / 10 : null;
             return (
-              <tr key={i}>
+              <tr key={i} className={trPrint}>
                 <td className={td} dir="ltr">{fmtN(pen)}</td>
                 <td className={td} dir="ltr">{fmtN(st)}</td>
                 <td className={td} dir="ltr">{fmtN(std)}</td>
@@ -375,7 +375,7 @@ export function SptWorksheet({ summary, ctx }: WorksheetProps) {
         </thead>
         <tbody>
           {ivs.map((iv, i) => (
-            <tr key={i}>
+            <tr key={i} className={trPrint}>
               <td className={td} dir="ltr">{fmtN(n(iv.depth_from_m))}–{fmtN(n(iv.depth_to_m))}</td>
               <td className={td} dir="ltr">{fmtN(n(iv.total_blows))}</td>
               <td className={`${td} font-bold ${iv.refusal ? "text-red-700" : "text-navy"}`} dir="ltr">{fmtN(s(iv.n_display))}</td>

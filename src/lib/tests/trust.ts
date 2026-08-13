@@ -28,3 +28,22 @@ export const TIER_B_LABEL_AR = "تقديري — غير مُتحقَّق منه 
 export function certifiedFields(result: CalcResult): ComputedField[] {
   return result.fields.filter((f) => f.certified && f.trust === "A" && f.citation && f.value != null);
 }
+
+/**
+ * الحقول التي تُعرض في جدول نتائج تقرير الاختبار.
+ *
+ * حين يوجد كشف يعرض القراءات الخام والمشتقّة، يضيق الجدول إلى **المعتمَد** كي لا يتكرّر
+ * الرقم مرّتين على الورقة نفسها — لكن `certified` تستلزم Tier A (انظر `trustViolations`)،
+ * فتضييقه إليها وحدها كان **يُسقط كل حقل Tier B ومعه وسم «تقديري»** من كل تقرير.
+ * القيمة التقديرية تُطبع عندئذ بلا تمييز عن المتحقَّق منها، وهو نقض لنموذج الثقة كلّه.
+ * لذلك: المعتمَد **و**كل Tier B — الأخيرة تحمل وسمها دائمًا.
+ */
+export function reportFields(fields: ComputedField[], hasWorksheet: boolean): ComputedField[] {
+  if (!hasWorksheet) return fields;
+  return fields.filter((f) => (f.certified || f.trust === "B") && f.value != null);
+}
+
+/** حقول Tier B ذات قيمة — تُعلَن صراحةً أسفل الكشف لأن الكشف نفسه لا يحمل بيانات الثقة. */
+export function tierBFields(fields: ComputedField[]): ComputedField[] {
+  return fields.filter((f) => f.trust === "B" && f.value != null);
+}

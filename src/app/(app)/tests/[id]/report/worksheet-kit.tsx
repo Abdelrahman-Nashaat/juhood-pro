@@ -20,6 +20,8 @@ import type { ReactNode } from "react";
 export const th = "border border-navy/50 bg-muted/60 p-1.5 text-start align-middle";
 export const thc = "border border-navy/50 bg-muted/60 p-1.5 text-center align-middle";
 export const td = "border border-navy/40 p-1.5 text-center font-mono";
+/** صفّ لا ينقسم عبر صفحتين عند الطباعة — رقمٌ منفصلٌ عن تسميته لا يُقرأ. */
+export const trPrint = "break-inside-avoid";
 
 export const fmtN = (v: number | string | null | undefined) => (v == null || v === "" ? "—" : String(v));
 
@@ -181,7 +183,7 @@ export function ColumnSheet({
               </th>
             </tr>
           ) : (
-            <tr key={ri}>
+            <tr key={ri} className={trPrint}>
               <th scope="row" className={th}><RowLabel en={r.en} ar={r.ar} /></th>
               {columns.map((_, ci) => (
                 <td key={ci} className={`${td} ${r.bold ? "font-bold text-navy" : ""}`} dir="ltr">
@@ -202,7 +204,7 @@ export function KeyValueSheet({ rows }: { rows: { en: string; ar: string; value:
     <table className="w-full border-collapse text-[11px]">
       <tbody>
         {rows.map((r, i) => (
-          <tr key={i}>
+          <tr key={i} className={trPrint}>
             <th scope="row" className={`${th} w-[55%]`}><RowLabel en={r.en} ar={r.ar} /></th>
             <td className={`${td} ${r.bold ? "font-bold text-navy" : ""}`} dir="ltr">
               {fmtN(r.value)}{r.value != null && r.value !== "" && r.unit ? ` ${r.unit}` : ""}
@@ -217,7 +219,7 @@ export function KeyValueSheet({ rows }: { rows: { en: string; ar: string; value:
 /** صندوق مرجعي (مثل كتلة بروكتور أسفل كشف الكثافة الحقلية). */
 export function RefBlock({ title, items }: { title: string; items: { label: string; value: string | number | null | undefined; unit?: string }[] }) {
   return (
-    <div className="border-t-2 border-navy p-2 text-[11px]">
+    <div className="border-t-2 border-navy p-2 text-[11px] break-inside-avoid">
       <p className="font-bold text-navy" dir="ltr">{title}</p>
       <div className="mt-1 grid grid-cols-2 gap-2">
         {items.map((it, i) => (
@@ -244,7 +246,7 @@ export function RemarksBlock({
 }) {
   if (!lines.length && passed == null && !extra) return null;
   return (
-    <div className="border-t border-navy/50 p-2 text-[11px] leading-5">
+    <div className="border-t border-navy/50 p-2 text-[11px] leading-5 break-inside-avoid">
       <p className="font-bold text-navy">Remarks / الملاحظات:</p>
       {lines.map((l, i) => (
         <p key={i} dir="ltr">{l}</p>

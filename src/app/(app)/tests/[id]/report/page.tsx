@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { runTestCalc } from "@/lib/tests/run";
-import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
+import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
 import { calibrationStatus, CAL_STATUS_AR } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
@@ -147,6 +147,21 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           />
         )}
 
+        {/*
+          الكشف يطبع القيم من `summary` وهي لا تحمل بيانات الثقة، فقد تظهر قيمة Tier B عليه
+          كأي رقم آخر. هذا الإعلان يجعل التقديري مُعلنًا على الورقة نفسها لا في جدولٍ بعدها
+          فحسب — قارئ الورقة قد لا يتجاوز الكشف.
+        */}
+        {result && worksheet && tierBFields(result.fields).length > 0 && (
+          <div className="mt-2 rounded border border-orange-300 bg-orange-50 p-2 text-[11px] leading-5 text-orange-900 break-inside-avoid">
+            <span className="font-bold">{TIER_B_LABEL_AR}:</span>{" "}
+            {tierBFields(result.fields).map((f) => f.labelAr).join(" · ")}
+            <span className="block text-[10px] text-orange-800/80">
+              قيم استرشادية لا تدخل شهادة الاعتماد.
+            </span>
+          </div>
+        )}
+
         {/* Results */}
         <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">
           {worksheet ? "النتائج المعتمدة" : "النتائج"}
@@ -154,10 +169,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         {result ? (
           <table className="mt-3 w-full border-collapse text-sm">
             <tbody>
-              {(worksheet
-                ? result.fields.filter((f) => f.certified && f.value != null)
-                : result.fields
-              ).map((f) => (
+              {reportFields(result.fields, worksheet).map((f) => (
                 <tr key={f.key} className="border-b border-border/60">
                   <td className="py-1.5 text-muted-foreground">{f.labelAr}{f.trust === "B" && <span className="ms-2 rounded bg-orange-100 px-1 py-0.5 text-[9px] text-orange-700">{TIER_B_LABEL_AR}</span>}</td>
                   <td className="py-1.5 text-end font-semibold text-navy">{f.value ?? "—"}{f.value != null && f.unit ? ` ${f.unit}` : ""}</td>

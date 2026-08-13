@@ -45,7 +45,11 @@ export async function loginAs(page: Page, role: "مدير" | "مهندس" | "ف�
   const hasPreview = await grantPreviewAccess(page);
   await page.goto("/login");
 
-  const picker = page.getByRole("button", { name: role, exact: false }).first();
+  // ⚠️ زرّ المالك اسمه المتاح «م. حمزة أبو تركي مالك المختبر — مدير النظام» ويسبق أزرار
+  // الأدوار في DOM، فمطابقة جزئية على «مدير» كانت تلتقطه هو. المجموعة تبقى خضراء (المالك
+  // مديرٌ فعلًا) بينما لم تعد تختبر ما يقوله اسمها. الإرساء على بداية الاسم يفصل بينهما:
+  // اسم المالك يبدأ بـ«م.» لا بـ«مدير».
+  const picker = page.getByRole("button", { name: new RegExp(`^${role}`) }).first();
   if (hasPreview && await picker.isVisible().catch(() => false)) {
     await picker.click();
     await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
@@ -93,4 +97,13 @@ export async function expectToast(page: Page, kind: "success" | "error", contain
   await expect(toast).toBeVisible({ timeout: 20_000 });
   if (contains) await expect(toast).toContainText(contains);
   return (await toast.innerText()).trim();
+}
+
+/** دخول المالك بحسابه الشخصي — الزرّ الذي يستعمله المهندس حمزة فعليًا. */
+export async function loginAsOwner(page: Page) {
+  const hasPreview = await grantPreviewAccess(page);
+  test.skip(!hasPreview, "لا PREVIEW_ACCESS_KEY — لا يمكن بلوغ منتقي الحسابات");
+  await page.goto("/login");
+  await page.getByRole("button", { name: /^م\. حمزة/ }).click();
+  await page.waitForURL(/\/(dashboard|requests)/, { timeout: 30_000 });
 }
