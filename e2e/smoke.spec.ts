@@ -63,6 +63,28 @@ test.describe("صفحة «ابدأ من هنا» — أول ما يراه الم
     }
   });
 
+  // الرابط يُعاد توجيهه داخل الشركة، فأوّل من يفتحه قد يكون فنّيًّا أو محاسبًا لا مديرًا.
+  // وصفحةٌ أولى مليئة بروابط ترتدّ بصاحبها هي عكس الغرض تمامًا.
+  for (const role of ["فني", "محاسب"] as const) {
+    test(`«${role}» يرى الصفحة كاملة وكل روابطها تصل`, async ({ page }) => {
+      await loginAs(page, role);
+      await page.goto("/start");
+      await expect(page.getByRole("cell", { name: "92.9٪ — غير مطابق ✗", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "افتح الكشف كاملًا" })).toHaveCount(2);
+
+      const hrefs = [...new Set(
+        await page.locator("main a").evaluateAll((as) =>
+          as.map((a) => a.getAttribute("href")).filter((h): h is string => !!h && h.startsWith("/") && !h.startsWith("/api")),
+        ),
+      )];
+      expect(hrefs.length, "لا روابط في الصفحة — تغيّر البناء").toBeGreaterThan(4);
+      for (const href of hrefs) {
+        await page.goto(href);
+        expect(new URL(page.url()).pathname, `«${role}» ارتدّ عن ${href}`).toBe(href.split("?")[0]);
+      }
+    });
+  }
+
   test("قالب بيانات الحقل يُنزَّل ملفَّ إكسل حقيقيًا", async ({ page }) => {
     await loginAs(page, "مدير");
     const res = await page.request.get("/api/templates/field-data");
