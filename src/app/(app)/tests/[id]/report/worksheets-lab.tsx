@@ -146,10 +146,11 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
         <tbody>
           {table.map((r, i) => {
             const key = String(n(r.opening_mm));
+            // أسماء الحقول كما تُصدرها sieve/calc.ts: min / max / ok — لا min_passing/passed.
             const sp = specBy.get(key);
-            const lo = sp ? n(sp.min_passing) : null;
-            const hi = sp ? n(sp.max_passing) : null;
-            const ok = sp ? sp.passed : null;
+            const lo = sp ? n(sp.min) : null;
+            const hi = sp ? n(sp.max) : null;
+            const ok = sp ? (typeof sp.ok === "boolean" ? sp.ok : null) : null;
             return (
               <tr key={i}>
                 <td className={`${td} font-semibold`} dir="ltr">{s(r.label) ?? "—"}</td>

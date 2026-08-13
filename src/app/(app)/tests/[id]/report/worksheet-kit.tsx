@@ -79,14 +79,30 @@ export function WorksheetFrame({
   );
 }
 
-/** ترويسة الورقة: المشروع/الموقع/الوصف يسارًا، وتاريخ الفحص ورمز العينة يمينًا. */
+/**
+ * عرض عمود التسميات. الترويسة والجدول جدولان منفصلان، فبلا `table-fixed` وcolgroup موحّدين
+ * يوزّع المتصفح العرض لكلٍّ على حدة فتنزاح خانات الترويسة عن أعمدة البيانات تحتها.
+ */
+const LABEL_W = "32%";
+
+function Cols({ cols }: { cols: number }) {
+  return (
+    <colgroup>
+      <col style={{ width: LABEL_W }} />
+      {Array.from({ length: cols }, (_, i) => <col key={i} />)}
+    </colgroup>
+  );
+}
+
+/** ترويسة الورقة: المشروع/الموقع/الوصف، وتاريخ الفحص ورمز العينة في الطرف المقابل. */
 export function WorksheetHeader({ ctx, cols }: { ctx: WorksheetCtx; cols: number }) {
   const span = Math.max(cols - 1, 1);
   return (
-    <table className="w-full border-collapse text-[11px]">
+    <table className="w-full table-fixed border-collapse text-[11px]">
+      <Cols cols={cols} />
       <tbody>
         <tr>
-          <th className={`${th} w-[22%]`}><RowLabel en="PROJECT" ar="المشروع / العميل" /></th>
+          <th className={th}><RowLabel en="PROJECT" ar="المشروع / العميل" /></th>
           <td className="border border-navy/40 p-1.5 text-center font-semibold" colSpan={span}>
             {ctx.projectName ?? ctx.clientName ?? "—"}
           </td>
@@ -138,10 +154,11 @@ export function ColumnSheet({
   rows: SheetRow[];
 }) {
   return (
-    <table className="w-full border-collapse text-[11px]">
+    <table className="w-full table-fixed border-collapse text-[11px]">
+      <Cols cols={columns.length} />
       <thead>
         <tr>
-          <th className={`${th} w-[32%]`}><RowLabel en={headEn} ar={headAr} /></th>
+          <th className={th}><RowLabel en={headEn} ar={headAr} /></th>
           {columns.map((c, i) => (
             <th key={i} className={`${thc} font-bold`} dir="ltr">{c}</th>
           ))}
@@ -151,9 +168,16 @@ export function ColumnSheet({
         {rows.map((r, ri) =>
           r.section ? (
             <tr key={ri}>
+              {/*
+                الفاصل بين العربية والإنجليزية مسافة صريحة داخل <bdi> لا هامش منطقي:
+                `ms-*` يُحلّ باتجاه العنصر نفسه، وdir="ltr" هنا يجعل بدايته يساره — فيقع
+                الهامش في الجهة الخطأ داخل فقرة عربية فيلتصق النصّان. نفس العلّة أُصلحت
+                من قبل في سجلّ الجسّة (cf16756).
+              */}
               <th colSpan={columns.length + 1} className="border border-navy/50 bg-navy/5 p-1 text-start text-[10px] font-bold text-navy">
                 {r.ar}
-                <span className="ms-2 font-normal text-muted-foreground" dir="ltr">{r.en}</span>
+                {" — "}
+                <bdi className="font-normal text-muted-foreground">{r.en}</bdi>
               </th>
             </tr>
           ) : (
