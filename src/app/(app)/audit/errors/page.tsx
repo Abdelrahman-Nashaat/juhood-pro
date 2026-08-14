@@ -101,7 +101,7 @@ export default async function SystemErrorsPage({
           <p className="text-2xl font-bold text-navy">{last24 ?? 0}</p>
         </CardContent></Card>
         <Card><CardContent className="p-4">
-          <p className="text-xs text-muted-foreground">غير مُعالَج</p>
+          <p className="text-xs text-muted-foreground">بلاغات مفتوحة</p>
           <p className={`text-2xl font-bold ${(openCount ?? 0) > 0 ? "text-destructive" : "text-navy"}`}>{openCount ?? 0}</p>
         </CardContent></Card>
         <Card><CardContent className="p-4">
