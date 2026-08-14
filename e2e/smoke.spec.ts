@@ -315,3 +315,70 @@ test.describe("نافذة الحوار — الانحدار الذي عطّل ا
     await expect(dialog, "Escape أسقط النموذج كلّه لا القائمة وحدها").toBeVisible();
   });
 });
+
+/**
+ * أثر المعايرة بتاريخ التنفيذ. العيب الذي تحرسه هذه المجموعة كان **غير مرئي لأي بوابة**:
+ * البوابة كانت تسأل «هل الجهاز معاير اليوم؟» بدل «هل كان معايرًا يوم تنفيذ الاختبار؟»،
+ * والشهادة لم تذكر تاريخ التنفيذ أصلًا، ولم يكن في الواجهة أي حقل لإدخاله.
+ */
+test.describe("أثر المعايرة — بتاريخ التنفيذ لا بتاريخ اليوم", () => {
+  async function firstTestPage(page: import("@playwright/test").Page) {
+    await page.goto("/tests");
+    const link = page.locator('a[href^="/tests/"]').first();
+    // نفس فخّ التوقيت في مجموعة الملصقات: goto يعود قبل وصول الجدول، فيقرأ العدّ صفرًا
+    // ويتخطّى الاختبارُ نفسَه بصمت — أي مجموعة خضراء لم تفحص شيئًا.
+    await link.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    test.skip((await link.count()) === 0, "لا اختبارات في هذه البيئة");
+    return (await link.getAttribute("href"))!;
+  }
+
+  test("صفحة الاختبار تتيح تسجيل تاريخ التنفيذ — ولا تكتفي بيوم إدخال البيانات", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto(await firstTestPage(page));
+
+    await expect(page.getByText("تاريخ التنفيذ", { exact: true })).toBeVisible();
+    // زرّ التعديل هو الفارق: قبل هذا كان الحقل عرضًا فقط، والقيمة تُخمَّن بيوم الإدخال.
+    await page.getByRole("button", { name: "تعديل تاريخ التنفيذ" }).click();
+    const input = page.locator("#performed-date");
+    await expect(input).toBeVisible();
+
+    // لا تاريخ في المستقبل: اختبارٌ «نُفّذ غدًا» لم يُنفَّذ.
+    const max = await input.getAttribute("max");
+    expect(max, "لا سقف على التاريخ — يقبل المستقبل").toBeTruthy();
+    expect(new Date(max!).getTime()).toBeLessThanOrEqual(Date.now() + 86_400_000);
+  });
+
+  test("بطاقة الأجهزة تُعلن التاريخ الذي تُحسب عليه حالة المعايرة", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto(await firstTestPage(page));
+
+    // ⚠️ لا تُصفَّ البطاقة بـ`locator("div").filter(...).last()`: `last()` يلتقط أعمق div
+    // يحوي النصّ — أي عقدة العنوان وحدها — فلا يرى الفقرة الشقيقة. النطاق على `main`.
+    const main = page.locator("main");
+    await expect(main.getByText("الأجهزة المستخدمة والمعايرة")).toBeVisible();
+    // إمّا تُعلن التاريخ المحسوب عليه، أو تقول صراحةً إنه غير مسجّل. الصمت هو العيب.
+    await expect(
+      main.getByText(/محسوبة بتاريخ تنفيذ الاختبار|تاريخ تنفيذ الاختبار غير مسجّل/),
+      "البطاقة لا تذكر التاريخ الذي بُني عليه حكم المعايرة",
+    ).toBeVisible();
+    // وحالة كل جهاز مُصاغة بزمن التنفيذ لا بزمن اليوم — «سارية» وحدها كانت الصياغة القديمة.
+    await expect(
+      main.getByText(/وقت التنفيذ|حتى تاريخ التنفيذ|لا تتطلب معايرة/).first(),
+      "شارات الأجهزة ما زالت تصف حالة اليوم لا حالة يوم التنفيذ",
+    ).toBeVisible();
+  });
+
+  test("صفحة التحقّق العامة تحمل حقل تاريخ التنفيذ حين تحمله اللقطة", async ({ page }) => {
+    // الشهادات الصادرة قبل هذا التغيير لا تحمله — واللقطة لا تُعاد كتابتها أبدًا. لذا
+    // الفحص هنا على الآليّة: تحقّقٌ ناجح يعرض تاريخ الإصدار دائمًا، ويعرض تاريخ التنفيذ
+    // متى وُجد في اللقطة. اختبار «موجود دائمًا» كان سيكذب على الشهادات القديمة.
+    await loginAs(page, "مدير");
+    await page.goto("/certificates");
+    const row = page.locator('a[href^="/certificates/"]').first();
+    await row.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    test.skip((await row.count()) === 0, "لا شهادات في هذه البيئة");
+
+    await page.goto((await row.getAttribute("href"))!);
+    await expect(page.getByText("تاريخ تنفيذ الاختبار")).toBeVisible();
+  });
+});

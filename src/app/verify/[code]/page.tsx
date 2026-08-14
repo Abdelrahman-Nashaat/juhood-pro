@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { BadgeCheck, ShieldX, ShieldAlert, RefreshCw, ArrowRight } from "lucide-react";
 import { createPublicClient } from "@/lib/supabase/public";
 import { formatDate } from "@/lib/utils";
+import { performedLabel } from "@/lib/cert/performed-label";
 
 // Always run live: a revoked/superseded cert must reflect immediately, and each visit
 // is logged as a scan. Never cache this route.
@@ -38,14 +39,6 @@ type VerifyResult = {
   report_type?: string | null;
   report_tests?: { test_type: string; standard: string | null; sample_code: string | null; performed_date?: string | null; results: { label: string; value: string | number | null; unit?: string | null }[]; passed: boolean | null }[] | null;
 };
-
-/** One date, or the span a multi-test study was carried out over. See the certificate doc. */
-function performedLabel(r: VerifyResult): string | null {
-  if (r.performed_date) return formatDate(r.performed_date);
-  const dates = [...new Set((r.report_tests ?? []).map((t) => t?.performed_date).filter((d): d is string => !!d))].sort();
-  if (!dates.length) return null;
-  return dates.length === 1 ? formatDate(dates[0]) : `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}`;
-}
 
 const REPORT_TYPE_LABEL: Record<string, string> = { soil_study: "دراسة تربة مُجمَّعة معتمدة", single_test: "تقرير اختبار معتمد" };
 

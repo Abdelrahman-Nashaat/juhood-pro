@@ -1,5 +1,6 @@
 import { BadgeCheck, ShieldX, RefreshCw } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import { performedLabel } from "@/lib/cert/performed-label";
 import type { CertificateStatus } from "@/lib/types";
 
 type Snapshot = {
@@ -195,20 +196,6 @@ export function CertificateDocument({
       </div>
     </div>
   );
-}
-
-/**
- * One date for a single-test certificate; for a study covering several tests, the span they
- * were carried out over. A range is stated as a range rather than collapsed to one day —
- * printing a single date for six tests run across a fortnight would be a false statement on
- * an attestation.
- */
-function performedLabel(s: Snapshot): string | null {
-  if (s.performed_date) return formatDate(s.performed_date);
-  const dates = [...new Set((s.report_tests ?? []).map((t) => t?.performed_date).filter((d): d is string => !!d))].sort();
-  if (!dates.length) return null;
-  if (dates.length === 1) return formatDate(dates[0]);
-  return `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}`;
 }
 
 function Field({ label, value, sub, mono }: { label: string; value?: string | null; sub?: string | null; mono?: boolean }) {
