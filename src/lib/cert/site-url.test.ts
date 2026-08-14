@@ -1,0 +1,77 @@
+import { describe, it, expect } from "vitest";
+import { resolveSiteUrl, FALLBACK_SITE_URL, verifyUrl, sampleScanUrl, SITE_URL } from "./site-url";
+
+/**
+ * Regression suite for a defect that shipped silently and stayed shipped.
+ *
+ * The host was hard-defaulted to `https://jpro.sa`, the company's WordPress marketing
+ * site. Verified against the live domain on 2026-08-14:
+ *   GET https://jpro.sa/verify/JPR-CERT-2026-00001 → 404 «الصفحة غير موجودة»
+ * so every certificate QR issued before that date scanned to a dead page. Nothing
+ * failed. Nothing warned. The build was green the whole time — because a URL baked into
+ * a PNG is invisible to every other kind of test we run.
+ *
+ * These assertions are that missing alarm.
+ */
+describe("site-url — the host that gets printed on paper", () => {
+  it("يفضّل النطاق الصريح متى ضُبط", () => {
+    expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://app.jpro.sa" }).url).toBe("https://app.jpro.sa");
+  });
+
+  it("يحذف الشرطة الأخيرة حتى لا يصير الرابط //verify", () => {
+    expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://app.jpro.sa///" }).url).toBe("https://app.jpro.sa");
+    expect(resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "juhood-pro.vercel.app/" }).url).toBe(
+      "https://juhood-pro.vercel.app",
+    );
+  });
+
+  it("يتجاهل المتغيّر الفارغ أو المسافات ولا يتّخذها نطاقًا", () => {
+    // ‏"" و" " كلاهما falsy-بعد-trim: لولا الـtrim لأنتج SITE_URL = "" وصار كل رابط نسبيًّا
+    // فيبدو سليمًا في المتصفّح ويستحيل مسحه من ورقة.
+    expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "   " }).url).toBe(FALLBACK_SITE_URL);
+    expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "" }).url).toBe(FALLBACK_SITE_URL);
+  });
+
+  it("يستعمل نطاق الإنتاج الذي تحقنه Vercel حين لا يوجد صريح — ويضيف https", () => {
+    // Vercel تُعطي المضيف بلا مخطَّط. بدون البادئة يصير الرابط نسبيًّا داخل QR = رابط ميّت.
+    expect(resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "juhood-pro.vercel.app" }).url).toBe(
+      "https://juhood-pro.vercel.app",
+    );
+    // ولا يُضاعف المخطَّط إن جاء موجودًا.
+    expect(resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "https://juhood-pro.vercel.app" }).url).toBe(
+      "https://juhood-pro.vercel.app",
+    );
+  });
+
+  it("يسقط إلى مضيف يخدم النظام فعلًا لا إلى الموقع التسويقي", () => {
+    expect(resolveSiteUrl({}).url).toBe(FALLBACK_SITE_URL);
+    // العيب نفسه، مثبَّتًا: أي سقوط إلى jpro.sa يعني ٤٠٤ على ووردبريس.
+    expect(FALLBACK_SITE_URL).not.toMatch(/^https:\/\/(www\.)?jpro\.sa\/?$/);
+  });
+
+  it("النطاق المُهيَّأ في هذه البيئة مطلق وبـhttps — لا مضيف نسبيّ في ورقة مطبوعة", () => {
+    expect(SITE_URL).toMatch(/^https:\/\/[^/]+$/);
+  });
+
+  /*
+   * ‏المصدر يُعلَن ولا يُخمَّن. اليوم `VERCEL_PROJECT_PRODUCTION_URL` والقيمة الاحتياطية
+   * متساويتان نصًّا، فلا شيء في هذه البيئة يستطيع التمييز بينهما — وهذا بالضبط سبب وجود
+   * الحقل: بطاقة الإعدادات ستقول أيّهما حسم النطاق يوم يُسنَد نطاق مخصّص، بدل أن نفترض.
+   */
+  it("يُعلن أيّ مصدر حسم النطاق", () => {
+    expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://app.jpro.sa" }).source).toBe("explicit");
+    expect(resolveSiteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "x.vercel.app" }).source).toBe("vercel");
+    expect(resolveSiteUrl({}).source).toBe("fallback");
+    // الصريح يغلب حتى مع وجود نطاق Vercel.
+    expect(
+      resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://a.tld", VERCEL_PROJECT_PRODUCTION_URL: "b.vercel.app" }),
+    ).toEqual({ url: "https://a.tld", source: "explicit" });
+  });
+
+  it("رابط التحقّق ورابط مسح العيّنة يُبنيان على المضيف نفسه ويُرمِّزان الكود", () => {
+    expect(verifyUrl("JPR-CERT-2026-00011")).toBe(`${SITE_URL}/verify/JPR-CERT-2026-00011`);
+    expect(sampleScanUrl("JPR-S-2026-00003")).toBe(`${SITE_URL}/s/JPR-S-2026-00003`);
+    // كود فيه مسافة أو شرطة مائلة يجب ألّا يكسر المسار — الترميز يمنع ذلك.
+    expect(sampleScanUrl("A B/C")).toBe(`${SITE_URL}/s/A%20B%2FC`);
+  });
+});

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { qrDataUrl, barcodeDataUrl, verifyUrl } from "@/lib/cert/qr";
+import { PrintedHostCard } from "@/components/printed-host-card";
 import { CertificateDocument, type CertDocData } from "./certificate-document";
 import { CertActions } from "./cert-actions";
 
@@ -61,6 +63,20 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </Link>
         <CertActions certId={cert.id} status={cert.status} verifyUrl={url} canRevoke={canRevoke} />
       </div>
+
+      {/*
+        يظهر فقط إذا كان النطاق المطبوع في الـQR لا يفتح النظام — أي قبل الطباعة بلحظة،
+        وهو الموضع الوحيد الذي يمنع خروج ورقة برمز ميّت.
+
+        ⚠️ داخل Suspense إلزامًا: البطاقة تطلب `/api/health` من النطاق المُهيَّأ عبر الشبكة
+        (بسقف ٤ ثوانٍ)، وبلا حدٍّ خاصّ بها يصير أقرب حدّ هو `loading.tsx` للمسار كلّه —
+        فتنتظر الشهادةُ نفسَها فحصًا لا علاقة له بها. تحذيرٌ يؤخّر ما يُحذّر بشأنه.
+      */}
+      <Suspense fallback={null}>
+        <div className="print:hidden">
+          <PrintedHostCard onlyWhenBroken />
+        </div>
+      </Suspense>
 
       <CertificateDocument cert={docData} qr={qr} barcode={barcode} verifyUrl={url} logoUrl={co?.logo_url} />
     </div>

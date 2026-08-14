@@ -1,0 +1,114 @@
+/**
+ * The host printed on paper — resolved once, testable in isolation.
+ *
+ * Kept free of the `server-only` import (mirrors the `zatca/crypto` split) for one
+ * reason: **a URL inside a printed QR cannot be read back out of the PNG**, so the only
+ * place its correctness is checkable at all is a unit test on these pure functions. An
+ * end-to-end test that the barcode image renders proves the image renders; it says
+ * nothing about where the ink points.
+ *
+ * ⚠️ **Server-side only, despite the missing `server-only` guard.** `VERCEL_PROJECT_
+ * PRODUCTION_URL` is not a `NEXT_PUBLIC_*` variable, so inside a client bundle it is
+ * `undefined` and `SITE_URL` silently collapses to `FALLBACK_SITE_URL`. Today the two
+ * agree, so a client import would look fine — and would start printing a different host
+ * than the server the day a custom domain is assigned. That is precisely the
+ * silent-wrong-host failure this file exists to prevent. Every importer was server-side
+ * as of 2026-08-14; keep it that way.
+ *
+ * ⚠️ Why this file exists at all. The host used to be hard-defaulted to
+ * `https://jpro.sa`, which is the company's WordPress marketing site — not this system.
+ * Verified 2026-08-14: `GET https://jpro.sa/verify/JPR-CERT-2026-00001` → **404
+ * «الصفحة غير موجودة»**. Every certificate issued until then carried a QR that scanned
+ * to a dead page, i.e. the one feature whose whole job is proving a document is real.
+ */
+
+export type SiteUrlEnv = {
+  NEXT_PUBLIC_SITE_URL?: string;
+  VERCEL_PROJECT_PRODUCTION_URL?: string;
+};
+
+/** أيّ مصدر حسم النطاق فعلًا. يُعرَض في الإعدادات لأن «لماذا هذا النطاق؟» سؤال تشغيليّ. */
+export type SiteUrlSource = "explicit" | "vercel" | "fallback";
+
+export type ResolvedSiteUrl = { url: string; source: SiteUrlSource };
+
+/** Last resort for local runs: the host that actually serves this app today. */
+export const FALLBACK_SITE_URL = "https://juhood-pro.vercel.app";
+
+/**
+ * Resolution order, most-explicit first:
+ *
+ * 1. `NEXT_PUBLIC_SITE_URL` — the knob to turn the day a permanent domain (say
+ *    `app.jpro.sa`) is pointed at this deployment. Explicit beats inferred, but note it
+ *    is also the setting that shipped the dead host: an override is only as good as the
+ *    value in it, which is why `verifyHostHealth()` re-proves it at runtime.
+ * 2. `VERCEL_PROJECT_PRODUCTION_URL` — Vercel injects the project's *production* host
+ *    into every environment, previews included. That is the desired behaviour here: a
+ *    stamp printed from a preview deployment must still point at production, never at
+ *    the preview URL that dies with the branch.
+ *
+ *    Vercel documents this variable as the production domain and, where several are
+ *    assigned, the one chosen in the project's domain settings. **Not verified in this
+ *    project:** no custom domain is assigned yet, and `FALLBACK_SITE_URL` happens to be
+ *    the same string — so nothing here has been observed to switch. That is exactly why
+ *    `source` is reported: when a custom domain is added, the settings card will say
+ *    `vercel` and show the new host, or it will not, and either way it is visible rather
+ *    than assumed.
+ * 3. `FALLBACK_SITE_URL`.
+ */
+export function resolveSiteUrl(env: SiteUrlEnv): ResolvedSiteUrl {
+  const explicit = env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return { url: stripTrailingSlashes(explicit), source: "explicit" };
+
+  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  // Vercel supplies a bare host with no scheme.
+  if (vercel) {
+    return {
+      url: `https://${stripTrailingSlashes(vercel.replace(/^https?:\/\//, ""))}`,
+      source: "vercel",
+    };
+  }
+
+  return { url: FALLBACK_SITE_URL, source: "fallback" };
+}
+
+function stripTrailingSlashes(s: string): string {
+  return s.replace(/\/+$/, "");
+}
+
+/*
+ * Read as static literals so Next can substitute them at build time — `env.X` off a
+ * passed-in object would defeat that.
+ */
+const RESOLVED = resolveSiteUrl({
+  NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+});
+
+export const SITE_URL = RESOLVED.url;
+export const SITE_URL_SOURCE: SiteUrlSource = RESOLVED.source;
+
+export const SITE_URL_SOURCE_AR: Record<SiteUrlSource, string> = {
+  explicit: "مضبوط يدويًّا في متغيّر NEXT_PUBLIC_SITE_URL",
+  vercel: "نطاق الإنتاج الذي تحقنه Vercel — يتبع أي نطاق مخصّص تُسنده",
+  fallback: "القيمة الاحتياطية المكتوبة في الشيفرة — لا متغيّر بيئة مضبوط",
+};
+
+/** Public verification URL for a certificate code (cert number or token). */
+export function verifyUrl(code: string): string {
+  return `${SITE_URL}/verify/${encodeURIComponent(code)}`;
+}
+
+/**
+ * Scan URL printed on a sample label. Deliberately short — it is encoded into a QR the
+ * size of a fingernail on a 63×38mm sticker, and every character costs modules.
+ *
+ * Unlike `/verify`, this lands on an **authenticated** route. Sample codes come out of
+ * `gen_serial_year('JPR-S', …)` and are therefore sequential, so a public sample
+ * endpoint would be the same enumeration hole as the certificate numbers — walk
+ * `JPR-S-2026-00001..N` and harvest client names, sites and depths. The login redirect
+ * carries the scanned destination through instead.
+ */
+export function sampleScanUrl(code: string): string {
+  return `${SITE_URL}/s/${encodeURIComponent(code)}`;
+}

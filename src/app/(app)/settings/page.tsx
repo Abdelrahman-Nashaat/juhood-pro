@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
+import { PrintedHostCard } from "@/components/printed-host-card";
 import { CompanySettingsForm } from "@/components/settings/company-settings-form";
 import { ZatcaOnboardingPanel, type EgsStatus } from "@/components/settings/zatca-onboarding-panel";
 import { activeZatcaEnv } from "@/lib/zatca/env";
@@ -36,6 +38,10 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="الإعدادات" description="بيانات الشركة والعنوان الوطني والربط مع هيئة الزكاة والضريبة (فاتورة)" />
+      {/* داخل Suspense: الفحص يطلب الشبكة، ونموذج بيانات الشركة لا يجب أن ينتظره. */}
+      <Suspense fallback={null}>
+        <PrintedHostCard />
+      </Suspense>
       <CompanySettingsForm settings={settings ?? null} />
       <ZatcaOnboardingPanel egs={egs} env={activeZatcaEnv()} canOnboard={ctx.can("finance.manage")} />
     </div>
