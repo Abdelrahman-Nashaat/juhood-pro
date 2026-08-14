@@ -5,6 +5,7 @@ import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type CompanySetting
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
 import { verifyUrl } from "@/lib/cert/qr";
+import { logWarn } from "@/lib/observability/log";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
 import { equationsFor } from "./equations";
 import { blockTestIds, type Block, type ReportContent } from "./blocks";
@@ -93,7 +94,7 @@ function chartImgs(testKey: string, summary: Record<string, unknown>) {
       .join("");
   } catch (e) {
     // Never blank an official document silently — say the chart failed.
-    console.error("[report-html] chart render failed", { testKey, e });
+    logWarn("report_html.chart_render_failed", { test_key: testKey, error: e });
     return failNote("تعذّر توليد المخطط لهذا الاختبار.");
   }
 }

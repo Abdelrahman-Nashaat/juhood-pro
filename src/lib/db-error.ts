@@ -1,11 +1,12 @@
 import "server-only";
+import { logError } from "@/lib/observability/log";
 
 /**
  * User-facing Arabic message for a Supabase/Postgres failure. The raw English message is
  * logged server-side (Vercel logs) — it must never reach the Arabic UI verbatim.
  */
 export function arDbError(error: { code?: string; message: string }, context?: string): string {
-  console.error(`[db]${context ? ` ${context}` : ""}`, error.code ?? "", error.message);
+  logError("db.error", { context: context ?? null, code: error.code ?? null, msg: error.message });
   // Our own DB triggers RAISE user-facing Arabic messages (e.g. the ZATCA immutability guards) —
   // pass those through instead of masking them with the generic code mapping.
   if (/[؀-ۿ]/.test(error.message)) return error.message;

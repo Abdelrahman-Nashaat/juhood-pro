@@ -23,7 +23,7 @@ test.describe("الدخول والتنقّل", () => {
     const routes = [
       "/start", "/dashboard", "/requests", "/clients", "/projects", "/certificates",
       "/samples", "/samples/labels", "/boreholes", "/tests", "/equipment", "/reports",
-      "/archive", "/finance", "/employees", "/audit", "/settings",
+      "/archive", "/finance", "/employees", "/audit", "/audit/errors", "/settings",
     ];
     for (const r of routes) {
       const res = await page.goto(r);
@@ -383,5 +383,47 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
 
     await page.goto((await row.getAttribute("href"))!);
     await expect(page.getByText("تاريخ تنفيذ الاختبار")).toBeVisible();
+  });
+});
+
+test.describe("صندوق أخطاء النظام — الخطأ يُرى بلا شكوى على واتساب", () => {
+  test("المدير يفتح الصندوق ويرى عدّادَي الرصد", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/audit/errors");
+    await expect(page.getByRole("heading", { level: 1, name: "أخطاء النظام" })).toBeVisible();
+
+    // العدّادان هما كل قيمة الصفحة عند فتحها: «كم خطأ اليوم» و«كم منها لم يُعالَج».
+    // ‏غيابهما يعني أن الجدول لم يُقرأ أصلًا (RLS أو هجرة ناقصة) بينما العنوان أخضر.
+    await expect(page.getByText("خلال ٢٤ ساعة")).toBeVisible();
+    await expect(page.getByText("غير مُعالَج")).toBeVisible();
+
+    // ‏إمّا صفوف وإمّا رسالة الهدوء الصريحة — «لا شيء» بلا أيّهما يعني جدولًا لم يُصيَّر.
+    const quiet = page.getByText("لا أخطاء غير مُعالَجة");
+    const rows = page.locator("tbody tr");
+    expect((await quiet.count()) + (await rows.count()), "لا جدول ولا رسالة فراغ").toBeGreaterThan(0);
+  });
+
+  test("الفنّي لا يرى أخطاء النظام — مكدّسات وأسماء مسارات ليست له", async ({ page }) => {
+    await loginAs(page, "فني");
+    await page.goto("/audit/errors");
+    await expect(page.getByRole("heading", { level: 1, name: "أخطاء النظام" })).toHaveCount(0);
+  });
+
+  test("مستقبِل أخطاء المتصفّح مغلق أمام غير المسجَّل", async ({ request }) => {
+    // ‏كتابة عامة بلا مصادقة تحوّل صندوق الأخطاء نفسه إلى قناة تلويث. الاختبار قراءة
+    // ‏فعليًّا: نجاحه يعني أنه لم يُكتب شيء.
+    //
+    // ⚠️ `maxRedirects: 0` ليس تفصيلًا: الوسيط يعيد غير المسجَّل إلى /login، ولو تُرك
+    // ‏Playwright يتبع التحويل لصار الجواب صفحة الدخول — فيمرّ فحصٌ على غياب "ref"
+    // ‏حتى لو حُذف حارس الجلسة من المعالِج نفسه. نطالب هنا بالحالة لا بالنصّ.
+    const res = await request.post("/api/client-error", {
+      data: { message: "e2e-anonymous-probe", where: "e2e" },
+      failOnStatusCode: false,
+      maxRedirects: 0,
+    });
+    const status = res.status();
+    // ٤٠١ من المعالِج، أو تحويل الوسيط إلى /login. أي ٢٠٠ هنا = كتابة مفتوحة.
+    expect([301, 302, 303, 307, 308, 401], `المسار ردّ ${status} على بلاغ من غير مسجَّل`).toContain(status);
+    if (status === 401) expect(await res.text()).not.toContain('"ref"');
   });
 });

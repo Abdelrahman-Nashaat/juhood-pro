@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
+import { reportError } from "@/lib/observability/report";
 import { formatSAR } from "@/lib/utils";
 import type { ActionResult } from "./clients";
 
@@ -51,7 +52,7 @@ async function requireFinanceManage() {
 }
 
 export async function createInvoiceAction(input: InvoiceInput): Promise<ActionResult> {
-  const { error: permErr } = await requireFinanceManage();
+  const { ctx, error: permErr } = await requireFinanceManage();
   if (permErr) return { ok: false, error: permErr };
 
   const parsed = InvoiceSchema.safeParse(input);
@@ -93,7 +94,10 @@ export async function createInvoiceAction(input: InvoiceInput): Promise<ActionRe
     // roll back the empty invoice to avoid orphans — and say so if even that fails
     const { error: rbErr } = await supabase.from("invoices").delete().eq("id", invoice.id);
     if (rbErr) {
-      console.error("[finance] draft-invoice rollback failed", { invoiceId: invoice.id, rbErr });
+      await reportError({
+        source: "action", event: "finance.draft_invoice_rollback_failed", error: rbErr,
+        employeeId: ctx?.employee.id ?? null, context: { invoice_id: invoice.id, item_error: itemErr },
+      });
       return { ok: false, error: `${arDbError(itemErr)} — وبقيت مسودة فارغة في قائمة الفواتير؛ احذفها يدويًا.` };
     }
     return { ok: false, error: arDbError(itemErr) };
@@ -159,7 +163,7 @@ export type NoteInput = z.input<typeof NoteSchema>;
 /** Create a credit (381) or debit (383) note as a new DRAFT invoice referencing the original.
  *  This is the ONLY correct way to amend an issued invoice. */
 export async function createNoteAction(input: NoteInput): Promise<ActionResult> {
-  const { error: permErr } = await requireFinanceManage();
+  const { ctx, error: permErr } = await requireFinanceManage();
   if (permErr) return { ok: false, error: permErr };
   const parsed = NoteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
@@ -197,7 +201,10 @@ export async function createNoteAction(input: NoteInput): Promise<ActionResult> 
   if (itemErr) {
     const { error: rbErr } = await supabase.from("invoices").delete().eq("id", note.id);
     if (rbErr) {
-      console.error("[finance] draft-note rollback failed", { invoiceId: note.id, rbErr });
+      await reportError({
+        source: "action", event: "finance.draft_note_rollback_failed", error: rbErr,
+        employeeId: ctx?.employee.id ?? null, context: { invoice_id: note.id, item_error: itemErr },
+      });
       return { ok: false, error: `${arDbError(itemErr)} — وبقي إشعار فارغ في قائمة الفواتير؛ احذفه يدويًا.` };
     }
     return { ok: false, error: arDbError(itemErr) };

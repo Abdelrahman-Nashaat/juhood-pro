@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/observability/report";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { certifiedFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, type TestKey } from "@/lib/types";
@@ -53,7 +54,10 @@ export async function buildApprovalSnapshot(
     ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date, samples(code)").in("id", testIds).is("deleted_at", null)
     : { data: [] as { id: string; test_key: string; standard: string | null; raw_inputs: unknown; performed_date: string | null; samples: { code: string } | null }[], error: null };
   if (testsErr) {
-    console.error("[snapshot] linked-tests query failed", { reportId: report.id, testsErr });
+    await reportError({
+      source: "action", event: "snapshot.linked_tests_query_failed", error: testsErr,
+      context: { report_id: report.id, test_ids: testIds.length },
+    });
     throw new Error("تعذّر قراءة الاختبارات المرتبطة بالتقرير — أعد المحاولة؛ لا يُعتمد تقرير بلقطة ناقصة.");
   }
   const found = new Set((tests ?? []).map((t) => t.id));

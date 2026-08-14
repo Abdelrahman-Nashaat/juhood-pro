@@ -14,6 +14,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_errors: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          context: Json
+          deployment: string | null
+          digest: string | null
+          employee_id: string | null
+          event: string
+          fingerprint: string
+          id: string
+          level: string
+          message: string
+          method: string | null
+          occurred_at: string
+          ref: string
+          route: string | null
+          source: string
+          stack: string | null
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          context?: Json
+          deployment?: string | null
+          digest?: string | null
+          employee_id?: string | null
+          event: string
+          fingerprint: string
+          id?: string
+          level?: string
+          message: string
+          method?: string | null
+          occurred_at?: string
+          ref: string
+          route?: string | null
+          source: string
+          stack?: string | null
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          context?: Json
+          deployment?: string | null
+          digest?: string | null
+          employee_id?: string | null
+          event?: string
+          fingerprint?: string
+          id?: string
+          level?: string
+          message?: string
+          method?: string | null
+          occurred_at?: string
+          ref?: string
+          route?: string | null
+          source?: string
+          stack?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_errors_acknowledged_by_fkey"
+            columns: ["acknowledged_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_errors_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attachments: {
         Row: {
           created_at: string

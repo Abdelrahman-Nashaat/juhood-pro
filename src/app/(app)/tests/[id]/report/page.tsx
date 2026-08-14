@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/observability/report";
 import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
@@ -24,7 +25,9 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
-  if (tErr) console.error("REPORT QUERY ERROR:", tErr.message, tErr.details, tErr.hint);
+  // ‏بدون هذا يتحوّل عطل قراءة إلى «الاختبار غير موجود» عبر notFound() أدناه — وهي أسوأ
+  // ‏رسالة ممكنة: صحيحة الشكل، وتُرسل المهندس يبحث عن سجلٍّ لم يُحذف أصلًا.
+  if (tErr) await reportError({ source: "request", event: "tests.report_query_failed", error: tErr, route: "/tests/[id]/report", context: { test_id: id } });
   if (!test) notFound();
 
   const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;

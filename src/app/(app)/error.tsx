@@ -3,14 +3,22 @@
 import * as React from "react";
 import { CircleAlert, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { reportClientError } from "@/lib/observability/client";
 
 const AR_RE = /[؀-ۿ]/;
 
 /** In-shell error boundary: Arabic, retryable, and never Next's unstyled English screen. */
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const [ref, setRef] = React.useState<string | null>(null);
   React.useEffect(() => {
-    console.error("[app-error]", error);
+    let alive = true;
+    void reportClientError(error, { digest: error.digest, where: "app_shell" }).then((r) => {
+      if (alive) setRef(r);
+    });
+    return () => { alive = false; };
   }, [error]);
+  // ‏بصمة Next تُولَّد لأخطاء تصيير الصفحات فقط؛ ما عداها لا رمز له إلا الذي نصدره نحن.
+  const trace = error.digest ?? ref;
 
   // Our own thrown messages are Arabic and user-facing; anything else gets the generic copy.
   const message = AR_RE.test(error.message) ? error.message : "حدث خطأ غير متوقع أثناء تحميل هذه الصفحة.";
@@ -25,7 +33,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
           <Button onClick={reset}><RotateCcw className="h-4 w-4" /> إعادة المحاولة</Button>
           <Button variant="outline" onClick={() => (window.location.href = "/dashboard")}>الرئيسية</Button>
         </div>
-        {error.digest && <p className="mt-2 text-[11px] text-muted-foreground/70" dir="ltr">رمز المتابعة: {error.digest}</p>}
+        {trace && <p className="mt-2 text-[11px] text-muted-foreground/70" dir="ltr">رمز المتابعة: {trace}</p>}
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import {
   Settings,
   Receipt,
   ScrollText,
+  ShieldAlert,
   Archive,
   Building2,
   TestTubes,
@@ -56,6 +57,7 @@ const NAV: NavItem[] = [
   { href: "/finance", label: "الفوترة والمحاسبة", icon: Receipt, enabled: true, roles: ["manager", "accountant"] },
   { href: "/employees", label: "الموظفون", icon: UserCog, enabled: true, managerOnly: true },
   { href: "/audit", label: "سجل التدقيق", icon: ScrollText, enabled: true, managerOnly: true },
+  { href: "/audit/errors", label: "أخطاء النظام", icon: ShieldAlert, enabled: true, managerOnly: true },
   { href: "/settings", label: "الإعدادات", icon: Settings, enabled: true, managerOnly: true },
 ];
 
@@ -74,6 +76,14 @@ export default function AppShell({
       (!i.managerOnly || employee.role === "manager") &&
       (!i.roles || i.roles.includes(employee.role)),
   );
+
+  /*
+   * ‏أطول مسار مطابق يفوز. بدون ذلك يُضاء «سجل التدقيق» و«أخطاء النظام» معًا داخل
+   * ‏/audit/errors، فيبدو الشريط الجانبي وكأنه لا يعرف أين المستخدم واقف.
+   */
+  const activeHref = items
+    .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -94,7 +104,7 @@ export default function AppShell({
 
         <nav className="flex flex-col gap-1 p-3">
           {items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            const active = item.href === activeHref;
             const Icon = item.icon;
             if (!item.enabled) {
               return (

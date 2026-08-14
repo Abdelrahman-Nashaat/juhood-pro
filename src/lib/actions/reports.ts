@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
+import { reportError } from "@/lib/observability/report";
 import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
 import { buildReportSkeleton } from "@/lib/reports/study";
 import { buildApprovalSnapshot } from "@/lib/reports/snapshot";
@@ -140,7 +141,10 @@ export async function createReportAction(input: CreateReportInput): Promise<Acti
   const testIds = [...new Set(parsed.data.blocks.flatMap(blockTestIds))];
   if (testIds.length) {
     const { error: rtErr } = await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: report.id, test_id: tid, sort_order: i })));
-    if (rtErr) console.error("[reports] report_tests mirror insert failed", { reportId: report.id, rtErr });
+    if (rtErr) await reportError({
+      source: "action", event: "reports.report_tests_mirror_failed", error: rtErr,
+      employeeId: ctx.employee.id, context: { report_id: report.id, test_ids: testIds.length },
+    });
   }
 
   revalidatePath("/reports");
@@ -183,10 +187,16 @@ export async function saveReportAction(reportId: string, contentInput: unknown, 
   const testIds = [...new Set(parsed.data.blocks.flatMap(blockTestIds))];
   const { error: rtDelErr } = await supabase.from("report_tests").delete().eq("report_id", reportId);
   if (rtDelErr) {
-    console.error("[reports] report_tests re-sync delete failed", { reportId, rtDelErr });
+    await reportError({
+      source: "action", event: "reports.report_tests_resync_delete_failed", error: rtDelErr,
+      employeeId: ctx.employee.id, context: { report_id: reportId },
+    });
   } else if (testIds.length) {
     const { error: rtInsErr } = await supabase.from("report_tests").insert(testIds.map((tid, i) => ({ report_id: reportId, test_id: tid, sort_order: i })));
-    if (rtInsErr) console.error("[reports] report_tests re-sync insert failed", { reportId, rtInsErr });
+    if (rtInsErr) await reportError({
+      source: "action", event: "reports.report_tests_resync_insert_failed", error: rtInsErr,
+      employeeId: ctx.employee.id, context: { report_id: reportId, test_ids: testIds.length },
+    });
   }
 
   revalidatePath("/reports");
@@ -329,7 +339,10 @@ export async function addReportAttachmentAction(reportId: string, formData: Form
   if (error) {
     // Compensate: without this the uploaded object stays orphaned in storage forever.
     const { error: rmErr } = await supabase.storage.from("report-assets").remove([res.path]);
-    if (rmErr) console.error("[reports] orphan-upload cleanup failed", { path: res.path, rmErr });
+    if (rmErr) await reportError({
+      source: "action", event: "reports.orphan_upload_cleanup_failed", error: rmErr,
+      employeeId: ctx.employee.id, context: { report_id: reportId, storage_path: res.path },
+    });
     return { ok: false, error: arDbError(error) };
   }
   revalidatePath(`/reports/${reportId}`);
@@ -349,7 +362,10 @@ export async function deleteReportAttachmentAction(attachmentId: string, reportI
   if (error) return { ok: false, error: arDbError(error) };
   if (att?.storage_path) {
     const { error: rmErr } = await supabase.storage.from("report-assets").remove([att.storage_path]);
-    if (rmErr) console.error("[reports] attachment object removal failed (row already deleted)", { path: att.storage_path, rmErr });
+    if (rmErr) await reportError({
+      source: "action", event: "reports.attachment_object_removal_failed", error: rmErr,
+      employeeId: ctx.employee.id, context: { report_id: reportId, storage_path: att.storage_path },
+    });
   }
   revalidatePath(`/reports/${reportId}/edit`);
   return { ok: true, id: reportId };

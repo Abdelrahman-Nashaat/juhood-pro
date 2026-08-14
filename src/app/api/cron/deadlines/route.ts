@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notify, roleRecipients } from "@/lib/notify";
+import { logWarn } from "@/lib/observability/log";
 
 export const runtime = "nodejs";
 
@@ -55,5 +56,34 @@ export async function GET(req: Request) {
     sent++;
   }
 
-  return NextResponse.json({ ok: true, checked: due?.length ?? 0, notified: sent });
+  // ‏تشذيب صندوق الأخطاء. جدول يُكتب فيه تلقائيًّا وبلا حدّ ينمو حتى يصير هو المشكلة —
+  // ‏والاحتفاظ سياسةٌ تُنفَّذ، لا نيّة تُكتب في وثيقة.
+  const pruned = await pruneAppErrors(admin);
+
+  return NextResponse.json({ ok: true, checked: due?.length ?? 0, notified: sent, pruned });
+}
+
+const ACK_RETENTION_DAYS = 30;
+const MAX_RETENTION_DAYS = 90;
+
+async function pruneAppErrors(admin: ReturnType<typeof createAdminClient>): Promise<number> {
+  const iso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  let removed = 0;
+  try {
+    // ‏المُعالَج يذهب مبكرًا؛ غير المُعالَج يبقى حتى السقف الأقصى حتى لا يختفي عطلٌ قائم.
+    const { data: acked } = await admin
+      .from("app_errors").delete()
+      .lt("occurred_at", iso(ACK_RETENTION_DAYS)).not("acknowledged_at", "is", null)
+      .select("id");
+    removed += acked?.length ?? 0;
+
+    const { data: old } = await admin
+      .from("app_errors").delete()
+      .lt("occurred_at", iso(MAX_RETENTION_DAYS))
+      .select("id");
+    removed += old?.length ?? 0;
+  } catch (e) {
+    logWarn("cron.app_errors_prune_failed", { error: e });
+  }
+  return removed;
 }

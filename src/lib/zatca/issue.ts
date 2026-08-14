@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/observability/log";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "./crypto";
@@ -273,7 +274,7 @@ async function recordSubmission(admin: any, a: {
     cleared_xml: clearedXml, status: a.zatcaStatus, http_status: httpStatus, error_summary: errorSummary,
   });
   if (subErr) {
-    console.error("[zatca] zatca_submissions insert failed", { invoiceId: a.invoiceId, error: subErr });
+    logError("zatca.submissions_insert_failed", { invoice_id: a.invoiceId, error: subErr });
     problems.push("سجل الإرسال");
   }
 
@@ -296,7 +297,7 @@ async function recordSubmission(admin: any, a: {
     ({ error: invErr } = await admin.from("invoices").update(invUpdate).eq("id", a.invoiceId));
   }
   if (invErr) {
-    console.error("[zatca] invoices status update failed", { invoiceId: a.invoiceId, error: invErr });
+    logError("zatca.invoice_status_update_failed", { invoice_id: a.invoiceId, error: invErr });
     problems.push("حالة الفاتورة");
   }
 

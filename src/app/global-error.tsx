@@ -1,10 +1,23 @@
 "use client";
 
+import * as React from "react";
+import { reportClientError } from "@/lib/observability/client";
+
 /**
  * Last-resort boundary (root layout itself failed). Must render its own <html>/<body> and
  * cannot rely on app CSS — inline styles only, Arabic RTL, never Next's English default.
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const [ref, setRef] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    let alive = true;
+    void reportClientError(error, { digest: error.digest, where: "root_layout" }).then((r) => {
+      if (alive) setRef(r);
+    });
+    return () => { alive = false; };
+  }, [error]);
+  const trace = error.digest ?? ref;
+
   return (
     <html lang="ar" dir="rtl">
       <body style={{ margin: 0, fontFamily: "Tajawal, Tahoma, Arial, sans-serif", background: "#f7f6f3", display: "flex", minHeight: "100vh", alignItems: "center", justifyContent: "center" }}>
@@ -20,7 +33,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           >
             إعادة المحاولة
           </button>
-          {error.digest && <p style={{ marginTop: "1rem", fontSize: "11px", color: "#999" }} dir="ltr">رمز المتابعة: {error.digest}</p>}
+          {trace && <p style={{ marginTop: "1rem", fontSize: "11px", color: "#999" }} dir="ltr">رمز المتابعة: {trace}</p>}
         </div>
       </body>
     </html>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { logError } from "@/lib/observability/log";
 // echarts/core + explicit registrations: the app only draws line/scatter/bar/pie, so shipping
 // the full ~330KB-gz echarts bundle in every "use client" page was pure dead weight.
 import * as echarts from "echarts/core";
@@ -79,7 +80,7 @@ export function EChart({
       a.download = "juhood-chart.png";
       a.click();
     } catch (e) {
-      console.error("[echart] png export failed", e);
+      logError("chart.png_export_failed", { error: e });
     }
   };
 

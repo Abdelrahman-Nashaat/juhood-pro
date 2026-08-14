@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentEmployee } from "./current-employee";
+import { logError } from "@/lib/observability/log";
 import type { Employee, PermissionKey } from "@/lib/types";
 
 export type EmployeeContext = {
@@ -25,7 +26,9 @@ export const getEmployeeContext = cache(async (): Promise<EmployeeContext | null
   if (error) {
     // A transient DB failure must not masquerade as "denied everything" — that answer looks like
     // an RBAC decision to every caller. Throw so the page/action fails loudly and retryably.
-    console.error("[auth] my_permissions RPC failed", { employeeId: employee.id, error });
+    // ‏تُرمى بعد السطر مباشرةً، ومصفاة `instrumentation.ts` تلتقط الرمية وتحفظها —
+    // ‏لكنها لا ترى خطأ المزوّد نفسه، وهو الوحيد الذي يقول *لماذا* فشلت.
+    logError("auth.my_permissions_failed", { employee_id: employee.id, error });
     throw new Error("تعذّر تحميل الصلاحيات — أعد تحميل الصفحة.");
   }
   const permissions = new Set<string>((data as string[] | null) ?? []);

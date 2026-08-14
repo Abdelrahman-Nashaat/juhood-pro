@@ -30,6 +30,15 @@ export function riyadhTodayIso(): string {
   return new Date(Date.now() + KSA_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/**
+ * ISO timestamp N hours before now (an absolute instant, so no timezone shift applies).
+ * Lives here, like `riyadhTodayIso`, because reading the clock inside a component render is
+ * impure — the lint rule that says so is right, and this is the seam that satisfies it.
+ */
+export function isoHoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
 /** Format an ISO date/timestamp as Gregorian dd/MM/yyyy in KSA time (stable, ar-friendly). */
 export function formatDate(value: string | null | undefined): string {
   const d = value ? toRiyadh(value) : null;
