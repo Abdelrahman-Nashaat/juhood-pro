@@ -17,6 +17,13 @@
  * أصلًا — إجراءات تعيد `{ ok: false }` بهدوء — ولذلك تستدعي تلك المواضع `reportError`
  * مباشرةً. المصفاة نصف الصورة، لا الصورة.
  */
+/** يُستدعى مرّة عند إقلاع الخادم — قبل أي طلب وقبل أي خطأ. */
+export async function register(): Promise<void> {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { announceSentryGap } = await import("@/lib/observability/report");
+  announceSentryGap();
+}
+
 type RequestInfo = { path?: string; method?: string; headers?: Record<string, string> };
 type ErrorContext = { routerKind?: string; routePath?: string; routeType?: string; renderSource?: string };
 
