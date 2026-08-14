@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { smokeTest as test } from "./guard";
-import { loginAs, openDialog } from "./fixtures";
+import { loginAs, openDialog, grantPreviewAccess } from "./fixtures";
 
 /**
  * رحلات قراءة فقط — آمنة على أي بيئة بما فيها الإنتاج، فهي بوّابة النشر الوحيدة
@@ -22,7 +22,7 @@ test.describe("الدخول والتنقّل", () => {
 
     const routes = [
       "/start", "/dashboard", "/requests", "/clients", "/projects", "/certificates",
-      "/samples", "/boreholes", "/tests", "/equipment", "/reports",
+      "/samples", "/samples/labels", "/boreholes", "/tests", "/equipment", "/reports",
       "/archive", "/finance", "/employees", "/audit", "/settings",
     ];
     for (const r of routes) {
@@ -94,6 +94,114 @@ test.describe("صفحة «ابدأ من هنا» — أول ما يراه الم
     const body = await res.body();
     expect(body.length, "القالب فارغ").toBeGreaterThan(4_000);
     expect(body.subarray(0, 2).toString("latin1")).toBe("PK");
+  });
+});
+
+test.describe("ملصقات العينات — من الكيس إلى الشاشة", () => {
+  /** يفتح قائمة العينات ويعيد أول (كود، معرّف) حقيقيَّين. يتخطّى إن لم تكن هناك عيّنات. */
+  async function firstSample(page: import("@playwright/test").Page) {
+    await page.goto("/samples");
+    // ‏روابط الكود وحدها: /samples/labels يبدأ بالبادئة نفسها وليس عيّنة.
+    const link = page.locator('main a[href^="/samples/"]:not([href*="labels"])').first();
+    test.skip((await link.count()) === 0, "لا عيّنات في هذه البيئة — لا شيء لطباعته");
+    const href = (await link.getAttribute("href"))!;
+    const code = (await link.innerText()).trim();
+    return { id: href.split("/").pop()!, code, href };
+  }
+
+  test("صفحة العيّنة تعرض سلسلة الحيازة، ورابط رمزها يفتح هذا النظام فعلًا", async ({ page }) => {
+    await loginAs(page, "مدير");
+    const { code, href } = await firstSample(page);
+
+    await page.goto(href);
+    await expect(page.getByRole("heading", { level: 1, name: code })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "سلسلة الحيازة" })).toBeVisible();
+
+    // ⚠️ الرابط داخل QR لا يُقرأ من صورة، ولهذا يُطبع نصًّا تحتها.
+    const printed = page.locator("main").getByText(/\/s\//).first();
+    await expect(printed).toBeVisible();
+    const origin = new URL((await printed.innerText()).trim()).origin;
+
+    /*
+     * ‏الفحص هو: هل المضيف المطبوع يخدم هذا التطبيق — لا هل يساوي عنوان الاختبار.
+     * الفرق جوهريّ: رمزٌ يُطبع من نشر معاينة **يجب** أن يشير إلى الإنتاج لا إلى رابط
+     * الفرع الذي يموت معه، فمساواته بـbaseURL كانت ستُفشل سلوكًا صحيحًا. وهذا بالضبط
+     * شكل العيب الذي كان قائمًا: NEXT_PUBLIC_SITE_URL=https://jpro.sa وهو موقع ووردبريس
+     * تسويقي يردّ ٤٠٤ على /verify — أي أن كل شهادة حملت رمزًا ميّتًا وكل شيء بدا أخضر.
+     */
+    const health = await page.request.get(`${origin}/api/health`);
+    expect(health.status(), `النطاق المطبوع ${origin} لا يخدم هذا النظام`).toBe(200);
+    expect((await health.json()).status, `النطاق المطبوع ${origin} ردّ بمحتوًى ليس لهذا النظام`).toBe("ok");
+  });
+
+  test("اختيار عيّنات يفتح ورقة ملصقات بمقاس A4 وصور رموز فعلية", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/samples");
+    await page.getByRole("checkbox", { name: /^اختيار العيّنة/ }).first().check();
+
+    const bar = page.getByRole("link", { name: "طباعة ملصقات" });
+    await expect(bar, "شريط الطباعة لم يظهر بعد الاختيار").toBeVisible();
+    await bar.click();
+    await expect(page).toHaveURL(/\/samples\/labels\?ids=/);
+
+    // الورقة نفسها لا عنوانها: صورة مفقودة تعني ملصقًا بلا رمز، وهي تمرّ في فحص عنوانٍ فقط.
+    const sheet = page.locator("#label-sheets .label-sheet").first();
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    // ‏210مم ≈ 793.7px عند 96dpi. السماح ±3px لتقريب المتصفّح.
+    expect(Math.abs((box?.width ?? 0) - 793.7), "الورقة ليست بعرض A4").toBeLessThan(3);
+
+    const imgs = sheet.locator("img");
+    expect(await imgs.count(), "لا صور على الملصق — لا رمز ولا باركود").toBeGreaterThanOrEqual(2);
+    for (const src of await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src))) {
+      expect(src.startsWith("data:image/png;base64,"), "مصدر صورة ليس رمزًا مولَّدًا").toBe(true);
+    }
+
+    // القوالب الثلاثة تُعيد التصيير بلا انهيار، والورق العادي موجود لأكياس التربة المبلّلة.
+    await page.getByRole("link", { name: /تُقَص وتُربَط/ }).click();
+    await expect(page.locator("#label-sheets .label-sheet").first()).toBeVisible();
+  });
+
+  test("مسح كود عيّنة يفتح صفحتها، وكود مجهول يشرح بدل أن يردّ ٤٠٤", async ({ page }) => {
+    await loginAs(page, "مدير");
+    const { code, href } = await firstSample(page);
+
+    await page.goto(`/s/${encodeURIComponent(code)}`);
+    // ⚠️ ‏`goto` يعود عند وصول هيكل الصفحة، و`loading.tsx` يجعل الهيكل يصل قبل أن يُنفَّذ
+    // مكوّن الخادم — فقراءة العنوان فورًا تلتقط «جارٍ التحميل» لا الوجهة. الانتظار صراحةً.
+    await page.waitForURL(/\/samples\//, { timeout: 30_000 });
+    expect(new URL(page.url()).pathname, "المسح لم يفتح صفحة العيّنة").toBe(href);
+
+    const res = await page.goto("/s/JPR-S-1999-99999");
+    expect(res?.status(), "الكود المجهول ردّ بحالة خطأ بدل صفحة تشرح").toBeLessThan(400);
+    await expect(page.getByRole("heading", { level: 1, name: "لم نجد عيّنة بهذا الكود" })).toBeVisible();
+  });
+
+  /**
+   * الحالة التي يقف عليها المنتج كلّه: فنّي يمسك هاتفًا غير مسجَّل ويمسح ملصقًا.
+   *
+   * ⚠️ لا يُستعمل `loginAs` هنا: مساعِد الدخول ينتظر `LANDED` (‏start|dashboard|requests)
+   * والوجهة الصحيحة هنا `/samples/<id>` وليست منها. استعماله كان سيُفشل الاختبار لسبب
+   * خاطئ، أو يدفع إلى توسيع `LANDED` فتضيع الفائدة من الفحص أصلًا.
+   */
+  test("مسح ملصق من متصفّح غير مسجَّل يمرّ بالدخول ثم يهبط على العيّنة نفسها", async ({ page }) => {
+    await loginAs(page, "مدير");
+    const { code, href } = await firstSample(page);
+
+    await page.context().clearCookies();
+    await grantPreviewAccess(page);
+
+    await page.goto(`/s/${encodeURIComponent(code)}`);
+    const atLogin = new URL(page.url());
+    expect(atLogin.pathname, "مسار المسح ليس محميًّا — كود العيّنات متسلسل وهذا تعداد").toBe("/login");
+    expect(atLogin.searchParams.get("next"), "الوجهة لم تُحمَل عبر الدخول").toBe(`/s/${code}`);
+
+    const owner = page.getByRole("button", { name: /^م\. حمزة/ });
+    test.skip(!(await owner.isVisible().catch(() => false)), "منتقي الحسابات غير ظاهر");
+    await owner.click();
+
+    await page.waitForURL(/\/samples\//, { timeout: 30_000 });
+    expect(new URL(page.url()).pathname, "الدخول ابتلع الوجهة ورماه إلى صفحة أخرى").toBe(href);
   });
 });
 

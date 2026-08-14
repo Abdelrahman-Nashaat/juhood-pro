@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { MoreHorizontal, Eye, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Eye, Pencil, Printer, Trash2, FileText } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -157,10 +157,20 @@ export function SampleRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={`/samples/${sample.id}`}>
+              <Eye className="h-4 w-4" /> فتح العيّنة
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href={`/samples/labels?ids=${sample.id}`}>
+              <Printer className="h-4 w-4" /> طباعة ملصق
+            </Link>
+          </DropdownMenuItem>
           {requestId && (
             <DropdownMenuItem asChild>
               <Link href={`/requests/${requestId}`}>
-                <Eye className="h-4 w-4" /> الطلب المرتبط
+                <FileText className="h-4 w-4" /> الطلب المرتبط
               </Link>
             </DropdownMenuItem>
           )}

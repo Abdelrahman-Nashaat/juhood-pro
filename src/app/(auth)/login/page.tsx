@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { demoLoginEnabled, previewAccessGranted } from "@/lib/auth/demo";
+import { safeNextPath } from "@/lib/auth/next-path";
 import LoginForm from "./login-form";
 
 export const metadata: Metadata = {
   title: "تسجيل الدخول | جهود برو",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string; next?: string }>;
+}) {
   // الحالتان مختلفتان ويجب أن تُقالا للزائر مختلفتين: «لا يوجد دخول سريع هنا» شيء،
   // و«الدخول السريع موجود لكن هذا المتصفح لا يحمل الدعوة» شيء آخر تمامًا. الثانية هي
   // ما يحدث فعلًا حين يُفتح رابط الدعوة داخل واتساب ثم يُفتح الموقع لاحقًا في المتصفح
@@ -14,7 +19,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const pickerConfigured = demoLoginEnabled();
   const demoEnabled = pickerConfigured && (await previewAccessGranted());
   const invitePending = pickerConfigured && !demoEnabled;
-  const { reason } = await searchParams;
+  const { reason, next } = await searchParams;
+  // ‏يُصفّى على الخادم قبل أن يصل إلى العميل، فلا يُمرَّر إلى المتصفح إلا مسار داخليّ.
+  const nextPath = safeNextPath(next);
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       {/* Brand panel */}
@@ -67,13 +74,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </p>
           </div>
 
+          {/* ‏وصل من رابط بعينه (مسح ملصق عيّنة غالبًا) — يُقال له إنّه لن يضيع بعد الدخول. */}
+          {nextPath && (
+            <div className="mb-4 rounded-lg border border-gold/40 bg-gold/5 p-3 text-sm leading-6 text-navy" role="status">
+              سجّل الدخول وسنُكمل بك إلى الصفحة التي فتحتها.
+            </div>
+          )}
+
           {reason === "inactive" && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900" role="alert">
               حسابك موقوف أو أُزيل من النظام. تواصل مع مدير المختبر لإعادة تفعيله، أو سجّل الدخول بحساب آخر.
             </div>
           )}
 
-          <LoginForm demoEnabled={demoEnabled} invitePending={invitePending} />
+          <LoginForm demoEnabled={demoEnabled} invitePending={invitePending} nextPath={nextPath} />
         </div>
       </div>
     </div>

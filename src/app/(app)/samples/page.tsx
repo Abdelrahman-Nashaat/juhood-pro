@@ -19,6 +19,7 @@ import { SAMPLE_TYPE_AR, SAMPLE_STATUS_AR, type Sample, type SampleStatus, type 
 import { formatDate } from "@/lib/utils";
 import { ListPagination } from "@/components/list-pagination";
 import { SampleRowActions } from "./sample-actions";
+import { SelectionProvider, SelectAllCheckbox, RowCheckbox, LabelPrintBar } from "./selection";
 
 export const metadata = { title: "العينات | جهود برو" };
 
@@ -75,11 +76,13 @@ export default async function SamplesPage({
     return `/samples${params.size ? `?${params}` : ""}`;
   };
 
+  const pageIds = (samples ?? []).map((s) => s.id);
+
   return (
-    <div>
+    <SelectionProvider>
       <PageHeader
         title="العينات"
-        description="سلسلة حيازة العينات — تُسجَّل من داخل الطلب، وتُصحَّح وتُتابع من هنا"
+        description="سلسلة حيازة العينات — تُسجَّل من داخل الطلب، وتُصحَّح وتُتابع من هنا. اختر عيّنات لطباعة ملصقاتها."
       />
 
       <Card>
@@ -115,6 +118,7 @@ export default async function SamplesPage({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10"><SelectAllCheckbox ids={pageIds} /></TableHead>
               <TableHead>الكود</TableHead>
               <TableHead>النوع</TableHead>
               <TableHead>الوصف</TableHead>
@@ -127,15 +131,18 @@ export default async function SamplesPage({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {error && <TableEmpty colSpan={9}>تعذّر تحميل العينات — أعد تحميل الصفحة.</TableEmpty>}
+            {error && <TableEmpty colSpan={10}>تعذّر تحميل العينات — أعد تحميل الصفحة.</TableEmpty>}
             {!error && (!samples || samples.length === 0) && (
-              <TableEmpty colSpan={9}>
+              <TableEmpty colSpan={10}>
                 {term || type ? "لا توجد نتائج مطابقة." : "لا توجد عينات بعد. تُسجَّل العينات من صفحة الطلب."}
               </TableEmpty>
             )}
             {samples?.map((s) => (
               <TableRow key={s.id}>
-                <TableCell className="font-mono text-xs text-muted-foreground">{s.code}</TableCell>
+                <TableCell><RowCheckbox id={s.id} code={s.code} /></TableCell>
+                <TableCell className="font-mono text-xs">
+                  <Link href={`/samples/${s.id}`} className="text-navy hover:text-gold-600">{s.code}</Link>
+                </TableCell>
                 <TableCell><Badge tone="neutral">{SAMPLE_TYPE_AR[s.sample_type]}</Badge></TableCell>
                 <TableCell className="text-sm">{s.description ?? "—"}</TableCell>
                 <TableCell className="text-sm" dir="ltr">
@@ -175,6 +182,8 @@ export default async function SamplesPage({
         </Table>
         <ListPagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} makeHref={makeHref} />
       </Card>
-    </div>
+
+      <LabelPrintBar />
+    </SelectionProvider>
   );
 }

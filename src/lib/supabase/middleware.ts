@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNextPath } from "@/lib/auth/next-path";
 import type { Database } from "./database.types";
 
 // /api/cron is exempt from the SESSION gate only — those routes enforce their own
@@ -52,13 +53,24 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublic(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    /*
+     * ‏احمل الوجهة المقصودة عبر الدخول. بدونها يضيع كل مسحٍ لملصق عيّنة من هاتف غير
+     * مسجَّل: الحارس يرمي الفنّي إلى /login والدخول يرميه إلى لوحة التحكّم، والكيس في
+     * يده لم يقترب خطوة. `safeNextPath` هي ما يمنع تحويل هذا إلى ثغرة إعادة توجيه.
+     */
+    const dest = `${pathname}${request.nextUrl.search}`;
+    url.search = "";
+    if (safeNextPath(dest)) url.searchParams.set("next", dest);
     return NextResponse.redirect(url);
   }
 
   if (user && pathname === "/login") {
     const url = request.nextUrl.clone();
+    // ‏من وصل إلى /login وهو مسجَّل أصلًا (مثلًا فتح ملصقًا في تبويب جديد) يُكمل إلى وجهته.
+    const next = safeNextPath(request.nextUrl.searchParams.get("next"));
+    url.search = "";
     url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(next ? new URL(next, request.nextUrl.origin) : url);
   }
 
   return response;

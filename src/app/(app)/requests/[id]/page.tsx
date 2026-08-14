@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, FlaskConical, BadgeCheck, Receipt } from "lucide-react";
+import { Pencil, FlaskConical, BadgeCheck, Receipt, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -136,6 +136,16 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><FlaskConical className="h-4 w-4" /> العينات</CardTitle>
+            {/* ‏ملصقات الطلب كلّه بنقرة: هذه هي الوحدة الفعلية — الفنّي يخرج إلى موقع واحد
+                ويعود بأكياس شغلة واحدة، لا بعيّنة مفردة. */}
+            {samples && samples.length > 0 && (
+              <Link
+                href={`/samples/labels?request=${request.id}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-navy transition hover:bg-navy/5"
+              >
+                <Printer className="h-3.5 w-3.5" /> طباعة الملصقات
+              </Link>
+            )}
           </CardHeader>
           <CardContent className="p-0">
             <Table>
@@ -152,7 +162,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                 )}
                 {samples?.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell className="font-mono text-xs">{s.code}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      <Link href={`/samples/${s.id}`} className="text-navy hover:text-gold-600">{s.code}</Link>
+                    </TableCell>
                     <TableCell className="text-sm">{SAMPLE_TYPE_AR[s.sample_type]}</TableCell>
                     <TableCell><Badge tone="neutral">{SAMPLE_STATUS_AR[s.status]}</Badge></TableCell>
                   </TableRow>

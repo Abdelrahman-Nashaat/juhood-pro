@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { quickLoginAvailable } from "@/lib/auth/demo";
+import { safeNextPath } from "@/lib/auth/next-path";
 
 export async function signOut() {
   const supabase = await createClient();
@@ -25,7 +26,7 @@ export async function signOut() {
  */
 export type DemoRole = "owner" | "manager" | "engineer" | "technician" | "accountant";
 
-export async function demoLogin(role: DemoRole): Promise<{ error: string } | never> {
+export async function demoLogin(role: DemoRole, next?: string): Promise<{ error: string } | never> {
   if (!(await quickLoginAvailable())) return { error: "الدخول السريع غير متاح في هذه البيئة." };
   const raw = process.env.DEMO_LOGINS!;
   let creds: { email?: string; password?: string } | undefined;
@@ -39,6 +40,11 @@ export async function demoLogin(role: DemoRole): Promise<{ error: string } | nev
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: creds.email, password: creds.password });
   if (error) return { error: "تعذّر الدخول السريع — تحقّق من حسابات العرض." };
+
+  // ‏وجهة مقصودة تسبق كل شيء: من فتح رابطًا بعينه — مسح ملصق عيّنة مثلًا — جاء لأجله لا
+  // لأجل صفحة تعريفية. `safeNextPath` تُسقط أي وجهة خارجية قبل أن تصل إلى هنا.
+  const dest = safeNextPath(next);
+  if (dest) redirect(dest);
 
   // الدخول السريع هو مسار التجربة: من يدخل به يدخل ليُقيّم لا ليُدير يومه. فيبدأ من صفحة
   // المقارنة لا من لوحة أرقام لا تقول له ما الذي تغيّر. لوحة التحكم على بُعد نقرة في القائمة،

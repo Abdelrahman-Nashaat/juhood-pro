@@ -16,10 +16,16 @@ const DEMO_ROLES: { role: DemoRole; label: string; desc: string; icon: React.Rea
 export default function LoginForm({
   demoEnabled = false,
   invitePending = false,
+  nextPath = null,
 }: {
   demoEnabled?: boolean;
   /** الدخول السريع مُهيّأ على الخادم، لكن هذا المتصفح لا يحمل كعكة الدعوة. */
   invitePending?: boolean;
+  /**
+   * الوجهة المقصودة، **مُصفّاة على الخادم** بـ`safeNextPath`. تصل إلى هنا مسارًا داخليًّا
+   * أو null — لا يُقرأ من `window.location` هنا إطلاقًا حتى لا يعود مسار غير مفحوص.
+   */
+  nextPath?: string | null;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -32,7 +38,7 @@ export default function LoginForm({
   function pickRole(role: DemoRole) {
     setError(null);
     startTransition(async () => {
-      const res = await demoLogin(role);
+      const res = await demoLogin(role, nextPath ?? undefined);
       // on success the server action redirects; only a failure returns here
       if (res?.error) setError(res.error);
     });
@@ -52,7 +58,8 @@ export default function LoginForm({
       return;
     }
 
-    router.push("/dashboard");
+    // ‏دخول البريد وكلمة المرور يهبط على لوحة التحكّم كما كان — إلا إن جاء صاحبه من رابط بعينه.
+    router.push(nextPath ?? "/dashboard");
     router.refresh();
   }
 
