@@ -259,6 +259,17 @@ is ever set with no transport, the log says so once.
 - Gates: `tsc` 0 · `eslint` 0 · `vitest` **303** (from 279) · `next build` · E2E **23 passed / 1
   skipped** against production.
 
+**The notify branch, verified on `7bf5917` (the branch the first proof did NOT exercise):**
+one stable message ⇒ one fingerprint. Occurrence 1 → bell «خطأ جديد في النظام — R6T8-FK4U».
+Occurrence 2 while the report is open → **no new bell** (still one event, 2 rows = 2 managers).
+Group acknowledged **through the real UI button** → both rows carry `acknowledged_at` +
+`acknowledged_by`. Occurrence 3 after that → **new bell** «… — A3JD-KVD7». All artifacts deleted;
+`app_errors` is empty again.
+
+`7bf5917` also removed the per-instance Set that used to short-circuit that decision: it only saved a
+head-count the throttle already bounds, and it silently swallowed the bell for an acknowledged bug
+that returned while an instance was still warm.
+
 **Honest limit:** on Vercel the response may be flushed and the instance frozen while the insert is in
 flight. The stdout line always lands; the row usually does. Do not claim otherwise.
 
