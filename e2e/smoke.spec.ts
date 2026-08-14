@@ -103,6 +103,13 @@ test.describe("ملصقات العينات — من الكيس إلى الشاش
     await page.goto("/samples");
     // ‏روابط الكود وحدها: /samples/labels يبدأ بالبادئة نفسها وليس عيّنة.
     const link = page.locator('main a[href^="/samples/"]:not([href*="labels"])').first();
+    /*
+     * ⚠️ الانتظار قبل العدّ. `goto` يعود عند وصول هيكل الصفحة، و`loading.tsx` يجعل الجدول
+     * يصل بعده — فالعدّ الفوري يقرأ صفرًا ويتخطّى الاختبار **صامتًا**. حدث هذا فعلًا على
+     * الإنتاج: أول اختبار في المجموعة تخطّى نفسه (وهو الوحيد الذي يفحص النطاق المطبوع)
+     * بينما مرّ تاليَاه لأن الصفحة كانت قد سُخِّنت. مجموعة خضراء لم تفحص ما تدّعيه.
+     */
+    await link.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
     test.skip((await link.count()) === 0, "لا عيّنات في هذه البيئة — لا شيء لطباعته");
     const href = (await link.getAttribute("href"))!;
     const code = (await link.innerText()).trim();
