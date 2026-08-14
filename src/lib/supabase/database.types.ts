@@ -2099,6 +2099,33 @@ export type Database = {
           },
         ]
       }
+      uptime_checks: {
+        Row: {
+          checked_at: string
+          id: number
+          note: string | null
+          ok: boolean | null
+          request_id: number | null
+          status_code: number | null
+        }
+        Insert: {
+          checked_at?: string
+          id?: never
+          note?: string | null
+          ok?: boolean | null
+          request_id?: number | null
+          status_code?: number | null
+        }
+        Update: {
+          checked_at?: string
+          id?: never
+          note?: string | null
+          ok?: boolean | null
+          request_id?: number | null
+          status_code?: number | null
+        }
+        Relationships: []
+      }
       zatca_egs_units: {
         Row: {
           common_name: string | null
@@ -2398,6 +2425,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      uptime_tick: { Args: never; Returns: undefined }
       verify_certificate: {
         Args: { p_code: string; p_ip?: string; p_ua?: string }
         Returns: Json

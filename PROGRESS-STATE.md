@@ -273,5 +273,29 @@ that returned while an instance was still warm.
 **Honest limit:** on Vercel the response may be flushed and the instance frozen while the insert is in
 flight. The stdout line always lands; the row usually does. Do not claim otherwise.
 
-**Still needs a human:** an uptime monitor polling `/api/health` (it already answers 503 correctly —
-nobody is asking), and a Sentry DSN if we ever want off-box error storage. Both need an account.
+### Uptime watchdog — migration `0024_uptime_watch.sql` (applied to prod)
+
+`/api/health` answered correctly and **nobody was asking it**. And `app_errors` structurally cannot
+catch the worst case — the server being down means no code runs to write a row. So the second machine
+asks: `pg_cron` + `pg_net` on Supabase call `https://juhood-pro.vercel.app/api/health` every 5
+minutes. No external account, no subscription.
+
+- `public.uptime_checks` (manager/`audit.view` read, service-role write, 30-day prune inside the tick).
+- `public.uptime_tick()` evaluates the **previous** pulse then fires the next — `pg_net` is async, so
+  the response only materialises after the transaction that queued it commits. One tick = one
+  transaction; this is also why the whole flow cannot be tested inside a single `execute_sql` script.
+- Writes to the inbox and rings the bell **on transitions only** — one row per outage, not one every
+  5 minutes; and a recovery notification that says how long it lasted.
+- Surfaced as a 4th card on `/audit/errors`: running/down, last check, outages in 7 days.
+
+**Verified on production:** 200 → `ok=true`; a forced 404 → `ok=false`, `app_errors` row `UP-4C2129`,
+bell «الموقع لا يستجيب»; back to 200 → bell «عاد الموقع للعمل — انقطاع منذ … (1 دقيقة)». Then the real
+schedule was confirmed firing by itself: `cron.job_run_details` shows runs at 22:20 and 22:25 UTC,
+both `succeeded`, with the 22:20 pulse evaluated by the 22:25 run. Test rows deleted.
+
+**Known limit, stated plainly:** the alert channel is the app's own bell, so it is read *after*
+recovery. A push to a phone *during* an outage still needs an external account — that is the only
+piece of P0-4 left, and it is a human step.
+
+**Still needs a human:** an account for phone-time alerting (UptimeRobot free tier is enough), and a
+Sentry DSN if we ever want off-box error storage.

@@ -62,11 +62,21 @@ export default async function SystemErrorsPage({
   }
 
   const since24h = isoHoursAgo(24);
-  const [{ data: rows, count }, { count: last24 }, { count: openCount }] = await Promise.all([
-    query,
-    supabase.from("app_errors").select("id", { count: "exact", head: true }).gte("occurred_at", since24h),
-    supabase.from("app_errors").select("id", { count: "exact", head: true }).is("acknowledged_at", null),
-  ]);
+  const since7d = isoHoursAgo(24 * 7);
+  const [{ data: rows, count }, { count: last24 }, { count: openCount }, { data: lastCheck }, { count: downChecks }] =
+    await Promise.all([
+      query,
+      supabase.from("app_errors").select("id", { count: "exact", head: true }).gte("occurred_at", since24h),
+      supabase.from("app_errors").select("id", { count: "exact", head: true }).is("acknowledged_at", null),
+      // حارس التشغيل يعيش في القاعدة (هجرة 0024) — يسأل /api/health كل ٥ دقائق من آلة
+      // أخرى، فيشهد على سقوط الموقع في الوقت الذي لا يعمل فيه أي كود هنا ليشهد.
+      supabase
+        .from("uptime_checks").select("checked_at, ok, status_code")
+        .not("ok", "is", null).order("checked_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase
+        .from("uptime_checks").select("id", { count: "exact", head: true })
+        .eq("ok", false).gte("checked_at", since7d),
+    ]);
 
   const actorIds = [...new Set((rows ?? []).map((r) => r.employee_id).filter(Boolean))] as string[];
   const { data: actors } = actorIds.length
@@ -95,7 +105,7 @@ export default async function SystemErrorsPage({
         backLabel="سجل التدقيق"
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card><CardContent className="p-4">
           <p className="text-xs text-muted-foreground">خلال ٢٤ ساعة</p>
           <p className="text-2xl font-bold text-navy">{last24 ?? 0}</p>
@@ -107,6 +117,21 @@ export default async function SystemErrorsPage({
         <Card><CardContent className="p-4">
           <p className="text-xs text-muted-foreground">النتائج المعروضة</p>
           <p className="text-2xl font-bold text-navy">{count ?? 0}</p>
+        </CardContent></Card>
+        <Card><CardContent className="p-4">
+          <p className="text-xs text-muted-foreground">حارس التشغيل (فحص كل ٥ دقائق)</p>
+          {lastCheck ? (
+            <>
+              <p className={`text-2xl font-bold ${lastCheck.ok ? "text-navy" : "text-destructive"}`}>
+                {lastCheck.ok ? "يعمل" : `متوقّف (${lastCheck.status_code ?? "بلا جواب"})`}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                آخر فحص {formatDateTime(lastCheck.checked_at)} · انقطاعات ٧ أيام: {downChecks ?? 0}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">لا فحص بعد — أول نبضة خلال ٥ دقائق</p>
+          )}
         </CardContent></Card>
       </div>
 
