@@ -47,13 +47,13 @@ export const FALLBACK_SITE_URL = "https://juhood-pro.vercel.app";
  *    stamp printed from a preview deployment must still point at production, never at
  *    the preview URL that dies with the branch.
  *
- *    Vercel documents this variable as the production domain and, where several are
- *    assigned, the one chosen in the project's domain settings. **Not verified in this
- *    project:** no custom domain is assigned yet, and `FALLBACK_SITE_URL` happens to be
- *    the same string — so nothing here has been observed to switch. That is exactly why
- *    `source` is reported: when a custom domain is added, the settings card will say
- *    `vercel` and show the new host, or it will not, and either way it is visible rather
- *    than assumed.
+ *    **Verified on production 2026-08-14:** the settings card reports `source: "vercel"`,
+ *    so this variable is populated at runtime and is what actually resolves the host —
+ *    not the fallback happening to be the same string. Vercel documents it as the
+ *    project's production domain (the one chosen in domain settings when several are
+ *    assigned), so it should follow a custom domain once one is added; that part is the
+ *    documented contract and has not been observed here, because no custom domain exists
+ *    yet. The card will say so either way, which is the point of reporting `source`.
  * 3. `FALLBACK_SITE_URL`.
  */
 export function resolveSiteUrl(env: SiteUrlEnv): ResolvedSiteUrl {
