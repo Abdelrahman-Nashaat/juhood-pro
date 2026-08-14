@@ -8,14 +8,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EQUIPMENT_CATEGORY_AR, type TestKey } from "@/lib/types";
-import { CAL_STATUS_AR, CAL_STATUS_TONE, type CalStatus } from "@/lib/equipment";
+import { CAL_AT_DATE_AR, CAL_AT_DATE_TONE, type CalAtDate } from "@/lib/equipment";
 import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
 import { setTestEquipmentAction } from "@/lib/actions/tests";
+import { formatDate } from "@/lib/utils";
 
-export type EquipmentOption = { id: string; code: string; name_ar: string; category: string; cal_status: CalStatus };
+/** `cal_at_test` is resolved on the server against this test's performed date — never "now". */
+export type EquipmentOption = { id: string; code: string; name_ar: string; category: string; cal_at_test: CalAtDate };
 
-export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, readOnly }: {
-  testId: string; testKey: TestKey; equipment: EquipmentOption[]; linkedIds: string[]; readOnly: boolean;
+export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, performedDate, readOnly }: {
+  testId: string; testKey: TestKey; equipment: EquipmentOption[]; linkedIds: string[];
+  performedDate: string | null; readOnly: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = React.useState<Set<string>>(new Set(linkedIds));
@@ -23,7 +26,7 @@ export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, readO
 
   const linked: LinkedInstrument[] = equipment
     .filter((e) => selected.has(e.id))
-    .map((e) => ({ equipment_id: e.id, category: e.category, cal_status: e.cal_status }));
+    .map((e) => ({ equipment_id: e.id, code: e.code, category: e.category, cal_at_test: e.cal_at_test }));
   const gate = evaluateEquipmentGate(testKey, linked);
 
   function toggle(id: string) {
@@ -49,6 +52,19 @@ export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, readO
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {/* The date every verdict below is measured against — stated, not implied. */}
+        {performedDate ? (
+          <p className="text-xs text-muted-foreground">
+            الحالة أدناه محسوبة بتاريخ تنفيذ الاختبار{" "}
+            <span className="font-medium text-navy" dir="ltr">{formatDate(performedDate)}</span> — لا بتاريخ اليوم.
+          </p>
+        ) : (
+          <p className="rounded-md border border-orange-200 bg-orange-50 p-2.5 text-xs text-orange-800">
+            تاريخ تنفيذ الاختبار غير مسجّل، ولا يمكن إثبات سريان المعايرة يومها بدونه. سجّله من بطاقة
+            «معلومات الاختبار» — وبدونه تُمنع الشهادة.
+          </p>
+        )}
+
         {/* Required-category checklist (live) */}
         <div className="rounded-lg border border-border bg-muted/30 p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">المتطلبات القياسية (ISO 17025) لهذا الاختبار</p>
@@ -56,11 +72,13 @@ export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, readO
             {gate.results.map((r) => (
               <li key={r.requirement.id} className="flex items-center gap-2 text-sm">
                 {r.status === "ok" ? <CheckCircle2 className="h-4 w-4 text-success" />
-                  : r.status === "expired" ? <XCircle className="h-4 w-4 text-destructive" />
+                  : r.status === "untraceable" ? <XCircle className="h-4 w-4 text-destructive" />
                   : <AlertTriangle className="h-4 w-4 text-orange-500" />}
                 <span className="text-navy">{r.requirement.labelAr}</span>
                 <span className="ms-auto text-xs text-muted-foreground">
-                  {r.status === "ok" ? "مستوفى" : r.status === "expired" ? "المعايرة منتهية/غير مسجّلة" : "غير مربوط"}
+                  {r.status === "ok" ? "مستوفى يوم التنفيذ"
+                    : r.status === "untraceable" ? "لا معايرة سارية يوم التنفيذ"
+                    : "غير مربوط"}
                 </span>
               </li>
             ))}
@@ -83,7 +101,7 @@ export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, readO
                 <span className="font-mono text-xs text-muted-foreground">{e.code}</span>
                 <span className="font-medium text-navy">{e.name_ar}</span>
                 <span className="text-xs text-muted-foreground">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</span>
-                <Badge tone={CAL_STATUS_TONE[e.cal_status]} className="ms-auto">{CAL_STATUS_AR[e.cal_status]}</Badge>
+                <Badge tone={CAL_AT_DATE_TONE[e.cal_at_test]} className="ms-auto">{CAL_AT_DATE_AR[e.cal_at_test]}</Badge>
               </label>
             ))}
           </div>

@@ -3,7 +3,7 @@ import HTMLtoDOCX from "@turbodocx/html-to-docx";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
-import { calibrationStatus } from "@/lib/equipment";
+import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
 import type { AppRole, CompanySettings } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
@@ -14,7 +14,7 @@ import { exportErrorResponse } from "@/lib/export-error";
 
 export const runtime = "nodejs";
 
-type EqRow = { test_id: string; equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null };
+type EqRow = { test_id: string; equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,8 +37,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
     report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
     report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
-    testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs").in("id", testIds) : Promise.resolve({ data: [], error: null }),
-    testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds) : Promise.resolve({ data: [] }),
+    testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date").in("id", testIds) : Promise.resolve({ data: [], error: null }),
+    testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))").in("test_id", testIds) : Promise.resolve({ data: [] }),
   ]);
 
   if (testsErr) return exportErrorResponse(500, "تعذّر قراءة نتائج الاختبارات المرتبطة — أعد المحاولة.");
@@ -47,12 +47,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const resolveTest = makeTestResolver(sources);
   const testMeta = new Map(sources.map((s) => [s.id, { test_key: s.test_key, standard: s.standard ?? null }]));
 
+  // Calibration verdict at each test's own performed date - see reports/[id]/page.tsx.
+  const performedByTest = new Map((tests ?? []).map((t) => [t.id, t.performed_date as string | null]));
   const equipmentByTest = new Map<string, ExportEq[]>();
   for (const l of (eqLinks ?? []) as EqRow[]) {
     const eq = l.equipment; if (!eq) continue;
-    const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
+    const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], performedByTest.get(l.test_id) ?? null);
     const arr = equipmentByTest.get(l.test_id) ?? [];
-    arr.push({ code: eq.code, name_ar: eq.name_ar, category: eq.category, status: calibrationStatus(eq.requires_calibration, latest?.due_at), due_at: latest?.due_at ?? null });
+    arr.push({ code: eq.code, name_ar: eq.name_ar, category: eq.category, status: at.status, due_at: at.covering?.due_at ?? null });
     equipmentByTest.set(l.test_id, arr);
   }
 

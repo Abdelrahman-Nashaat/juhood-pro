@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
-import { calibrationStatus, CAL_STATUS_AR } from "@/lib/equipment";
+import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
 import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
@@ -43,13 +43,19 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
 
   const { data: eqLinks } = await supabase
     .from("test_equipment")
-    .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))")
+    .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))")
     .eq("test_id", id);
+  // Status **as of the test date**, not as of the reprint. A worksheet pulled up a year later
+  // must not stamp «منتهية» beside an instrument that was perfectly in-date the day the work
+  // was done — that discredits a valid document, and the reverse hides a real problem.
   const equipmentUsed = (eqLinks ?? []).map((l) => {
-    const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null }).equipment;
+    const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null }).equipment;
     if (!eq) return null;
-    const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
-    return { code: eq.code, name_ar: eq.name_ar, category: eq.category, status: calibrationStatus(eq.requires_calibration, latest?.due_at), due_at: latest?.due_at ?? null };
+    const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], test.performed_date);
+    return {
+      code: eq.code, name_ar: eq.name_ar, category: eq.category,
+      status: at.status, due_at: at.covering?.due_at ?? null, cert_no: at.covering?.certificate_no ?? null,
+    };
   }).filter((x): x is NonNullable<typeof x> => x !== null);
 
   const co = (company ?? {}) as Partial<CompanySettings>;
@@ -216,7 +222,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
                     <td className="py-1 font-mono">{e.code}</td>
                     <td className="py-1 text-navy">{e.name_ar}</td>
                     <td className="py-1">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</td>
-                    <td className="py-1">{CAL_STATUS_AR[e.status]}{e.due_at ? ` — حتى ${formatDate(e.due_at)}` : ""}</td>
+                    <td className="py-1">{CAL_AT_DATE_AR[e.status]}{e.due_at ? ` — حتى ${formatDate(e.due_at)}` : ""}{e.cert_no ? ` — شهادة ${e.cert_no}` : ""}</td>
                   </tr>
                 ))}
               </tbody>

@@ -207,10 +207,21 @@ export async function setTestEquipmentAction(
   if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديل أجهزته." };
 
   const ids = Array.from(new Set(equipmentIds.filter(Boolean)));
-  // Resolve, per instrument, the calibration covering the test date (else the latest) for the snapshot.
-  const onDate = test.performed_date ?? new Date().toISOString().slice(0, 10);
+  // Record, per instrument, the calibration certificate that COVERS the test date — or null.
+  //
+  // Two deliberate changes from the original: it no longer falls back to the newest
+  // calibration when none covers the date (a column named `calibration_id` on a row that
+  // says "this instrument was used for this test" reads as "the calibration the test ran
+  // under"; pointing it at an unrelated record makes the audit trail lie), and it no longer
+  // substitutes today's date for a missing `performed_date` — an undated test gets null, and
+  // the issuance gate says so out loud instead of quietly resolving against the wrong day.
+  //
+  // This value is the audit/display record only. The certificate gate re-derives its own
+  // verdict (see lib/tests/traceability.ts) because the other write path into this table
+  // takes `calibration_id` straight from the client.
+  const onDate = test.performed_date;
   let calByEquipment: Record<string, string | null> = {};
-  if (ids.length) {
+  if (ids.length && onDate) {
     const { data: cals, error: calErr } = await supabase
       .from("calibrations")
       .select("id, equipment_id, calibrated_at, due_at")
@@ -220,8 +231,9 @@ export async function setTestEquipmentAction(
     if (calErr) return { ok: false, error: `تعذّر قراءة سجلات المعايرة (${arDbError(calErr)}) — أعد المحاولة.` };
     calByEquipment = ids.reduce<Record<string, string | null>>((acc, eqId) => {
       const eqCals = (cals ?? []).filter((c) => c.equipment_id === eqId);
-      const covering = eqCals.find((c) => c.calibrated_at <= onDate && (!c.due_at || c.due_at >= onDate));
-      acc[eqId] = (covering ?? eqCals[0])?.id ?? null;
+      // Same predicate as `calibrationAtDate`: an open-ended record (no due date) does not
+      // establish the instrument was in tolerance on that day, so it does not count.
+      acc[eqId] = eqCals.find((c) => c.calibrated_at <= onDate && !!c.due_at && c.due_at >= onDate)?.id ?? null;
       return acc;
     }, {});
   }
@@ -235,6 +247,57 @@ export async function setTestEquipmentAction(
     if (error) return { ok: false, error: arDbError(error) };
   }
   revalidatePath(`/tests/${testId}`);
+  return { ok: true, id: testId };
+}
+
+/**
+ * Record the date the test was ACTUALLY performed.
+ *
+ * There was no way to enter this. `saveTestResultAction` defaults it to «اليوم» at the
+ * moment of data entry, which for field work — a plate load test run on site, typed up two
+ * days later — silently stamps the wrong day onto a document whose header reads DATE TESTED.
+ * It is also the anchor of the calibration gate, so a wrong date can flip a certificate's
+ * traceability verdict either way.
+ *
+ * Re-links equipment afterwards so the stored calibration certificate follows the new date
+ * instead of staying pinned to whatever the old one resolved.
+ */
+export async function setTestPerformedDateAction(testId: string, date: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية تعديل بيانات الاختبار." };
+
+  const value = (date ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return { ok: false, error: "صيغة التاريخ غير صحيحة (YYYY-MM-DD)." };
+  // Reject impossible calendar dates (e.g. 2026-02-31, which Postgres would refuse anyway,
+  // and 2026-13-01) before they reach the database, so the user gets Arabic not SQLSTATE.
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    return { ok: false, error: "تاريخ غير موجود في التقويم." };
+  }
+  // A test performed tomorrow has not been performed. Compared in KSA time so a technician
+  // entering "today" late at night isn't told their own date is in the future.
+  if (value > riyadhTodayIso()) return { ok: false, error: "تاريخ التنفيذ لا يمكن أن يكون في المستقبل." };
+
+  const supabase = await createClient();
+  const { data: test } = await supabase.from("tests").select("id, status").eq("id", testId).single();
+  if (!test) return { ok: false, error: "تعذّر العثور على الاختبار." };
+  if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديل تاريخ تنفيذه." };
+
+  const { error } = await supabase.from("tests").update({ performed_date: value }).eq("id", testId);
+  if (error) return { ok: false, error: arDbError(error) };
+
+  // The calibration snapshot on each linked instrument was resolved against the OLD date.
+  // Leaving it would keep pointing at a certificate that may not cover the new one.
+  const { data: links, error: lErr } = await supabase.from("test_equipment").select("equipment_id").eq("test_id", testId);
+  if (lErr) return { ok: false, error: `حُفظ التاريخ لكن تعذّرت إعادة ربط الأجهزة (${arDbError(lErr)}) — أعد حفظ الأجهزة.` };
+  if (links?.length) {
+    const res = await setTestEquipmentAction(testId, links.map((l) => l.equipment_id));
+    if (!res.ok) return { ok: false, error: `حُفظ التاريخ لكن تعذّر تحديث معايرة الأجهزة عليه (${res.error})` };
+  }
+
+  revalidatePath(`/tests/${testId}`);
+  revalidatePath("/tests");
   return { ok: true, id: testId };
 }
 

@@ -9,6 +9,9 @@ type Snapshot = {
   project_name?: string | null;
   request_title?: string | null;
   summary?: string | null;
+  /** Single-test certificates. Report certificates carry a date per test in `report_tests`. */
+  performed_date?: string | null;
+  report_tests?: { test_type?: string | null; sample_code?: string | null; performed_date?: string | null }[] | null;
   issued_by_name?: string | null;
   company?: { name_ar?: string; name_en?: string; phone?: string; web?: string; slogan?: string } | null;
   signatories?: { role?: string; name?: string }[] | null;
@@ -132,6 +135,12 @@ export function CertificateDocument({
               <Field label="المشروع" value={s.project_name} />
               <Field label="المرجع" value={cert.subject_serial} mono />
               <Field label="الموضوع" value={s.request_title ?? cert.title} />
+              {/* ISO 17025 §7.8.2.1(g). Sits BEFORE the issue date deliberately: the day the
+                  work was done is what ties this document to a pour or a layer; the day it was
+                  printed is administrative. Certificates issued before this field existed
+                  render «—» rather than being backfilled — the snapshot is the attestation and
+                  is never rewritten (decision F). */}
+              <Field label="تاريخ تنفيذ الاختبار" value={performedLabel(s)} />
               <Field label="أصدرها" value={s.issued_by_name} />
               <Field label="تاريخ الإصدار" value={formatDate(cert.issued_at)} />
             </dl>
@@ -186,6 +195,20 @@ export function CertificateDocument({
       </div>
     </div>
   );
+}
+
+/**
+ * One date for a single-test certificate; for a study covering several tests, the span they
+ * were carried out over. A range is stated as a range rather than collapsed to one day —
+ * printing a single date for six tests run across a fortnight would be a false statement on
+ * an attestation.
+ */
+function performedLabel(s: Snapshot): string | null {
+  if (s.performed_date) return formatDate(s.performed_date);
+  const dates = [...new Set((s.report_tests ?? []).map((t) => t?.performed_date).filter((d): d is string => !!d))].sort();
+  if (!dates.length) return null;
+  if (dates.length === 1) return formatDate(dates[0]);
+  return `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}`;
 }
 
 function Field({ label, value, sub, mono }: { label: string; value?: string | null; sub?: string | null; mono?: boolean }) {

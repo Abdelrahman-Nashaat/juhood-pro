@@ -4,7 +4,7 @@ import {
   ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, TEST_KEY_AR, REPORT_TYPE_AR,
   type AppRole, type CompanySettings, type Report, type ReportType, type TestKey,
 } from "@/lib/types";
-import { CAL_STATUS_AR, type CalStatus } from "@/lib/equipment";
+import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
 import { verifyUrl } from "@/lib/cert/qr";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "@/lib/reports/sanitize";
@@ -16,7 +16,8 @@ import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
 
 export type ReportActor = { full_name: string; role: AppRole } | null;
-export type EqUsed = { code: string; name_ar: string; category: string; status: CalStatus; due_at: string | null };
+/** `status` is the calibration verdict AT THE TEST DATE, not as of printing. */
+export type EqUsed = { code: string; name_ar: string; category: string; status: CalAtDate; due_at: string | null };
 export type TestMeta = { test_key: string; standard: string | null; sample_code: string | null };
 
 export type ReportModel = {
@@ -356,7 +357,7 @@ function EquipmentUsed({ block, m }: { block: Extract<Block, { type: "equipment_
               <td className="py-1 font-mono">{e.code}</td>
               <td className="py-1 text-navy">{e.name_ar}</td>
               <td className="py-1">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</td>
-              <td className="py-1">{CAL_STATUS_AR[e.status]}{e.due_at ? ` — حتى ${formatDate(e.due_at)}` : ""}</td>
+              <td className="py-1">{CAL_AT_DATE_AR[e.status]}{e.due_at ? ` — حتى ${formatDate(e.due_at)}` : ""}</td>
             </tr>
           ))}
         </tbody>

@@ -25,7 +25,8 @@ import { ReviewActions } from "./review-actions";
 import { IssueTestCertButton } from "./issue-test-cert-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
 import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
-import { calibrationStatus } from "@/lib/equipment";
+import { PerformedDateField } from "./performed-date-field";
+import { calibrationAtDate } from "@/lib/equipment";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -95,13 +96,15 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   ]);
 
   const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;
+  // Each instrument is judged against THIS TEST'S performed date, not against today — the
+  // technician linking a plate-load test run three weeks ago needs to know whether the
+  // proving ring was in calibration *then*. When the two dates coincide the answer is the
+  // same; when they don't, only the test date is the honest one.
   const equipmentOptions: EquipmentOption[] = (eqRows ?? []).map((e) => {
-    const cals = ((e as typeof e & { calibrations: { calibrated_at: string; due_at: string | null }[] }).calibrations ?? [])
-      .slice()
-      .sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1));
+    const cals = (e as typeof e & { calibrations: { calibrated_at: string; due_at: string | null }[] }).calibrations ?? [];
     return {
       id: e.id, code: e.code ?? "—", name_ar: e.name_ar, category: e.category,
-      cal_status: calibrationStatus(e.requires_calibration, cals[0]?.due_at),
+      cal_at_test: calibrationAtDate(e.requires_calibration, cals, test.performed_date).status,
     };
   });
   const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
@@ -139,7 +142,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             <Info label="العينة" value={sample ? `${sample.code} — ${SAMPLE_TYPE_AR[sample.sample_type]}` : "—"} />
             {request?.serial && <Info label="الطلب" value={`${request.serial} ${request.title ?? ""}`.trim()} />}
             <Info label="نفّذ الاختبار" value={nameOf(test.performed_by)} />
-            <Info label="تاريخ التنفيذ" value={test.performed_date ? formatDate(test.performed_date) : null} />
+            <PerformedDateField testId={test.id} value={test.performed_date} readOnly={!editable} />
             {test.reviewed_by && <Info label="راجعه/اعتمده" value={nameOf(test.reviewed_by)} />}
             {test.remarks && <Info label="ملاحظات" value={test.remarks} />}
           </CardContent>
@@ -233,6 +236,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
               testKey={test.test_key as TestKey}
               equipment={equipmentOptions}
               linkedIds={linkedEquipmentIds}
+              performedDate={test.performed_date}
               readOnly={!editable}
             />
           )}

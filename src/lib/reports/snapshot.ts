@@ -19,6 +19,10 @@ export type SnapshotTest = {
   test_type: string;
   standard: string | null;
   sample_code: string | null;
+  /** Date the work was actually done (ISO 17025 §7.8.2.1(g)) — printed on the certificate.
+   *  Optional because snapshots frozen before this field existed do not carry it; readers
+   *  must fall back to the live `tests.performed_date` rather than print a blank. */
+  performed_date?: string | null;
   results: { label: string; value: string | number | null; unit: string | null }[];
   passed: boolean | null;
 };
@@ -46,8 +50,8 @@ export async function buildApprovalSnapshot(
 ): Promise<ApprovalSnapshot> {
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
   const { data: tests, error: testsErr } = testIds.length
-    ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds).is("deleted_at", null)
-    : { data: [] as { id: string; test_key: string; standard: string | null; raw_inputs: unknown; samples: { code: string } | null }[], error: null };
+    ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date, samples(code)").in("id", testIds).is("deleted_at", null)
+    : { data: [] as { id: string; test_key: string; standard: string | null; raw_inputs: unknown; performed_date: string | null; samples: { code: string } | null }[], error: null };
   if (testsErr) {
     console.error("[snapshot] linked-tests query failed", { reportId: report.id, testsErr });
     throw new Error("تعذّر قراءة الاختبارات المرتبطة بالتقرير — أعد المحاولة؛ لا يُعتمد تقرير بلقطة ناقصة.");
@@ -76,6 +80,7 @@ export async function buildApprovalSnapshot(
       test_type: TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key,
       standard: t.standard ?? null,
       sample_code: (t as typeof t & { samples: { code: string } | null }).samples?.code ?? null,
+      performed_date: t.performed_date ?? null,
       results,
       passed: r.result.passed,
     });

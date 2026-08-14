@@ -1,13 +1,13 @@
 import type { TestKey } from "@/lib/types";
-import type { CalStatus } from "@/lib/equipment";
+import { establishesTraceability, CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 
 /**
  * ISO 17025 traceability: which calibrated instrument categories each test type requires.
- * A requirement is satisfied by AT LEAST ONE linked instrument from `categories` whose
- * calibration is usable (valid / due-soon / not-required). This drives both the live UI
- * checklist and the HARD certificate-issuance gate (issueCertificateForTestAction), so the
- * success criterion "the calibration gate holds" is literally enforced — a certified test's
- * required equipment must have valid in-date calibration evidence, else issuance is blocked.
+ * A requirement is satisfied by AT LEAST ONE linked instrument from `categories` that was in
+ * calibration **on the date the test was performed**. This drives both the live UI checklist
+ * and the HARD certificate-issuance gate, so "the calibration gate holds" is literally
+ * enforced — a certified result's required equipment must carry calibration evidence
+ * covering the day the work was done, else issuance is blocked.
  *
  * `categories` with >1 entry is an "any one of" group (e.g. field-density density apparatus
  * may be a sand cone OR a nuclear gauge). Categories match `equipment.category`.
@@ -58,21 +58,21 @@ export const REQUIRED_EQUIPMENT: Record<TestKey, EquipmentRequirement[]> = {
   ],
 };
 
-/** A linked instrument with its category + current calibration status. */
+/**
+ * A linked instrument, with its calibration evaluated **at the test's performed date**
+ * (`calibrationAtDate`) — never "as of now". `code` rides along so a blocked issuance can
+ * name the instrument the lab has to deal with instead of saying "some balance".
+ */
 export type LinkedInstrument = {
   equipment_id: string;
+  code?: string | null;
   category: string;
-  cal_status: CalStatus;
+  cal_at_test: CalAtDate;
 };
-
-/** A calibration status is usable for certification when not overdue and not missing. */
-export function isUsableCalibration(s: CalStatus): boolean {
-  return s === "valid" || s === "due_soon" || s === "not_required";
-}
 
 export type RequirementResult = {
   requirement: EquipmentRequirement;
-  status: "ok" | "missing" | "expired";
+  status: "ok" | "missing" | "untraceable";
   /** the linked instrument ids in this requirement's categories (for display) */
   matchedIds: string[];
 };
@@ -86,9 +86,10 @@ export type EquipmentGateResult = {
 
 /**
  * Evaluate the per-test equipment requirements against the linked instruments. Pure.
- * - `ok`      : at least one linked instrument in the category group is in-date / usable.
- * - `missing` : no linked instrument in any of the requirement's categories.
- * - `expired` : instrument(s) linked, but all that require calibration are overdue/uncalibrated.
+ * - `ok`          : at least one linked instrument in the group was in calibration that day.
+ * - `missing`     : no linked instrument in any of the requirement's categories.
+ * - `untraceable` : instrument(s) linked, but none of them carries calibration evidence
+ *                   covering the performed date (lapsed / no record / no date on the test).
  */
 export function evaluateEquipmentGate(testKey: TestKey, linked: LinkedInstrument[]): EquipmentGateResult {
   const reqs = REQUIRED_EQUIPMENT[testKey] ?? [];
@@ -97,16 +98,21 @@ export function evaluateEquipmentGate(testKey: TestKey, linked: LinkedInstrument
     const matchedIds = inGroup.map((l) => l.equipment_id);
     let status: RequirementResult["status"];
     if (inGroup.length === 0) status = "missing";
-    else if (inGroup.some((l) => isUsableCalibration(l.cal_status))) status = "ok";
-    else status = "expired";
+    else if (inGroup.some((l) => establishesTraceability(l.cal_at_test))) status = "ok";
+    else status = "untraceable";
     return { requirement, status, matchedIds };
   });
+
   const reasons = results
     .filter((r) => r.status !== "ok")
-    .map((r) =>
-      r.status === "missing"
-        ? `لم يُربط ${r.requirement.labelAr}`
-        : `${r.requirement.labelAr}: المعايرة منتهية أو غير مسجّلة`,
-    );
+    .map((r) => {
+      if (r.status === "missing") return `لم يُربط ${r.requirement.labelAr}`;
+      // Name the instrument AND why — «المعايرة غير سارية» sends nobody anywhere.
+      const detail = linked
+        .filter((l) => r.requirement.categories.includes(l.category))
+        .map((l) => `${l.code ?? l.equipment_id.slice(0, 8)} (${CAL_AT_DATE_AR[l.cal_at_test]})`)
+        .join("، ");
+      return `${r.requirement.labelAr}: ${detail}`;
+    });
   return { results, blocked: reasons.length > 0, reasons };
 }

@@ -19,6 +19,8 @@ type VerifyResult = {
   title?: string;
   subject_serial?: string | null;
   issued_at?: string;
+  /** Day the work was done (single-test certs). Absent on certificates issued before 0022. */
+  performed_date?: string | null;
   issued_by_name?: string | null;
   client_name?: string | null;
   project_name?: string | null;
@@ -34,8 +36,16 @@ type VerifyResult = {
   results?: { label: string; value: string | number | null; unit?: string | null }[] | null;
   passed?: boolean | null;
   report_type?: string | null;
-  report_tests?: { test_type: string; standard: string | null; sample_code: string | null; results: { label: string; value: string | number | null; unit?: string | null }[]; passed: boolean | null }[] | null;
+  report_tests?: { test_type: string; standard: string | null; sample_code: string | null; performed_date?: string | null; results: { label: string; value: string | number | null; unit?: string | null }[]; passed: boolean | null }[] | null;
 };
+
+/** One date, or the span a multi-test study was carried out over. See the certificate doc. */
+function performedLabel(r: VerifyResult): string | null {
+  if (r.performed_date) return formatDate(r.performed_date);
+  const dates = [...new Set((r.report_tests ?? []).map((t) => t?.performed_date).filter((d): d is string => !!d))].sort();
+  if (!dates.length) return null;
+  return dates.length === 1 ? formatDate(dates[0]) : `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}`;
+}
 
 const REPORT_TYPE_LABEL: Record<string, string> = { soil_study: "دراسة تربة مُجمَّعة معتمدة", single_test: "تقرير اختبار معتمد" };
 
@@ -132,6 +142,9 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
         <Field label="العميل" value={result.client_name} />
         <Field label="المشروع" value={result.project_name} />
         <Field label="الموضوع" value={result.title} />
+        {/* The day the work was done — what lets a client match this document to a specific
+            pour/layer. Before this, a scan showed only when the paper was printed. */}
+        <Field label="تاريخ تنفيذ الاختبار" value={performedLabel(result)} />
         <Field label="تاريخ الإصدار" value={result.issued_at ? formatDate(result.issued_at) : null} />
         <Field label="أصدرها" value={result.issued_by_name} />
         {result.standards && result.standards.length > 0 && (

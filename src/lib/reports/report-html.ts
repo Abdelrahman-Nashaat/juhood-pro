@@ -2,7 +2,7 @@ import "server-only";
 import type { CalcResult } from "@/lib/tests/types";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type CompanySettings, type Report, type ReportType, type TestKey } from "@/lib/types";
-import { CAL_STATUS_AR, type CalStatus } from "@/lib/equipment";
+import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
 import { verifyUrl } from "@/lib/cert/qr";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
@@ -11,7 +11,8 @@ import { blockTestIds, type Block, type ReportContent } from "./blocks";
 import { selectFields, type ResolvedTest } from "./resolve";
 import { testChartOptions, customChartOption, optionToPngDataUrl } from "./chart-image";
 
-export type ExportEq = { code: string; name_ar: string; category: string; status: CalStatus; due_at: string | null };
+/** `status` is the calibration verdict AT THE TEST DATE, not as of export time. */
+export type ExportEq = { code: string; name_ar: string; category: string; status: CalAtDate; due_at: string | null };
 export type ExportModel = {
   report: Report;
   content: ReportContent;
@@ -155,7 +156,7 @@ function renderBlock(b: Block, m: ExportModel): string {
       const seen = new Set<string>(); const rows: ExportEq[] = [];
       for (const tid of b.test_ids) for (const e of m.equipmentByTest.get(tid) ?? []) if (!seen.has(e.code)) { seen.add(e.code); rows.push(e); }
       if (!rows.length) return "";
-      return sectionH("الأجهزة المستخدمة ومعايرتها (ISO 17025)") + `<table style="width:100%;border-collapse:collapse;font-size:11px">${rows.map((e) => `<tr><td style="border:1px solid #e2e5ed;padding:3px;font-family:monospace">${esc(e.code)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(e.name_ar)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(EQUIPMENT_CATEGORY_AR[e.category] ?? e.category)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(CAL_STATUS_AR[e.status])}${e.due_at ? ` — حتى ${esc(formatDate(e.due_at))}` : ""}</td></tr>`).join("")}</table>`;
+      return sectionH("الأجهزة المستخدمة ومعايرتها (ISO 17025)") + `<table style="width:100%;border-collapse:collapse;font-size:11px">${rows.map((e) => `<tr><td style="border:1px solid #e2e5ed;padding:3px;font-family:monospace">${esc(e.code)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(e.name_ar)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(EQUIPMENT_CATEGORY_AR[e.category] ?? e.category)}</td><td style="border:1px solid #e2e5ed;padding:3px">${esc(CAL_AT_DATE_AR[e.status])}${e.due_at ? ` — حتى ${esc(formatDate(e.due_at))}` : ""}</td></tr>`).join("")}</table>`;
     }
     case "special_soils": {
       const items: string[] = [];

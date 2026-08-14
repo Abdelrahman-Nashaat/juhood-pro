@@ -8,8 +8,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { runTestCalc } from "@/lib/tests/run";
 import { certifiedFields } from "@/lib/tests/trust";
 import { getTestDefinition } from "@/lib/tests/registry";
-import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
-import { calibrationStatus } from "@/lib/equipment";
+import { evaluateTestTraceability, combineGateReasons } from "@/lib/tests/traceability";
 import { TEST_KEY_AR, REPORT_TYPE_AR, type TestKey, type ReportType } from "@/lib/types";
 import type { ApprovalSnapshot } from "@/lib/reports/snapshot";
 import type { Database } from "@/lib/supabase/database.types";
@@ -102,8 +101,9 @@ export async function issueCertificateForRequestAction(
 /**
  * Issue an official certificate for an APPROVED test. Recomputes results from raw_inputs
  * (never trusts the stored computed blob), includes ONLY Tier-A certified fields, and
- * enforces the calibration gate: any linked instrument lacking valid in-date calibration
- * blocks issuance.
+ * enforces the calibration gate **as of the date the test was performed** — an instrument
+ * calibrated after the work was done does not make that work traceable, and one whose
+ * calibration lapsed since does not make it untraceable.
  */
 export async function issueCertificateForTestAction(testId: string): Promise<ActionResult> {
   const ctx = await getEmployeeContext();
@@ -122,29 +122,31 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   if (tErr || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
   if (test.status !== "approved") return { ok: false, error: "يجب اعتماد الاختبار قبل إصدار الشهادة." };
 
-  // Calibration gate (HARD) — every REQUIRED instrument category for this test type must be
-  // satisfied by a linked instrument with valid in-date calibration. Missing category or an
-  // overdue/uncalibrated instrument blocks issuance. This makes "the calibration gate holds".
-  const { data: links } = await supabase
-    .from("test_equipment")
-    .select("equipment_id, equipment:equipment_id(category, requires_calibration, calibrations(due_at, calibrated_at))")
-    .eq("test_id", testId);
-  const linked: LinkedInstrument[] = (links ?? []).map((l) => {
-    const eq = (l as {
-      equipment: { category: string; requires_calibration: boolean; calibrations: { due_at: string | null; calibrated_at: string }[] } | null;
-    }).equipment;
-    const latest = (eq?.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
-    return {
-      equipment_id: l.equipment_id,
-      category: eq?.category ?? "other",
-      cal_status: calibrationStatus(eq?.requires_calibration ?? false, latest?.due_at),
-    };
-  });
-  const gate = evaluateEquipmentGate(test.test_key as TestKey, linked);
-  if (gate.blocked) {
+  // ISO 17025 §7.8.2.1 — a report/certificate states the date of performance. Beyond the
+  // document being incomplete without it, it is the anchor the calibration gate below needs:
+  // with no date there is no day whose calibration we could check.
+  if (!test.performed_date) {
     return {
       ok: false,
-      error: `لا يمكن إصدار الشهادة — بوابة المعايرة (ISO 17025): ${gate.reasons.join("؛ ")}. اربط الأجهزة المعايرة المطلوبة من صفحة الاختبار ثم أعد المحاولة.`,
+      error: "لا يمكن إصدار الشهادة — تاريخ تنفيذ الاختبار غير مسجّل. سجّله من صفحة الاختبار (يُطبع على الشهادة، وعليه تُبنى بوابة المعايرة) ثم أعد المحاولة.",
+    };
+  }
+
+  // Calibration gate (HARD) — every REQUIRED instrument category for this test type must be
+  // satisfied by a linked instrument that was in calibration ON `performed_date`. Anchoring
+  // to the test date rather than to today is the correctness point: an instrument
+  // re-calibrated after the fact does not retroactively make the result traceable.
+  let traceability;
+  try {
+    traceability = await evaluateTestTraceability(supabase, [testId]);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "تعذّر التحقّق من معايرة الأجهزة." };
+  }
+  const reasons = combineGateReasons(traceability, () => ""); // single test — no prefix needed
+  if (reasons.length) {
+    return {
+      ok: false,
+      error: `لا يمكن إصدار الشهادة — بوابة المعايرة (ISO 17025) بتاريخ التنفيذ ${test.performed_date}: ${reasons.join("؛ ")}. اربط الأجهزة المعايرة المطلوبة أو سجّل شهادة المعايرة السارية في ذلك التاريخ ثم أعد المحاولة.`,
     };
   }
 
@@ -170,6 +172,10 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
     test_key: test.test_key,
     standard: test.standard ?? null,
     sample_code: sample?.code ?? null,
+    // ISO 17025 §7.8.2.1(g). Until now this was SELECTed and then dropped, so not one issued
+    // certificate stated when the work was done — leaving a client unable to tie the document
+    // to the pour/layer it describes, with only the issue date to go on.
+    performed_date: test.performed_date,
     results: certified.map((f) => ({ label: f.labelAr, value: f.value, unit: f.unit ?? null })),
     passed: run.result.passed,
     summary: `نتائج اختبار ${def?.labelAr ?? test.test_key} المعتمدة وفق ${test.standard ?? "المواصفة المعتمدة"}، صادرة عن شركة جهود برو المحدودة.`,
@@ -221,11 +227,43 @@ export async function issueCertificateForReportAction(reportId: string): Promise
     return { ok: false, error: "لقطة الاعتماد لا تتضمن أي نتائج معتمدة (Tier A) — راجع بيانات الاختبارات ثم أعد الاعتماد قبل إصدار الشهادة." };
   }
 
+  // Calibration gate for the REPORT path. This path had none at all — a study certificate
+  // could be issued with zero traceability checking, and reports are the form the lab
+  // actually issues to clients (both of the owner's real documents are reports). Same rule
+  // as the single-test path: every linked test's required instruments must have been in
+  // calibration on that test's own performed date.
+  //
+  // Derived LIVE from the database rather than read out of `approval_snapshot`, so reports
+  // approved before this existed are still evaluated instead of sailing through on a missing
+  // field — and so the verdict never depends on the age of a stored blob.
+  let traceability;
+  try {
+    traceability = await evaluateTestTraceability(supabase, snap.tests.map((t) => t.test_id));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "تعذّر التحقّق من معايرة الأجهزة." };
+  }
+  const labelOf = (testId: string) => {
+    const t = snap.tests.find((x) => x.test_id === testId);
+    return t ? `${t.test_type}${t.sample_code ? ` (${t.sample_code})` : ""}` : "اختبار";
+  };
+  const reasons = combineGateReasons(traceability, labelOf);
+  if (reasons.length) {
+    return {
+      ok: false,
+      error: `لا يمكن إصدار الشهادة — بوابة المعايرة (ISO 17025): ${reasons.join("؛ ")}. عالج الأجهزة أو تواريخ التنفيذ من صفحات الاختبارات ثم أعد المحاولة.`,
+    };
+  }
+
   const typeAr = REPORT_TYPE_AR[report.report_type as ReportType] ?? report.report_type;
   const snapshot = {
     report_type: report.report_type,
     // per-test certified breakdown (Tier-A only) + a flat list for simple display
-    report_tests: snap.tests.map((t) => ({ test_type: t.test_type, standard: t.standard, sample_code: t.sample_code, results: t.results, passed: t.passed })),
+    report_tests: snap.tests.map((t) => ({
+      test_type: t.test_type, standard: t.standard, sample_code: t.sample_code, results: t.results, passed: t.passed,
+      // From the live record, not the snapshot: snapshots frozen before this field existed
+      // would otherwise print a blank test date on the certificate.
+      performed_date: t.performed_date ?? traceability.get(t.test_id)?.performed_date ?? null,
+    })),
     results: snap.tests.flatMap((t) => t.results.map((r) => ({ label: `${t.test_type} — ${r.label}`, value: r.value, unit: r.unit }))),
     standards: snap.standards,
     passed: snap.overall_passed,

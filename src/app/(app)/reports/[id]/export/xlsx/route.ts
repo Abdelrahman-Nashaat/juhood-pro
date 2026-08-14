@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type ReportType, type TestKey } from "@/lib/types";
-import { CAL_STATUS_AR, calibrationStatus } from "@/lib/equipment";
+import { CAL_AT_DATE_AR, calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
 import { exportErrorResponse } from "@/lib/export-error";
@@ -36,16 +36,20 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
 
   const { data: tests, error: testsErr } = testIds.length
-    ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds)
+    ? await supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date, samples(code)").in("id", testIds)
     : { data: [], error: null };
   if (testsErr) return exportErrorResponse(500, "تعذّر قراءة نتائج الاختبارات المرتبطة — أعد المحاولة.");
   const { data: eqLinks } = testIds.length
-    ? await supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds)
+    ? await supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))").in("test_id", testIds)
     : { data: [] };
 
   const sources: ReportTestSource[] = (tests ?? []).map((t) => ({ id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard }));
   const resolve = makeTestResolver(sources);
   const codeOf = new Map((tests ?? []).map((t) => [t.id, (t as typeof t & { samples: { code: string } | null }).samples?.code ?? null]));
+  // `ReportTestSource` carries only what the recompute needs, so the performed date rides in
+  // its own map — reading it off `src` would silently be undefined and mark every instrument
+  // "date unknown" in the export.
+  const performedOf = new Map((tests ?? []).map((t) => [t.id, t.performed_date as string | null]));
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Juhood Pro";
@@ -104,10 +108,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       sheet.addRow(["الأجهزة المستخدمة"]).getCell(1).font = { bold: true, color: { argb: GOLD } };
       sheet.addRow(["الكود", "الجهاز", "الفئة", "المعايرة"]).eachCell((c) => { c.font = { bold: true, color: { argb: NAVY } }; });
       for (const l of links) {
-        const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null }).equipment;
+        const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null }).equipment;
         if (!eq) continue;
-        const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
-        sheet.addRow([eq.code, eq.name_ar, EQUIPMENT_CATEGORY_AR[eq.category] ?? eq.category, CAL_STATUS_AR[calibrationStatus(eq.requires_calibration, latest?.due_at)]]);
+        // At this test's performed date, not at export time.
+        const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], performedOf.get(src.id) ?? null);
+        sheet.addRow([eq.code, eq.name_ar, EQUIPMENT_CATEGORY_AR[eq.category] ?? eq.category, CAL_AT_DATE_AR[at.status]]);
       }
     }
   }

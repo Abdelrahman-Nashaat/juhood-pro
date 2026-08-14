@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
-import { calibrationStatus } from "@/lib/equipment";
+import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 type EqRow = {
   test_id: string;
-  equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null;
+  equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null;
 };
 
 export default async function ReportViewPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,8 +48,8 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
       report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
       report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
       report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
-      testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, samples(code)").in("id", testIds) : Promise.resolve({ data: [] }),
-      testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))").in("test_id", testIds) : Promise.resolve({ data: [] }),
+      testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date, samples(code)").in("id", testIds) : Promise.resolve({ data: [] }),
+      testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))").in("test_id", testIds) : Promise.resolve({ data: [] }),
     ]);
 
   // Build recompute sources + metadata.
@@ -63,12 +63,15 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
   );
 
   // Equipment used, grouped by test.
+  // Judged at each test's OWN performed date. A study can span weeks, so a single
+  // as-of-today verdict across all of its tests would be wrong for most of them.
+  const performedByTest = new Map((tests ?? []).map((t) => [t.id, t.performed_date as string | null]));
   const equipmentByTest = new Map<string, EqUsed[]>();
   for (const l of (eqLinks ?? []) as EqRow[]) {
     const eq = l.equipment;
     if (!eq) continue;
-    const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
-    const row: EqUsed = { code: eq.code, name_ar: eq.name_ar, category: eq.category, status: calibrationStatus(eq.requires_calibration, latest?.due_at), due_at: latest?.due_at ?? null };
+    const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], performedByTest.get(l.test_id) ?? null);
+    const row: EqUsed = { code: eq.code, name_ar: eq.name_ar, category: eq.category, status: at.status, due_at: at.covering?.due_at ?? null };
     const arr = equipmentByTest.get(l.test_id) ?? [];
     arr.push(row);
     equipmentByTest.set(l.test_id, arr);

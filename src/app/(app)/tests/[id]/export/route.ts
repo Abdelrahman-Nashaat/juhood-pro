@@ -5,7 +5,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, type TestKey } from "@/lib/types";
-import { CAL_STATUS_AR, calibrationStatus } from "@/lib/equipment";
+import { CAL_AT_DATE_AR, calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { exportErrorResponse } from "@/lib/export-error";
 
 export const runtime = "nodejs";
@@ -38,7 +38,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const { data: eqLinks, error: eqErr } = await supabase
     .from("test_equipment")
-    .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at))")
+    .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))")
     .eq("test_id", id);
   // A failed read here would print «لم تُربط أجهزة بعد» in an official archive — fail instead.
   if (eqErr) return exportErrorResponse(500, "تعذّر قراءة أجهزة الاختبار المرتبطة — أعد المحاولة.");
@@ -99,11 +99,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ws.addRow(["—", "لم تُربط أجهزة بعد", "", ""]);
   } else {
     for (const l of links) {
-      const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: { calibrated_at: string; due_at: string | null }[] } | null }).equipment;
+      const eq = (l as { equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null }).equipment;
       if (!eq) continue;
-      const latest = (eq.calibrations ?? []).slice().sort((a, b) => (a.calibrated_at < b.calibrated_at ? 1 : -1))[0] ?? null;
-      const st = calibrationStatus(eq.requires_calibration, latest?.due_at);
-      ws.addRow([eq.code, eq.name_ar, EQUIPMENT_CATEGORY_AR[eq.category] ?? eq.category, CAL_STATUS_AR[st]]);
+      // At the test's performed date, not at export time.
+      const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], test.performed_date);
+      ws.addRow([eq.code, eq.name_ar, EQUIPMENT_CATEGORY_AR[eq.category] ?? eq.category, CAL_AT_DATE_AR[at.status]]);
     }
   }
 
