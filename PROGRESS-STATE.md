@@ -213,3 +213,54 @@ anything* — exactly the silent-failure mode `vitest.config.ts` warns about. Us
 (**Univer, Apache-2.0 — HyperFormula is GPLv3/commercial and is banned**) + field-data import →
 safety net (CI, Playwright E2E in-repo, Sentry, secret rotation, staging project) → **CP1**: hand
 Eng. Hamza one real end-to-end job and let his usage reorder everything after it.
+
+## 2026-08-14 — P0-4 «الرصد»: a production error is now visible inside the product
+
+**The gap, as the plan stated it:** «خطأ في الإنتاج **لا يُرى إلا إذا اشتكى مستخدم على واتساب»**.
+Vercel's log had the line; nobody at the lab opens Vercel.
+
+**Measured before designing** (three deliberate throws on a real production build, logging
+`err.digest` + `Object.getOwnPropertyNames(err)` inside `onRequestError`) — do not re-derive:
+
+| error kind | `digest` | note |
+|---|---|---|
+| page render (RSC) | **present** | the *same* string reaches the user as «رمز المتابعة» |
+| route handler | **absent** | `ownKeys = [stack, message]` |
+| server action | **absent** | arrives as `routeType: "render"` + POST |
+
+Fired exactly once per error in all three. Because two of the three have no digest, every capture
+carries a `ref` we mint (`BJ4K-7QW2`, no 0/O/1/I), and both error boundaries show `digest ?? ref`.
+
+**Shipped** — `5716741`, `9d7c598`, migration **`0023_app_errors.sql`** (applied to prod):
+- `src/instrumentation.ts` — **inside `src/`, beside `app/`**. At the repo root it does not error, it
+  is simply never called.
+- `src/lib/observability/` — `log.ts` (isomorphic, redacts before writing), `report.ts` (server-only:
+  stdout **first**, then a bounded/throttled `app_errors` row that cannot throw), `fingerprint.ts`
+  (grouping + throttle, extracted so vitest can reach it), `client.ts` (browser → `/api/client-error`,
+  authenticated employees only).
+- The filter catches crashes only. This app's dominant failure is an action returning `{ ok: false }`
+  quietly, so the 14 silent server-side `console.error` sites now call `reportError` directly.
+- `/audit/errors` — manager/`audit.view` inbox (counters, search by ref/digest, group view, **group**
+  acknowledge). Sidebar entry added; nav highlight now picks the longest matching route.
+- A manager gets a bell notification when a fingerprint has **no open report** — not "first ever",
+  which would silence a bug forever after its second occurrence.
+- Retention executed by the 03:00 cron: acknowledged 30 days, everything 90.
+
+**Sentry: deliberately NOT installed.** Its Next wrapper rewrites the build pipeline for source-map
+upload — real risk on Next 16 for zero benefit with no DSN. The seam is one function; if `SENTRY_DSN`
+is ever set with no transport, the log says so once.
+
+**Verified on production, not claimed:**
+- prune: 3 synthetic rows → acked-45d deleted, open-120d deleted, open-45d survived, response said
+  `pruned: 2`. Matches.
+- capture chain: signed in as manager on `juhood-pro.vercel.app`, POSTed a browser error → `200 {ref}`
+  → row carries employee + stack + redacted context → notification «خطأ جديد في النظام — HED3-BZUD»
+  reached both managers → visible in `/audit/errors`. All test artifacts deleted afterwards.
+- Gates: `tsc` 0 · `eslint` 0 · `vitest` **303** (from 279) · `next build` · E2E **23 passed / 1
+  skipped** against production.
+
+**Honest limit:** on Vercel the response may be flushed and the instance frozen while the insert is in
+flight. The stdout line always lands; the row usually does. Do not claim otherwise.
+
+**Still needs a human:** an uptime monitor polling `/api/health` (it already answers 503 correctly —
+nobody is asking), and a Sentry DSN if we ever want off-box error storage. Both need an account.
