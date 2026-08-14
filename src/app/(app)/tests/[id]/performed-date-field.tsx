@@ -74,9 +74,16 @@ export function PerformedDateField({ testId, value, readOnly }: {
       <p className="text-xs text-muted-foreground">
         يوم إجراء الاختبار — لا يوم إدخال البيانات. يُطبع على الكشف وتُقاس عليه صلاحية معايرة الأجهزة.
       </p>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={pending}>إلغاء</Button>
-        <Button type="button" size="sm" onClick={save} disabled={pending || !draft}>حفظ</Button>
+      <div className="flex items-center justify-between gap-2">
+        {/* عمل اليوم هو الحالة الشائعة، ولا يجوز أن يكلّف أكثر من نقرة — وإلّا صار الحقل
+            عبئًا يُتحايل عليه. لكنها نقرة يقولها المستخدم، لا افتراضٌ يُكتب عنه. */}
+        <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(riyadhTodayIso())} disabled={pending}>
+          اليوم
+        </Button>
+        <span className="flex gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={pending}>إلغاء</Button>
+          <Button type="button" size="sm" onClick={save} disabled={pending || !draft}>حفظ</Button>
+        </span>
       </div>
     </div>
   );

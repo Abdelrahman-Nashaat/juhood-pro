@@ -4,6 +4,10 @@ import { calibrationAtDate, type CalibrationRecord, type CalibrationAtDate } fro
 import { evaluateEquipmentGate, type EquipmentGateResult, type LinkedInstrument } from "./equipment-requirements";
 import type { TestKey } from "@/lib/types";
 
+// Re-exported so callers keep one import; the logic lives in a plain module so vitest can
+// reach it (this file is server-only).
+export { combineGateReasons } from "./gate-reasons";
+
 /**
  * The one place that answers «هل كانت أجهزة هذا الاختبار معايرة يوم تنفيذه؟» for BOTH
  * certificate paths (single test, and report/study).
@@ -98,32 +102,19 @@ export async function evaluateTestTraceability(
       gate: evaluateEquipmentGate(t.test_key as TestKey, linked),
     });
   }
-  return out;
-}
 
-/**
- * Collapse many tests into one issuance verdict, prefixing each reason with the test it came
- * from so a 6-test study report doesn't return an unattributable wall of Arabic.
- */
-export function combineGateReasons(
-  traceability: Map<string, TestTraceability>,
-  /** Return "" for a single-test certificate, where a prefix would only add noise. */
-  labelOf: (testId: string) => string,
-): string[] {
-  const reasons: string[] = [];
-  const prefix = (id: string) => { const l = labelOf(id); return l ? `${l}: ` : ""; };
-  for (const [testId, tr] of traceability) {
-    if (tr.performed_date == null) {
-      // With no date every calibrated instrument reads `unknown_date`, so the per-requirement
-      // reasons would be N copies of one root cause. Say it once — then still report the
-      // instruments that are simply NOT LINKED, since that is true regardless of the date.
-      reasons.push(`${prefix(testId)}تاريخ التنفيذ غير مسجّل — لا يمكن إثبات سريان المعايرة يومها`);
-      for (const r of tr.gate.results.filter((x) => x.status === "missing")) {
-        reasons.push(`${prefix(testId)}لم يُربط ${r.requirement.labelAr}`);
-      }
-      continue;
-    }
-    for (const r of tr.gate.reasons) reasons.push(`${prefix(testId)}${r}`);
+  /*
+   * A requested test that came back from neither query would simply be ABSENT from the Map —
+   * and `combineGateReasons` iterates the Map, so an absent test contributes no reason and
+   * therefore does not block. A row the issuer cannot see under RLS, or one deleted between
+   * approval and issuance, would sail through the calibration gate and print a blank test
+   * date on the certificate. Silence is the failure mode; say it instead.
+   */
+  const missing = ids.filter((id) => !out.has(id));
+  if (missing.length) {
+    throw new Error(
+      `تعذّر التحقّق من معايرة ${missing.length === 1 ? "اختبار" : `${missing.length} اختبارات`} مرتبطة بهذه الشهادة — قد تكون محذوفة أو خارج صلاحيتك. راجع الاختبارات المرتبطة ثم أعد المحاولة.`,
+    );
   }
-  return reasons;
+  return out;
 }

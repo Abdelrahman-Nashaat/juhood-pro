@@ -133,8 +133,16 @@ export async function saveTestResultAction(input: {
       passed: run.result.passed,
       remarks: input.remarks ?? null,
       performed_by: ctx.employee.id,
-      // تاريخ التنفيذ يُطبع على الكشوف (DATE TESTED) — لا يُترك فارغًا: الوارد، وإلا المحفوظ، وإلا اليوم بتوقيت الرياض.
-      performed_date: input.performed_date ?? test.performed_date ?? riyadhTodayIso(),
+      /*
+       * تاريخ التنفيذ لا يُخمَّن. كان هنا `?? riyadhTodayIso()`، ولا حاسبة من التسع ترسل
+       * الحقل، فكان كل اختبار يُختم بيوم *إدخال البيانات* بلا أن يكتبه أحد — ثم يُطبع تحت
+       * DATE TESTED ويُبنى عليه حكم المعايرة. اختبار قرص تحميل نُفِّذ في الموقع وأُدخل بعد
+       * يومين كان يحمل تاريخًا خاطئًا بيومين، بلا أثر يميّزه عن تاريخ كتبه إنسان.
+       *
+       * الآن يبقى فارغًا حتى يُسجَّل من «تاريخ التنفيذ» في صفحة الاختبار، وبوابة الشهادة
+       * تطلبه صراحةً. الفراغ يُقال، والتخمين لا يُقال.
+       */
+      performed_date: input.performed_date ?? test.performed_date ?? null,
       status,
     })
     .eq("id", input.testId);
