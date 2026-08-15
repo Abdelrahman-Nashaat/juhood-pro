@@ -62,7 +62,7 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
           <div className="flex flex-col gap-1.5 sm:max-w-md">
             <Label>المواصفة</Label>
             <Select value={std} onValueChange={setStd} disabled={readOnly}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger>
               <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -71,7 +71,7 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-medium text-navy">الكبريتات الذائبة (SO₄)</p>
               <Select value={sulMode} onValueChange={(v) => setSulMode(v as "direct" | "c1580")} disabled={readOnly}>
-                <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="طريقة إدخال الكبريتات الذائبة" className="h-8 w-40"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="direct">إدخال % مباشر</SelectItem><SelectItem value="c1580">حساب C1580</SelectItem></SelectContent>
               </Select>
             </div>
@@ -95,7 +95,7 @@ export function ChemicalCalculator({ testId, standard, standards, initialRaw, re
               <div className="flex flex-col gap-1.5">
                 <Label className="text-xs">الوسط</Label>
                 <Select value={phMedium} onValueChange={(v) => setPhMedium(v as "water" | "cacl2")} disabled={readOnly}>
-                  <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="الوسط" className="w-28"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="water">ماء</SelectItem><SelectItem value="cacl2">CaCl₂</SelectItem></SelectContent>
                 </Select>
               </div>

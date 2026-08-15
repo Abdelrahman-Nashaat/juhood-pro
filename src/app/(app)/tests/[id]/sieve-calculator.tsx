@@ -122,14 +122,14 @@ export function SieveCalculator({
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
               <Select value={std} onValueChange={setStd} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger>
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>الوضع</Label>
               <Select value={mode} onValueChange={(v) => setMode(v as "soil" | "aggregate")} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="الوضع"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="soil">تربة (USCS)</SelectItem>
                   <SelectItem value="aggregate">ركام (معامل النعومة)</SelectItem>

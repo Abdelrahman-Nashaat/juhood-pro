@@ -454,28 +454,28 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
-              <Select value={std} onValueChange={setStd} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent></Select>
+              <Select value={std} onValueChange={setStd} disabled={readOnly}><SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger><SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent></Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>شكل الصفيحة</Label>
-              <Select value={shape} onValueChange={(v) => setShape(v as "circular" | "square")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="circular">دائرية</SelectItem><SelectItem value="square">مربعة</SelectItem></SelectContent></Select>
+              <Select value={shape} onValueChange={(v) => setShape(v as "circular" | "square")} disabled={readOnly}><SelectTrigger aria-label="شكل الصفيحة"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="circular">دائرية</SelectItem><SelectItem value="square">مربعة</SelectItem></SelectContent></Select>
             </div>
             <NumField label="مقاس الصفيحة (m)" value={g.plate_size_m} onChange={(v) => set("plate_size_m", v)} readOnly={readOnly} />
             <div className="flex flex-col gap-1.5">
               <Label>نوع التربة (للتصحيح)</Label>
-              <Select value={soil} onValueChange={(v) => setSoil(v as "cohesionless" | "cohesive")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="cohesionless">غير متماسكة (رمل)</SelectItem><SelectItem value="cohesive">متماسكة (طين)</SelectItem></SelectContent></Select>
+              <Select value={soil} onValueChange={(v) => setSoil(v as "cohesionless" | "cohesive")} disabled={readOnly}><SelectTrigger aria-label="نوع التربة (للتصحيح)"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="cohesionless">غير متماسكة (رمل)</SelectItem><SelectItem value="cohesive">متماسكة (طين)</SelectItem></SelectContent></Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>الإجراء</Label>
-              <Select value={procedure} onValueChange={(v) => setProcedure(v as "slow" | "quick")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="quick">سريع</SelectItem><SelectItem value="slow">بطيء (حمل مثبّت)</SelectItem></SelectContent></Select>
+              <Select value={procedure} onValueChange={(v) => setProcedure(v as "slow" | "quick")} disabled={readOnly}><SelectTrigger aria-label="الإجراء"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="quick">سريع</SelectItem><SelectItem value="slow">بطيء (حمل مثبّت)</SelectItem></SelectContent></Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>عدد مقاييس الهبوط</Label>
-              <Select value={gaugeCount} onValueChange={setGaugeCount} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["1", "2", "3", "4"].map((n) => <SelectItem key={n} value={n}>{n === "1" ? "مقياس واحد (متوسط جاهز)" : `${n} مقاييس`}</SelectItem>)}</SelectContent></Select>
+              <Select value={gaugeCount} onValueChange={setGaugeCount} disabled={readOnly}><SelectTrigger aria-label="عدد مقاييس الهبوط"><SelectValue /></SelectTrigger><SelectContent>{["1", "2", "3", "4"].map((n) => <SelectItem key={n} value={n}>{n === "1" ? "مقياس واحد (متوسط جاهز)" : `${n} مقاييس`}</SelectItem>)}</SelectContent></Select>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>طريقة إدخال الحمل</Label>
-              <Select value={loadMode} onValueChange={(v) => setLoadMode(v as "pressure" | "load" | "ring")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pressure">ضغط الجاك (MPa) + معايرة</SelectItem><SelectItem value="load">حمل مباشر (kN)</SelectItem><SelectItem value="ring">قراءة حلقة / خلية تحميل</SelectItem></SelectContent></Select>
+              <Select value={loadMode} onValueChange={(v) => setLoadMode(v as "pressure" | "load" | "ring")} disabled={readOnly}><SelectTrigger aria-label="طريقة إدخال الحمل"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="pressure">ضغط الجاك (MPa) + معايرة</SelectItem><SelectItem value="load">حمل مباشر (kN)</SelectItem><SelectItem value="ring">قراءة حلقة / خلية تحميل</SelectItem></SelectContent></Select>
             </div>
             {loadMode === "ring" && (
               <>
@@ -496,7 +496,7 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
             <NumField label="الهبوط المسموح (مم)" value={g.design_settlement_mm} onChange={(v) => set("design_settlement_mm", v)} readOnly={readOnly} />
             <div className="flex flex-col gap-1.5">
               <Label>طريقة q_ult</Label>
-              <Select value={ultMethod} onValueChange={(v) => setUltMethod(v as "settlement_criterion" | "manual")} disabled={readOnly}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="settlement_criterion">معيار الهبوط (0.1·المقاس)</SelectItem><SelectItem value="manual">يدوي (مماس مزدوج / log-log)</SelectItem></SelectContent></Select>
+              <Select value={ultMethod} onValueChange={(v) => setUltMethod(v as "settlement_criterion" | "manual")} disabled={readOnly}><SelectTrigger aria-label="طريقة q_ult"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="settlement_criterion">معيار الهبوط (0.1·المقاس)</SelectItem><SelectItem value="manual">يدوي (مماس مزدوج / log-log)</SelectItem></SelectContent></Select>
             </div>
             {ultMethod === "settlement_criterion" ? (
               <NumField label="نسبة هبوط الانهيار" value={g.failure_settlement_fraction} onChange={(v) => set("failure_settlement_fraction", v)} readOnly={readOnly} />
@@ -585,7 +585,7 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
                         <tr key={i} className="border-b border-border/50">
                           <td className="p-1.5">
                             <Select value={r.type} onValueChange={(v) => upd({ type: v as FootingRow["type"] })} disabled={readOnly}>
-                              <SelectTrigger className="min-w-[120px]"><SelectValue /></SelectTrigger>
+                              <SelectTrigger aria-label="نوع الأساس" className="min-w-[120px]"><SelectValue /></SelectTrigger>
                               <SelectContent>
                                 {(["isolated", "strip", "raft"] as const).map((t) => <SelectItem key={t} value={t}>{FOOTING_TYPE_AR[t]}</SelectItem>)}
                               </SelectContent>

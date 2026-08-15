@@ -83,7 +83,7 @@ export function SampleEditDialog({
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>نوع العينة</Label>
             <Select value={type} onValueChange={(v) => setType(v as SampleType)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="نوع العينة"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(SAMPLE_TYPE_AR) as SampleType[]).map((t) => (
                   <SelectItem key={t} value={t}>{SAMPLE_TYPE_AR[t]}</SelectItem>

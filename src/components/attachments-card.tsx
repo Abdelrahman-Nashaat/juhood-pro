@@ -100,7 +100,7 @@ export function AttachmentsCard({
           <div className="flex min-w-40 flex-col gap-1.5">
             <span className="text-xs text-muted-foreground">نوع المستند</span>
             <Select value={docType} onValueChange={setDocType}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="نوع المستند"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(DOC_TYPE_AR).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
               </SelectContent>

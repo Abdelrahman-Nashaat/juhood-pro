@@ -102,7 +102,7 @@ export function EmployeeForm({
           <div className="flex flex-col gap-1.5">
             <Label>الدور</Label>
             <Select value={role} onValueChange={(v) => setRole(v as AppRole)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="الدور"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(ROLE_LABELS_AR) as AppRole[]).map((r) => (
                   <SelectItem key={r} value={r}>{ROLE_LABELS_AR[r]}</SelectItem>
@@ -125,7 +125,7 @@ export function EmployeeForm({
             <div className="flex flex-col gap-1.5">
               <Label>الحالة</Label>
               <Select value={active ? "active" : "inactive"} onValueChange={(v) => setActive(v === "active")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="الحالة"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="active">نشط</SelectItem>
                   <SelectItem value="inactive">معطّل</SelectItem>

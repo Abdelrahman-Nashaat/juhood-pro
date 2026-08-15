@@ -96,7 +96,7 @@ export function MoistureCalculator({
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة والطريقة</Label>
               <Select value={std} onValueChange={(v) => { setStd(v); setMethod(v.includes("(A)") ? "A" : "B"); }} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة والطريقة"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
                 </SelectContent>

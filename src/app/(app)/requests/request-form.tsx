@@ -102,7 +102,7 @@ export function RequestForm({
                 setProjectId("");
               }}
             >
-              <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
+              <SelectTrigger aria-label="العميل"><SelectValue placeholder="اختر العميل" /></SelectTrigger>
               <SelectContent>
                 {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
               </SelectContent>
@@ -112,7 +112,7 @@ export function RequestForm({
           <div className="flex flex-col gap-1.5">
             <Label>المشروع</Label>
             <Select value={projectId} onValueChange={setProjectId} disabled={!clientId || clientProjects.length === 0}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="المشروع">
                 <SelectValue placeholder={!clientId ? "اختر العميل أولًا" : clientProjects.length ? "بدون مشروع" : "لا مشاريع لهذا العميل"} />
               </SelectTrigger>
               <SelectContent>
@@ -132,7 +132,7 @@ export function RequestForm({
           <div className="flex flex-col gap-1.5">
             <Label>نوع الخدمة</Label>
             <Select value={requestType} onValueChange={setRequestType}>
-              <SelectTrigger><SelectValue placeholder="اختر النوع" /></SelectTrigger>
+              <SelectTrigger aria-label="نوع الخدمة"><SelectValue placeholder="اختر النوع" /></SelectTrigger>
               <SelectContent>
                 {REQUEST_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
               </SelectContent>
@@ -142,7 +142,7 @@ export function RequestForm({
           <div className="flex flex-col gap-1.5">
             <Label>الأولوية</Label>
             <Select value={priority} onValueChange={(v) => setPriority(v as RequestPriority)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="الأولوية"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(REQUEST_PRIORITY_AR) as RequestPriority[]).map((p) => (
                   <SelectItem key={p} value={p}>{REQUEST_PRIORITY_AR[p]}</SelectItem>
@@ -164,7 +164,7 @@ export function RequestForm({
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>الموظف المسؤول</Label>
             <Select value={assignedTo} onValueChange={setAssignedTo}>
-              <SelectTrigger><SelectValue placeholder="بدون إسناد" /></SelectTrigger>
+              <SelectTrigger aria-label="الموظف المسؤول"><SelectValue placeholder="بدون إسناد" /></SelectTrigger>
               <SelectContent>
                 {employees.map((e) => <SelectItem key={e.id} value={e.id}>{e.label}</SelectItem>)}
               </SelectContent>

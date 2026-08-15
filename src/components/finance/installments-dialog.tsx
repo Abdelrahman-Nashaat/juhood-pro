@@ -82,7 +82,7 @@ export function InstallmentsDialog({
           <div className="flex flex-col gap-1.5">
             <Label>التكرار</Label>
             <Select value={frequency} onValueChange={(v) => setFrequency(v as "monthly" | "biweekly")}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="التكرار"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="monthly">شهري</SelectItem>
                 <SelectItem value="biweekly">كل أسبوعين</SelectItem>

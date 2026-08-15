@@ -63,7 +63,7 @@ export function FinanceReports({
         <CardHeader className="flex-row items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2"><Landmark className="h-5 w-5 text-gold-600" /> ملخص إقرار ضريبة القيمة المضافة</CardTitle>
           <Select value={preset} onValueChange={(v) => router.push(`/finance/reports?period=${v}`)}>
-            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="فترة إقرار ضريبة القيمة المضافة" className="w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(PRESET_AR) as PeriodPreset[]).map((p) => (
                 <SelectItem key={p} value={p}>{PRESET_AR[p]}</SelectItem>

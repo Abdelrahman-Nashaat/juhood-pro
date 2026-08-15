@@ -113,7 +113,7 @@ export function AtterbergCalculator({
           <div className="flex flex-col gap-1.5 sm:max-w-md">
             <Label>المواصفة والطريقة</Label>
             <Select value={std} onValueChange={setStd} disabled={readOnly}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="المواصفة والطريقة"><SelectValue /></SelectTrigger>
               <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>

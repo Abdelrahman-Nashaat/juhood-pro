@@ -130,7 +130,7 @@ export function ProctorCalculator({
             <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
               <Label>المواصفة والطريقة</Label>
               <Select value={std} onValueChange={applyStandard} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة والطريقة"><SelectValue /></SelectTrigger>
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>

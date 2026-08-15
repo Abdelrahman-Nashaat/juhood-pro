@@ -105,7 +105,7 @@ export function EquipmentForm({
           <div className="flex flex-col gap-1.5">
             <Label>الفئة</Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="الفئة"><SelectValue /></SelectTrigger>
               <SelectContent>{Object.entries(EQUIPMENT_CATEGORY_AR).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -117,7 +117,7 @@ export function EquipmentForm({
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label>حالة الجهاز</Label>
               <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="حالة الجهاز"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(EQUIPMENT_STATUS_AR).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                 </SelectContent>
@@ -178,7 +178,7 @@ export function CalibrationForm({ equipmentId }: { equipmentId: string }) {
           <div className="flex flex-col gap-1.5">
             <Label>النتيجة</Label>
             <Select value={result} onValueChange={setResult}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="النتيجة"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="pass">ناجحة</SelectItem>
                 <SelectItem value="conditional">مشروطة</SelectItem>

@@ -97,7 +97,7 @@ export function CbrCalculator({ testId, standard, standards, initialRaw, readOnl
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
               <Select value={std} onValueChange={setStd} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger>
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -124,7 +124,7 @@ export function CbrCalculator({ testId, standard, standards, initialRaw, readOnl
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs">طريقة إدخال الحمل</Label>
               <Select value={loadMode} onValueChange={(v) => setLoadMode(v as "load" | "ring")} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="طريقة إدخال الحمل"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="load">حمل مباشر (kN)</SelectItem>
                   <SelectItem value="ring">قراءة حلقة القياس (أقسام)</SelectItem>

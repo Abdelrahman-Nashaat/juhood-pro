@@ -124,7 +124,7 @@ export function InvoiceFormDialog({
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <Label>العميل</Label>
               <Select value={client} onValueChange={setClient}>
-                <SelectTrigger><SelectValue placeholder="اختر العميل" /></SelectTrigger>
+                <SelectTrigger aria-label="العميل"><SelectValue placeholder="اختر العميل" /></SelectTrigger>
                 <SelectContent>
                   {clients.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
@@ -134,7 +134,7 @@ export function InvoiceFormDialog({
           <div className="flex flex-col gap-1.5">
             <Label>نوع الفاتورة</Label>
             <Select value={invoiceType} onValueChange={(v) => setInvoiceType(v as "standard" | "simplified")}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="نوع الفاتورة"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="standard">ضريبية (منشأة B2B)</SelectItem>
                 <SelectItem value="simplified">مبسطة (فرد B2C)</SelectItem>
@@ -153,7 +153,7 @@ export function InvoiceFormDialog({
             <div className="flex flex-col gap-1.5">
               <Label>ربط بطلب (اختياري)</Label>
               <Select value={requestId} onValueChange={setRequestId}>
-                <SelectTrigger><SelectValue placeholder="بدون" /></SelectTrigger>
+                <SelectTrigger aria-label="ربط بطلب (اختياري)"><SelectValue placeholder="بدون" /></SelectTrigger>
                 <SelectContent>
                   {requests.map((r) => <SelectItem key={r.id} value={r.id}>{r.serial} — {r.title ?? "طلب"}</SelectItem>)}
                 </SelectContent>

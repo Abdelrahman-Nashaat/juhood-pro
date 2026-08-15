@@ -374,7 +374,7 @@ function NoteDialog({ invoice, items }: { invoice: Inv; items: Item[] }) {
             <div className="flex flex-col gap-1.5">
               <Label>نوع الإشعار</Label>
               <Select value={noteType} onValueChange={(v) => setNoteType(v as "credit" | "debit")}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="نوع الإشعار"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="credit">دائن (381) — تخفيض/إلغاء</SelectItem>
                   <SelectItem value="debit">مدين (383) — زيادة</SelectItem>

@@ -122,7 +122,7 @@ export function BoreholeForm({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="project_id">المشروع *</Label>
             <Select value={projectId} onValueChange={setProjectId} disabled={!!fixedProjectId || mode === "edit"}>
-              <SelectTrigger id="project_id"><SelectValue placeholder="اختر المشروع" /></SelectTrigger>
+              <SelectTrigger aria-label="المشروع" id="project_id"><SelectValue placeholder="اختر المشروع" /></SelectTrigger>
               <SelectContent>
                 {projects.map((p) => (
                   <SelectItem key={p.id} value={p.id}>

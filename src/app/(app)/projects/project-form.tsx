@@ -116,7 +116,7 @@ export function ProjectForm({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="client_id">العميل *</Label>
             <Select value={clientId} onValueChange={setClientId} disabled={!!fixedClientId || mode === "edit"}>
-              <SelectTrigger id="client_id">
+              <SelectTrigger aria-label="العميل" id="client_id">
                 <SelectValue placeholder="اختر العميل" />
               </SelectTrigger>
               <SelectContent>
@@ -138,7 +138,7 @@ export function ProjectForm({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="status">حالة المشروع</Label>
             <Select value={status} onValueChange={(v) => setStatus(v as ProjectStatus)}>
-              <SelectTrigger id="status">
+              <SelectTrigger aria-label="حالة المشروع" id="status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

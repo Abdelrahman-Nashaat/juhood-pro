@@ -110,7 +110,7 @@ export function ClientForm({ mode = "create", client, trigger, open: openProp, o
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="client_type">نوع العميل</Label>
             <Select value={type} onValueChange={(v) => setType(v as ClientType)}>
-              <SelectTrigger id="client_type">
+              <SelectTrigger aria-label="نوع العميل" id="client_type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

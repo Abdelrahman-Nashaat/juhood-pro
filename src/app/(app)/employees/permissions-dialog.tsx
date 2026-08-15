@@ -88,7 +88,7 @@ export function PermissionsDialog({
                         </p>
                       </div>
                       <Select value={st} onValueChange={(v) => change(p.key, v as PermState)} disabled={pending}>
-                        <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label={`حالة الصلاحية: ${p.description}`} className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="inherit">افتراضي ({isDefault ? "مسموح" : "ممنوع"})</SelectItem>
                           <SelectItem value="allow">سماح</SelectItem>

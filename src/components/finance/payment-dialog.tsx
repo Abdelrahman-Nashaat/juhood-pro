@@ -65,7 +65,7 @@ export function PaymentDialog({
             <div className="flex flex-col gap-1.5">
               <Label>الفاتورة</Label>
               <Select value={invoiceId} onValueChange={setInvoiceId}>
-                <SelectTrigger><SelectValue placeholder="اختر الفاتورة" /></SelectTrigger>
+                <SelectTrigger aria-label="الفاتورة"><SelectValue placeholder="اختر الفاتورة" /></SelectTrigger>
                 <SelectContent>
                   {invoices.map((i) => (
                     <SelectItem key={i.id} value={i.id}>{i.invoice_number} — {formatSAR(i.total)}</SelectItem>
@@ -81,7 +81,7 @@ export function PaymentDialog({
           <div className="flex flex-col gap-1.5">
             <Label>طريقة الدفع</Label>
             <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="طريقة الدفع"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {(Object.keys(PAYMENT_METHOD_AR) as PaymentMethod[]).map((m) => (
                   <SelectItem key={m} value={m}>{PAYMENT_METHOD_AR[m]}</SelectItem>

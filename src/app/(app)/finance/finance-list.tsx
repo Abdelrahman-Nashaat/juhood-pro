@@ -83,7 +83,7 @@ export function FinanceList({
               <Input placeholder="بحث برقم الفاتورة أو اسم العميل" value={q} onChange={(e) => setQ(e.target.value)} className="pe-9" />
             </div>
             <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="تصفية حسب حالة الفاتورة" className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">كل الحالات</SelectItem>
                 {(Object.keys(INVOICE_STATUS_AR) as InvoiceStatus[]).map((s) => (
@@ -92,7 +92,7 @@ export function FinanceList({
               </SelectContent>
             </Select>
             <Select value={zatca} onValueChange={setZatca}>
-              <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="تصفية حسب حالة فوترة الزكاة" className="w-52"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">كل حالات الزكاة</SelectItem>
                 {Object.keys(ZATCA_STATUS_AR).map((s) => (

@@ -208,7 +208,7 @@ export function FieldDensityCalculator({
             <div className="flex flex-col gap-1.5">
               <Label>المواصفة</Label>
               <Select value={std} onValueChange={(v) => { setStd(v); setMethod(v.includes("D6938") ? "nuclear" : "sand_cone"); }} disabled={readOnly}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="المواصفة"><SelectValue /></SelectTrigger>
                 <SelectContent>{standards.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -285,7 +285,7 @@ export function FieldDensityCalculator({
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <Label className="text-xs">اربط باختبار بروكتور معتمد (تُجمَّد القيم)</Label>
                 <Select value={proctorId || "manual"} onValueChange={(v) => setProctorId(v === "manual" ? "" : v)} disabled={readOnly}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="اربط باختبار بروكتور معتمد (تُجمَّد القيم)"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="manual">إدخال يدوي</SelectItem>
                     {proctorRefs.map((p) => <SelectItem key={p.id} value={p.id}>{p.label} — MDD {p.mdd}{p.omc != null ? ` / OMC ${p.omc}%` : ""}</SelectItem>)}
