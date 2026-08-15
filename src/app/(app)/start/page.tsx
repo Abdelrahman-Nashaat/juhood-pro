@@ -207,7 +207,7 @@ function TryItYourself() {
                 </p>
                 <p className="mt-1 text-sm leading-7 text-muted-foreground">{s.body}</p>
                 {s.href && (
-                  <Link href={s.href} className="mt-1.5 inline-block text-sm font-medium text-gold-600 hover:underline">
+                  <Link href={s.href} className="mt-1 inline-block py-1 text-sm font-medium text-gold-600 hover:underline">
                     {s.hrefLabel} ←
                   </Link>
                 )}
@@ -260,7 +260,7 @@ function WhatWeNeed() {
               سجلّ الأجهزة الحالي بيانات عرض بتواريخ معايرة غير حقيقية. النظام يمنع إصدار أي
               شهادة بجهاز منتهي المعايرة — وهذه حماية لا تعمل إلا بأرقام أجهزتكم الصحيحة.
             </p>
-            <Link href="/equipment" className="mt-1.5 inline-block text-sm font-medium text-gold-600 hover:underline">
+            <Link href="/equipment" className="mt-1 inline-block py-1 text-sm font-medium text-gold-600 hover:underline">
               سجلّ الأجهزة والمعايرة ←
             </Link>
           </div>

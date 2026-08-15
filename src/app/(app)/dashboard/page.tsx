@@ -182,7 +182,7 @@ export default async function DashboardPage() {
         <Card className="lg:col-span-2 min-w-0">
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 className="font-display text-base font-bold text-navy">أحدث الطلبات</h2>
-            <Link href="/requests" className="text-sm text-gold-600 hover:underline">عرض الكل</Link>
+            <Link href="/requests" className="-my-1 inline-block py-1 text-sm text-gold-600 hover:underline">عرض الكل</Link>
           </div>
           <Table>
             <TableHeader>
@@ -220,7 +220,7 @@ export default async function DashboardPage() {
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-navy">
               <Activity className="h-4 w-4 text-gold-600" /> آخر الأنشطة
             </h2>
-            {canAudit && <Link href="/audit" className="text-sm text-gold-600 hover:underline">سجل التدقيق</Link>}
+            {canAudit && <Link href="/audit" className="-my-1 inline-block py-1 text-sm text-gold-600 hover:underline">سجل التدقيق</Link>}
           </div>
           <ul className="divide-y divide-border/60 px-5 py-2">
             {audit.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">لا نشاط بعد.</li>}
@@ -230,7 +230,9 @@ export default async function DashboardPage() {
               return (
                 <li key={a.id} className="py-2.5 text-sm">
                   <p className="text-navy">
-                    {href ? <Link href={href} className="hover:text-gold-600 hover:underline">{line}</Link> : line}
+                    {/* ‏`py-1`: كان ارتفاع الرابط ١٩px — دون ٢٤ في WCAG 2.5.8، ولا ينطبق استثناء
+                        ‏«داخل جملة» لأنه وحده في سطره ولا نصّ غيره يحدّ ارتفاعه. */}
+                    {href ? <Link href={href} className="-my-1 inline-block py-1 hover:text-gold-600 hover:underline">{line}</Link> : line}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {actorName(a.actor_id)} · {timeAgoAr(a.created_at)}

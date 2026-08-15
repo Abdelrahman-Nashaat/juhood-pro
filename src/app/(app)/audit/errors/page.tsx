@@ -142,7 +142,7 @@ export default async function SystemErrorsPage({
               href={process.env.UPTIME_STATUS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-block text-[11px] font-medium text-gold-600 hover:underline"
+              className="mt-1.5 inline-block py-1.5 text-[11px] font-medium text-gold-600 hover:underline"
             >
               صفحة الحالة الخارجية (تعمل حتى لو سقط هذا الموقع) ←
             </a>
