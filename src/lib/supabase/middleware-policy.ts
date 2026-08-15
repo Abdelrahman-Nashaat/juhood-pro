@@ -37,6 +37,23 @@ export const skipsAuth = (pathname: string) => matches(NO_AUTH_NEEDED, pathname)
 export const hasAuthCookie = (names: string[]) =>
   names.some((n) => n.startsWith("sb-") && n.includes("-auth-token"));
 
+/**
+ * ‏يبني `fetch` يقطع الاتصال بعد `ms` بدل أن ينتظره. مفصول هنا ليُختبَر: قراءة كود
+ * `@supabase/ssr` تُثبت أن الدالة تصل إلى عميل المصادقة (يُنشر `options.global`، ويُمرَّر
+ * `settings.global.fetch` إلى `_initSupabaseAuthClient`) — لكنها لا تُثبت أن القطع يقع.
+ */
+export function fetchWithTimeout(ms: number, impl: typeof fetch = fetch): typeof fetch {
+  return (input, init) => {
+    const timeout = AbortSignal.timeout(ms);
+    // ‏`AbortSignal.any` حديثة؛ إن غابت عن زمن التشغيل نُبقي المهلة — فهي الضمانة —
+    // ‏ونتنازل عن إشارة المنادي، لا العكس.
+    const signal = init?.signal && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([init.signal, timeout])
+      : timeout;
+    return impl(input, { ...init, signal });
+  };
+}
+
 /** ‏ثلاث حالات لا اثنتان: مستخدم، أو مجهول يقينًا، أو **لم نستطع أن نعرف**. */
 export type AuthState = "user" | "anonymous" | "unknown";
 
@@ -48,6 +65,10 @@ export type Decision =
 /**
  * ‏`unknown` على مسار محميّ يُعامَل معاملة المجهول: نغلق لا نفتح. وعلى `/login` نمرّ،
  * وإلّا دارت إعادة التوجيه على نفسها حين يتعذّر التحقّق.
+ *
+ * ⚠️ فمخرج `unknown` و`anonymous` **واحدٌ اليوم** عمدًا؛ الحالتان محفوظتان منفصلتين لأن
+ * الفرق بينهما حقيقي (لا جلسة ≠ لم نستطع القراءة) وقد نريد لاحقًا صفحةً تقول «خدمة
+ * الدخول متعثّرة، أعد المحاولة» بدل شاشة دخول توحي بأن الجلسة انتهت. لا تُدمجا اختصارًا.
  */
 export function decide(state: AuthState, pathname: string): Decision {
   if (state === "user") {

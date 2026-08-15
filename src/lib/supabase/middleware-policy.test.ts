@@ -1,5 +1,36 @@
 import { describe, it, expect } from "vitest";
-import { decide, hasAuthCookie, isPublic, skipsAuth } from "./middleware-policy";
+import { decide, fetchWithTimeout, hasAuthCookie, isPublic, skipsAuth } from "./middleware-policy";
+
+/** ‏نداء لا يردّ أبدًا — يرفض عند القطع وحده، كخادم متعثّر تمامًا. */
+const neverResponds: typeof fetch = (_input, init) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+  });
+
+describe("fetchWithTimeout", () => {
+  it("‏يقطع الاتصال بعد المهلة بدل أن ينتظره — هذا ما يمنع الـ504", async () => {
+    let seen: AbortSignal | undefined;
+    const f = fetchWithTimeout(20, (input, init) => {
+      seen = init?.signal ?? undefined;
+      return neverResponds(input, init);
+    });
+    await expect(f("https://example.invalid")).rejects.toThrow();
+    expect(seen?.aborted).toBe(true);
+  });
+
+  it("‏يمرّر الطلب كما هو حين يردّ الخادم في الوقت", async () => {
+    const f = fetchWithTimeout(1_000, async () => new Response("ok"));
+    await expect((await f("https://example.invalid")).text()).resolves.toBe("ok");
+  });
+
+  it("‏لا يبتلع إشارة المنادي: القطع من أيّ الجهتين يقطع", async () => {
+    const caller = new AbortController();
+    const f = fetchWithTimeout(60_000, neverResponds);
+    const p = f("https://example.invalid", { signal: caller.signal });
+    caller.abort(new Error("ألغاه المنادي"));
+    await expect(p).rejects.toThrow("ألغاه المنادي");
+  });
+});
 
 describe("skipsAuth", () => {
   it("‏يُعفي المسارات التي لا تحتاج مستخدمًا من نداء الشبكة", () => {

@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNextPath } from "@/lib/auth/next-path";
-import { decide, hasAuthCookie, skipsAuth, type AuthState } from "./middleware-policy";
+import {
+  decide, fetchWithTimeout, hasAuthCookie, skipsAuth, type AuthState,
+} from "./middleware-policy";
 import type { Database } from "./database.types";
 
 /**
@@ -10,17 +12,7 @@ import type { Database } from "./database.types";
  * المستخدم شاشة دخول بدل جدار البوّابة.
  */
 const AUTH_TIMEOUT_MS = 4_000;
-
-/** ‏يقطع الاتصال نفسه لا انتظاره فحسب — وإلّا بقي المقبس معلّقًا بعد انقضاء المهلة. */
-const fetchWithTimeout: typeof fetch = (input, init) => {
-  const timeout = AbortSignal.timeout(AUTH_TIMEOUT_MS);
-  // ‏`AbortSignal.any` حديثة؛ إن غابت عن زمن التشغيل نُبقي المهلة — فهي الضمانة —
-  // ‏ونتنازل عن إشارة المنادي، لا العكس.
-  const signal = init?.signal && typeof AbortSignal.any === "function"
-    ? AbortSignal.any([init.signal, timeout])
-    : timeout;
-  return fetch(input, { ...init, signal });
-};
+const timedFetch = fetchWithTimeout(AUTH_TIMEOUT_MS);
 
 /**
  * Refreshes the Supabase auth session and gates access. See `middleware-policy.ts`
@@ -43,7 +35,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      global: { fetch: fetchWithTimeout },
+      global: { fetch: timedFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll();
