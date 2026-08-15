@@ -75,8 +75,10 @@ export function CertificateDocument({
             <div className="leading-tight">
               <p className="font-display text-lg font-bold text-navy">{company.name_ar ?? "شركة جهود برو المحدودة"}</p>
               <p className="text-xs text-muted-foreground">{company.name_en ?? "Juhood Pro Company Limited"}</p>
+              {/* ‏لا رقم افتراضيّ: القيمة المكتوبة سابقًا كانت هاتف المختبر القديم، ورقمٌ خاطئ
+                  ‏على شهادة معتمدة أسوأ من غيابه — الشهادة تحمل الرمز والرقم المرجعيّ للتحقّق. */}
               <p className="mt-1 text-[11px] text-muted-foreground">
-                {company.phone ?? "+966 55 929 9897"} · {company.web ?? "www.jpro.sa"} · الدمام
+                {[company.phone, company.web ?? "www.jpro.sa", "الدمام"].filter(Boolean).join(" · ")}
               </p>
             </div>
           </div>

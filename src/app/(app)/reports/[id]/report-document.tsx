@@ -62,7 +62,8 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                   </div>
                 </div>
                 <div className="text-end text-[11px] text-muted-foreground">
-                  <p>{co.phone ?? "+966 55 929 9897"}</p>
+                  {/* ‏بلا بديل مكتوب: البديل القديم كان هاتفًا سابقًا للمختبر. */}
+                  {co.phone && <p>{co.phone}</p>}
                   <p dir="ltr">{co.website ?? "jpro.sa"}</p>
                   <p>{co.address ?? "الدمام، السعودية"}</p>
                 </div>

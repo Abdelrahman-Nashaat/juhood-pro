@@ -117,7 +117,8 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
 
       {/* Footer */}
       <div className="mt-6 border-t border-border pt-3 text-center text-[10px] text-muted-foreground">
-        <p>{seller?.phone ?? "+966 55 929 9897"} · {seller?.website ?? "jpro.sa"} · {seller?.email ?? ""}</p>
+        {/* ‏عرضٌ فقط — لا يمسّ حقول الفاتورة الضريبية. والبديل المكتوب سابقًا كان الهاتف القديم. */}
+        <p>{[seller?.phone, seller?.website ?? "jpro.sa", seller?.email].filter(Boolean).join(" · ")}</p>
         <p>{seller?.address ?? "الدمام، المملكة العربية السعودية"}</p>
       </div>
     </div>
