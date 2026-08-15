@@ -73,7 +73,12 @@ body {
   /* The RTL mobile nav drawer is a fixed `right-0` panel parked off-screen with translate-x-full;
      on a phone that off-screen panel would otherwise expand the layout viewport and let the page
      scroll sideways (KPI cards clipped at the right edge). Clip it here — tables that genuinely
-     need horizontal scroll carry their own overflow-x-auto wrapper, so nothing real is hidden. */
+     need horizontal scroll carry their own overflow-x-auto wrapper, so nothing real is hidden.
+
+     ⚠️ This line hides the *visual* half only. It does nothing about focus or the accessibility
+     tree, and for months the parked drawer stayed tabbable: the first Tab on every page landed on
+     a link nobody could see. That half is fixed in `app-shell.tsx` with `visibility: hidden`.
+     Clipping overflow is not the same as removing something from the page. */
   overflow-x: hidden;
 }
 

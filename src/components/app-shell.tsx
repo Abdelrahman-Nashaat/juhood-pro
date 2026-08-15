@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   LayoutDashboard,
@@ -70,6 +70,39 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  /*
+   * ‏الدرج المغلق على الهاتف كان يبتلع التركيز.
+   *
+   * ‏كان يُركن خارج الشاشة بـ`translate-x-full` وحده، فيبقى في شجرة الوصول وفي ترتيب
+   * ‏التبويب: **أول ضغطة Tab على أي صفحة تهبط على رابط لا يراه أحد**، وقارئ الشاشة يقرأ
+   * ‏سبعة عشر رابطًا قبل المحتوى. و`overflow-x: hidden` في `globals.css` كان يخفي العرَض
+   * ‏البصريّ وحده فبدا الأمر مُصلَحًا. العلاج `visibility: hidden`: يُخرجه من الشجرة ومن
+   * ‏ترتيب التبويب معًا، وينتقل انتقالًا مُتقطّعًا في نهاية الحركة فيبقى الانزلاق كما هو.
+   *
+   * ‏ولأنه صار درجًا حقيقيًّا: Escape يغلقه، والتركيز يدخله عند الفتح ويعود إلى زرّه عند
+   * ‏الإغلاق — وإلا وقف مستخدم لوحة المفاتيح داخل قائمة لا سبيل للخروج منها.
+   */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    // ‏تُنسَخ العقدتان الآن لا في التنظيف: وقتَ التنظيف يكون الدرج قد أُغلق وقد تتغيّر المراجع.
+    const aside = asideRef.current;
+    const toggle = toggleRef.current;
+    aside?.querySelector<HTMLElement>("a,button")?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // ‏لا يُسترجع التركيز إلا إن كان داخل الدرج فعلًا: إغلاقه بالنقر على الخلفية بالفأرة
+      // ‏بينما التركيز في مكان آخر لا يُفترض أن يقفز بالمستخدم إلى الزرّ.
+      const inside = aside && document.activeElement && aside.contains(document.activeElement);
+      if (inside || document.activeElement === document.body) toggle?.focus();
+    };
+  }, [open]);
 
   const items = NAV.filter(
     (i) =>
@@ -89,8 +122,11 @@ export default function AppShell({
     <div className="flex min-h-screen bg-background">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 right-0 z-40 w-64 transform bg-navy text-white transition-transform lg:static lg:translate-x-0 print:hidden ${
-          open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
+        ref={asideRef}
+        id="app-nav"
+        aria-label="القائمة الرئيسية"
+        className={`fixed inset-y-0 right-0 z-40 w-64 transform bg-navy text-white transition-[transform,visibility] lg:static lg:visible lg:translate-x-0 print:hidden ${
+          open ? "visible translate-x-0" : "invisible translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
@@ -153,9 +189,12 @@ export default function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between gap-4 border-b border-navy/10 bg-white px-4 lg:px-6 print:hidden">
           <button
+            ref={toggleRef}
             className="rounded-lg p-2 text-navy hover:bg-navy/5 lg:hidden"
-            onClick={() => setOpen(true)}
-            aria-label="القائمة"
+            onClick={() => setOpen((v) => !v)}
+            aria-label={open ? "إغلاق القائمة" : "فتح القائمة"}
+            aria-expanded={open}
+            aria-controls="app-nav"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
