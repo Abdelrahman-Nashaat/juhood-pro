@@ -18,10 +18,15 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
+        {/*
+          ‏الحشوة الرأسية ليست زينة: بلا `py` كان ارتفاع الرابط ١٦px — أقلّ من الحدّ الأدنى
+          ‏٢٤×٢٤ في WCAG 2.5.8، وهو رابط «رجوع» يضغطه فنّيّ بإبهامه في الموقع. و`-mx-1`
+          ‏يُبقي المحاذاة البصرية كما هي رغم اتّساع منطقة اللمس.
+        */}
         {backHref && (
           <Link
             href={backHref}
-            className="mb-1 inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-navy"
+            className="-mx-1 mb-1 inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground transition hover:text-navy"
           >
             <ChevronRight className="h-3.5 w-3.5" />
             {backLabel ?? "رجوع"}

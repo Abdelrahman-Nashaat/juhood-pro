@@ -46,10 +46,12 @@ export function PerformedDateField({ testId, value, readOnly }: {
             <button
               type="button"
               onClick={() => { setDraft(value ?? riyadhTodayIso()); setEditing(true); }}
-              className="rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-navy"
+              /* ‏كان ٢٢×٢٢ — دون الحدّ الأدنى ٢٤×٢٤ في WCAG 2.5.8. والزرّ يفتح الحقل الذي
+                 ‏يمنع غيابُه إصدارَ الشهادة، فتفويت الضغطة يوقف الشغل كلّه. */
+              className="rounded p-2 text-muted-foreground transition hover:bg-muted hover:text-navy"
               aria-label="تعديل تاريخ التنفيذ"
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <Pencil className="h-4 w-4" />
             </button>
           )}
         </span>

@@ -103,7 +103,11 @@ export default async function BoreholesPage({
             {boreholes?.map((b) => (
               <TableRow key={b.id}>
                 <TableCell className="font-mono text-xs">
-                  <Link href={`/boreholes/${b.id}`} className="text-navy hover:text-gold-600">{b.code}</Link>
+                  {/*
+                    ‏`whitespace-nowrap`: في عمود ضيّق على الهاتف كان «BH-01» يلتفّ فيصير عرض
+                    ‏الرابط ٢٠px — دون ٢٤ في WCAG 2.5.8، ورمزُ الجسّة لا يُقرأ ملتفًّا أصلًا.
+                  */}
+                  <Link href={`/boreholes/${b.id}`} className="inline-block whitespace-nowrap py-1 text-navy hover:text-gold-600">{b.code}</Link>
                 </TableCell>
                 <TableCell className="text-sm">
                   {b.projects ? (
