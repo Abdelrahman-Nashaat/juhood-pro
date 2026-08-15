@@ -22,8 +22,13 @@
  *   received from the server.» Measured on production, not theorised: typing the bare domain
  *   sends you to `/login?next=%2F`, and one tap on the owner's own button then lands on the
  *   error boundary — the single likeliest way anyone opens this app was the one path that
- *   broke (`app_errors` ref 26NP-FHFN). Dropping `/` here restores the intended landing:
- *   quick sign-in goes to `/start`, password sign-in to `/dashboard`.
+ *   broke (`app_errors` refs JA5L-VW2M / Z642-ZZ4P, his own account). Dropping `/` here
+ *   restores the intended landing: quick sign-in goes to `/start`, password to `/dashboard`.
+ *
+ *   The boundary of that claim, measured after the fix rather than assumed: a destination that
+ *   renders and *then* redirects is fine — `next=/audit/errors` for a technician lands cleanly
+ *   on `/dashboard`. What broke was the redirect **stub** specifically: a page that does no work
+ *   at all and whose whole body is a `redirect`. So this is one entry, not a class of them.
  *
 
  * No `server-only` import: this is pure string logic shared by the middleware (which may
