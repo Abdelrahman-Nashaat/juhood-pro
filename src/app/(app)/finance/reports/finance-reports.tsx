@@ -50,7 +50,7 @@ export function FinanceReports({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/finance" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><ArrowRight className="h-5 w-5" /></Link>
+          <Link href="/finance" aria-label="رجوع إلى المالية" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><ArrowRight className="h-5 w-5" /></Link>
           <div>
             <h1 className="font-display text-2xl font-bold text-navy">التقارير المالية</h1>
             <p className="text-sm text-muted-foreground">ملخص ضريبة القيمة المضافة وأعمار الذمم المدينة — أدوات استرشادية للمحاسب.</p>

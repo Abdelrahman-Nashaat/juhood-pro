@@ -196,9 +196,9 @@ export function StrataEditor({
                   {canManage && (
                     <div className="flex items-center gap-1">
                       <button type="button" onClick={() => setEditing(s)} aria-label={`تعديل الطبقة ${s.depth_from}-${s.depth_to}`}
-                        className="text-muted-foreground hover:text-navy"><Pencil className="h-4 w-4" /></button>
+                        className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-navy"><Pencil className="h-4 w-4" /></button>
                       <button type="button" onClick={() => onDelete(s.id)} disabled={pending} aria-label={`حذف الطبقة ${s.depth_from}-${s.depth_to}`}
-                        className="text-muted-foreground hover:text-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
+                        className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
                     </div>
                   )}
                 </TableCell>

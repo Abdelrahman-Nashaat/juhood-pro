@@ -90,7 +90,7 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <Link href={`/boreholes/${id}`} className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
+        <Link href={`/boreholes/${id}`} className="-my-1.5 inline-flex items-center gap-1.5 py-1.5 text-sm text-navy hover:text-gold-600">
           <ArrowRight className="h-4 w-4" /> رجوع للجسّة
         </Link>
         <PrintButton />

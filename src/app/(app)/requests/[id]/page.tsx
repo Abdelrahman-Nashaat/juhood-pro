@@ -121,8 +121,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           <CardHeader><CardTitle>تفاصيل الطلب</CardTitle></CardHeader>
           <CardContent className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             <Info label="الرقم التسلسلي" value={request.serial} mono />
-            <Info label="العميل" node={client ? <Link href={`/clients/${client.id}`} className="text-navy hover:text-gold-600">{client.name_ar}</Link> : "—"} />
-            <Info label="المشروع" node={project ? <Link href={`/clients/${client?.id ?? ""}`} className="text-navy">{project.name_ar} ({project.code})</Link> : "—"} />
+            <Info label="العميل" node={client ? <Link href={`/clients/${client.id}`} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600">{client.name_ar}</Link> : "—"} />
+            <Info label="المشروع" node={project ? <Link href={`/projects/${project.id}`} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600">{project.name_ar} ({project.code})</Link> : "—"} />
             <Info label="نوع الخدمة" value={request.request_type} />
             <Info label="الأولوية" node={<Badge tone={PRIORITY_TONE[request.priority]}>{REQUEST_PRIORITY_AR[request.priority]}</Badge>} />
             <Info label="الحالة" node={<Badge tone={REQUEST_STATUS_TONE[request.status]}>{REQUEST_STATUS_AR[request.status]}</Badge>} />
@@ -163,7 +163,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                 {samples?.map((s) => (
                   <TableRow key={s.id}>
                     <TableCell className="font-mono text-xs">
-                      <Link href={`/samples/${s.id}`} className="text-navy hover:text-gold-600">{s.code}</Link>
+                      <Link href={`/samples/${s.id}`} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600">{s.code}</Link>
                     </TableCell>
                     <TableCell className="text-sm">{SAMPLE_TYPE_AR[s.sample_type]}</TableCell>
                     <TableCell><Badge tone="neutral">{SAMPLE_STATUS_AR[s.status]}</Badge></TableCell>
@@ -186,7 +186,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Link href={`/certificates/${cert.id}`} className="font-mono text-sm font-semibold text-navy hover:text-gold-600">
+                  <Link href={`/certificates/${cert.id}`} className="-my-1.5 inline-block py-1.5 font-mono text-sm font-semibold text-navy hover:text-gold-600">
                     {cert.cert_number}
                   </Link>
                   <Badge tone={CERTIFICATE_STATUS_TONE[cert.status]}>{CERTIFICATE_STATUS_AR[cert.status]}</Badge>

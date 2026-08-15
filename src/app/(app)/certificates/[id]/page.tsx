@@ -57,7 +57,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <Link
           href="/certificates"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-navy"
+          className="-my-1.5 inline-flex items-center gap-1 py-1.5 text-xs text-muted-foreground transition hover:text-navy"
         >
           <ChevronRight className="h-3.5 w-3.5" /> كل الشهادات
         </Link>

@@ -139,7 +139,7 @@ export function AtterbergCalculator({
                         <td className="p-1.5"><CellNum label="وعاء M_c" row={i + 1} value={r.m_c} onChange={(v) => upd({ m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
                         <td className="p-1.5"><CellNum label="وعاء+رطب" row={i + 1} value={r.m_cws} onChange={(v) => upd({ m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
                         <td className="p-1.5"><CellNum label="وعاء+جاف" row={i + 1} value={r.m_cs} onChange={(v) => upd({ m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
-                        <td className="p-1.5 text-center">{!readOnly && llRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد السيولة ${i + 1}`} onClick={() => setLlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                        <td className="p-1.5 text-center">{!readOnly && llRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد السيولة ${i + 1}`} onClick={() => setLlRows((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
                       </tr>
                     );
                   })}
@@ -169,7 +169,7 @@ export function AtterbergCalculator({
                         <td className="p-1.5"><CellNum label="وعاء M_c" row={i + 1} value={r.m_c} onChange={(v) => upd({ m_c: v })} disabled={readOnly} invalid={partial && r.m_c.trim() === ""} /></td>
                         <td className="p-1.5"><CellNum label="وعاء+رطب" row={i + 1} value={r.m_cws} onChange={(v) => upd({ m_cws: v })} disabled={readOnly} invalid={partial && r.m_cws.trim() === ""} /></td>
                         <td className="p-1.5"><CellNum label="وعاء+جاف" row={i + 1} value={r.m_cs} onChange={(v) => upd({ m_cs: v })} disabled={readOnly} invalid={partial && r.m_cs.trim() === ""} /></td>
-                        <td className="p-1.5 text-center">{!readOnly && plRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد اللدونة ${i + 1}`} onClick={() => setPlRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                        <td className="p-1.5 text-center">{!readOnly && plRows.length > 1 && <button type="button" aria-label={`حذف تجربة حد اللدونة ${i + 1}`} onClick={() => setPlRows((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
                       </tr>
                     );
                   })}

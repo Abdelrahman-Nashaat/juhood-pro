@@ -343,7 +343,7 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
                   ))
                 )}
                 <td className="p-1.5 font-mono text-xs font-semibold text-navy" dir="ltr">{meanOf(r, iv)}</td>
-                <td className="p-1.5 text-center">{!readOnly && list.length > minRows && <button type="button" aria-label={`حذف مرحلة ${i + 1}`} onClick={() => setList((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                <td className="p-1.5 text-center">{!readOnly && list.length > minRows && <button type="button" aria-label={`حذف مرحلة ${i + 1}`} onClick={() => setList((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
               </tr>
             );
           })}
@@ -394,7 +394,7 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
                       </td>
                     ))}
                     <td className="p-1.5 font-mono text-xs text-muted-foreground" dir="ltr">{avg}</td>
-                    <td className="p-1.5 text-center">{!readOnly && <button type="button" aria-label={`حذف قراءة ${i + 1}`} onClick={() => setList((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                    <td className="p-1.5 text-center">{!readOnly && <button type="button" aria-label={`حذف قراءة ${i + 1}`} onClick={() => setList((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
                   </tr>
                 );
               })}
@@ -605,7 +605,7 @@ export function PlateLoadCalculator({ testId, standard, standards, initialRaw, r
                           <td className="p-1.5 text-xs font-semibold">
                             {res?.safe == null ? "—" : res.safe ? <span className="text-green-700">آمن ✓</span> : <span className="text-red-700">غير آمن ✗</span>}
                           </td>
-                          <td className="p-1.5 text-center">{!readOnly && footRows.length > 1 && <button type="button" aria-label={`حذف صف القاعدة ${i + 1}`} onClick={() => setFootRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
+                          <td className="p-1.5 text-center">{!readOnly && footRows.length > 1 && <button type="button" aria-label={`حذف صف القاعدة ${i + 1}`} onClick={() => setFootRows((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>}</td>
                         </tr>
                       );
                     })}

@@ -159,7 +159,7 @@ export function SieveCalculator({
                       <td className="p-1.5"><CellNum label="الوزن المحتجز (g)" row={i + 1} value={r.mass_retained_g} onChange={(v) => setRow(i, { mass_retained_g: v })} disabled={readOnly} invalid={partial && r.mass_retained_g.trim() === ""} /></td>
                       <td className="p-1.5 text-center">
                         {!readOnly && rows.length > 2 && (
-                          <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label={`حذف منخل الصف ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => removeRow(i)} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive" aria-label={`حذف منخل الصف ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
                         )}
                       </td>
                     </tr>
@@ -200,7 +200,7 @@ export function SieveCalculator({
                           <td className="p-1.5"><CellNum label="فتحة المواصفة (mm)" row={i + 1} value={r.opening_mm} onChange={(v) => upd({ opening_mm: v })} disabled={readOnly} invalid={partial && r.opening_mm.trim() === ""} /></td>
                           <td className="p-1.5"><CellNum label="أدنى % مار" row={i + 1} value={r.min_passing} onChange={(v) => upd({ min_passing: v })} disabled={readOnly} invalid={partial && r.min_passing.trim() === "" && r.max_passing.trim() === ""} /></td>
                           <td className="p-1.5"><CellNum label="أقصى % مار" row={i + 1} value={r.max_passing} onChange={(v) => upd({ max_passing: v })} disabled={readOnly} invalid={partial && r.max_passing.trim() === "" && r.min_passing.trim() === ""} /></td>
-                          <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة المواصفة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>}</td>
+                          <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة المواصفة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>}</td>
                         </tr>
                       );
                     })}

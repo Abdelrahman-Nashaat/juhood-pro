@@ -142,7 +142,7 @@ export default async function AuditPage({
                     <TableCell className="text-sm">{AUDIT_ENTITY_AR[r.entity_type] ?? r.entity_type}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {href ? (
-                        <Link href={href} className="text-navy hover:text-gold-600 hover:underline">{r.entity_id?.slice(0, 8)}…</Link>
+                        <Link href={href} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600 hover:underline">{r.entity_id?.slice(0, 8)}…</Link>
                       ) : (
                         <span className="text-muted-foreground">{r.entity_id ? `${r.entity_id.slice(0, 8)}…` : "—"}</span>
                       )}

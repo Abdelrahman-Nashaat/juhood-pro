@@ -246,7 +246,7 @@ export default async function SystemErrorsPage({
                   <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground" dir="ltr">{r.deployment ?? "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-left">
                     <div className="flex items-center justify-end gap-2">
-                      <Link href={`/audit/errors?fp=${r.fingerprint}&state=all`} className="text-xs text-navy underline hover:text-gold-600">
+                      <Link href={`/audit/errors?fp=${r.fingerprint}&state=all`} className="-my-1.5 inline-block py-1.5 text-xs text-navy underline hover:text-gold-600">
                         المجموعة
                       </Link>
                       {r.acknowledged_at ? (

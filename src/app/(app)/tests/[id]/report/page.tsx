@@ -83,7 +83,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   return (
     <div>
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <Link href={`/tests/${id}`} className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
+        <Link href={`/tests/${id}`} className="-my-1.5 inline-flex items-center gap-1.5 py-1.5 text-sm text-navy hover:text-gold-600">
           <ArrowRight className="h-4 w-4" /> رجوع للاختبار
         </Link>
         <div className="flex items-center gap-2">

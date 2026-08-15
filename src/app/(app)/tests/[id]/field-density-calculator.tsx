@@ -233,7 +233,7 @@ export function FieldDensityCalculator({
                       <div className="flex items-center justify-center gap-1.5">
                         نقطة {p.point_no || i + 1}
                         {!readOnly && points.length > 1 && (
-                          <button type="button" aria-label={`حذف النقطة ${p.point_no || i + 1}`} onClick={() => setPoints((ps) => ps.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-destructive">
+                          <button type="button" aria-label={`حذف النقطة ${p.point_no || i + 1}`} onClick={() => setPoints((ps) => ps.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive">
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}

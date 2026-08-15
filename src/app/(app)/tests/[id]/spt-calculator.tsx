@@ -257,7 +257,7 @@ export function SptCalculator({
                       </td>
                       <td className="p-1.5 text-center">
                         {!readOnly && rows.length > 1 && (
-                          <button type="button" onClick={() => removeRow(i)} className="text-muted-foreground hover:text-destructive" aria-label={`حذف الفترة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => removeRow(i)} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive" aria-label={`حذف الفترة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>
                         )}
                       </td>
                     </tr>

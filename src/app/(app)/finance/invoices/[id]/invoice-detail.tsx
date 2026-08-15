@@ -67,7 +67,7 @@ export function InvoiceDetail({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link href="/finance" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><ArrowRight className="h-5 w-5" /></Link>
+          <Link href="/finance" aria-label="رجوع إلى المالية" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"><ArrowRight className="h-5 w-5" /></Link>
           <div>
             <h1 className="flex items-center gap-2 font-display text-xl font-bold text-navy">
               {invoice.invoice_number ?? "مسودة فاتورة"}

@@ -285,11 +285,11 @@ function SortableBlock({ block, onChange, onRemove, tests, boreholes, reportId }
     <div ref={setNodeRef} style={style} className="rounded-lg border border-border bg-white">
       <div className="flex items-center justify-between border-b border-border bg-muted/50 px-2 py-1.5">
         <div className="flex items-center gap-2">
-          <button {...attributes} {...listeners} className="cursor-grab text-muted-foreground hover:text-navy" aria-label="سحب"><GripVertical className="h-4 w-4" /></button>
+          <button {...attributes} {...listeners} className="inline-flex h-7 w-7 items-center justify-center rounded cursor-grab text-muted-foreground hover:text-navy" aria-label="سحب"><GripVertical className="h-4 w-4" /></button>
           <span className="text-xs font-semibold text-navy">{def?.labelAr ?? block.type}</span>
           <span className={`rounded px-1 py-0.5 text-[9px] ${blockClass(block.type) === "computed" ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"}`}>{blockClass(block.type) === "computed" ? "محسوب — مقفل" : "حر"}</span>
         </div>
-        <button onClick={onRemove} className="text-red-500 hover:text-red-700" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
+        <button onClick={onRemove} className="inline-flex h-7 w-7 items-center justify-center rounded text-red-500 hover:text-red-700" aria-label="حذف"><Trash2 className="h-4 w-4" /></button>
       </div>
       <div className="p-3">
         <BlockEditor block={block} onChange={onChange} tests={tests} boreholes={boreholes} reportId={reportId} />

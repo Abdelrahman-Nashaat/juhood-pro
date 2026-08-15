@@ -204,7 +204,7 @@ export default async function SampleDetailPage({ params }: { params: Promise<{ i
             label="العميل"
             value={
               client ? (
-                <Link href={`/clients/${client.id}`} className="text-navy hover:text-gold-600">{client.name_ar}</Link>
+                <Link href={`/clients/${client.id}`} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600">{client.name_ar}</Link>
               ) : (
                 "—"
               )
@@ -215,7 +215,7 @@ export default async function SampleDetailPage({ params }: { params: Promise<{ i
             label="المشروع"
             value={
               sample.projects ? (
-                <Link href={`/projects/${sample.projects.id}`} className="text-navy hover:text-gold-600">
+                <Link href={`/projects/${sample.projects.id}`} className="-my-1.5 inline-block py-1.5 text-navy hover:text-gold-600">
                   {sample.projects.name_ar}
                 </Link>
               ) : (
@@ -228,7 +228,7 @@ export default async function SampleDetailPage({ params }: { params: Promise<{ i
             label="الجسّة"
             value={
               sample.boreholes ? (
-                <Link href={`/boreholes/${sample.boreholes.id}`} className="font-mono text-navy hover:text-gold-600">
+                <Link href={`/boreholes/${sample.boreholes.id}`} className="-my-1.5 inline-block py-1.5 font-mono text-navy hover:text-gold-600">
                   {sample.boreholes.code}
                 </Link>
               ) : (
@@ -241,7 +241,7 @@ export default async function SampleDetailPage({ params }: { params: Promise<{ i
             label="الطلب"
             value={
               sample.service_requests ? (
-                <Link href={`/requests/${sample.service_requests.id}`} className="font-mono text-navy hover:text-gold-600">
+                <Link href={`/requests/${sample.service_requests.id}`} className="-my-1.5 inline-block py-1.5 font-mono text-navy hover:text-gold-600">
                   {sample.service_requests.serial}
                 </Link>
               ) : (
@@ -276,7 +276,7 @@ export default async function SampleDetailPage({ params }: { params: Promise<{ i
             {tests?.map((t) => (
               <TableRow key={t.id}>
                 <TableCell>
-                  <Link href={`/tests/${t.id}`} className="font-medium text-navy hover:text-gold-600">
+                  <Link href={`/tests/${t.id}`} className="-my-1.5 inline-block py-1.5 font-medium text-navy hover:text-gold-600">
                     {TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}
                   </Link>
                 </TableCell>
