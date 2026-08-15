@@ -8,25 +8,123 @@
  *
  * ١. **أهداف اللمس دون ٢٤×٢٤** (WCAG 2.5.8). الحدّ ٢٤ لا ٤٤: الأخير إرشاد AAA
  *    وتفضيل، والأول إخفاق. وُجد منها زرّ ٢٢×٢٢ يفتح تاريخ التنفيذ — والتاريخ الغائب
- *    يمنع إصدار الشهادة — ورابط جسّة انهار عرضه إلى ٢٠px لأن الرمز التفّ في عمود ضيّق.
- *    ⚠️ استثناء «داخل جملة» في المعيار لا ينطبق على رابط وحده في سطره: لا نصّ غيره
- *    يحدّ ارتفاعه. لا تُسكِت النتيجة بهذه الحجّة.
+ *    يمنع إصدار الشهادة — وستة عشر زرّ حذف صفٍّ ١٦×١٦ داخل حاسبات الفحص، يجاور بعضُها
+ *    بعضًا في جدول يملؤه فنّيّ بإبهامه في الموقع.
+ *    ⚠️ استثناء «داخل جملة» في المعيار **يُقاس هنا ولا يُدّعى**: يُعفى الرابط إن كان في
+ *    أبيه نصٌّ آخر يحدّ سطره فعلًا (أبٌ flex/grid صفُّ عناصر لا جملة، فلا إعفاء).
  *
  * ٢. **عناصر تحكّم بلا اسم مقروء** (WCAG 4.1.2). كانت ٤٧ من ٥٨ منتقيًا بلا اسم،
  *    يعلنها قارئ الشاشة «combobox» فحسب — وكلّها على نماذج تُقرِّر ما يُكتب في شهادة.
  *
- * تُشغَّل بعد كل تغيير يمسّ تخطيطًا أو نموذجًا. الصمت = نظافة: لا تطبع إلا ما يخالف.
- * والمسارات أدناه هي ما يمشيه الناس فعلًا؛ زِد عليها متى ظهر مسار جديد.
+ * **لماذا لا تكفي القوائم — الدرس الذي استدعى إعادة كتابة هذه الأداة (2026-08-16):**
+ * النسخة الأولى مشت ١٥ مسار قائمة وخرجت نظيفة، فبدا أن إصلاح الـ٤٧ منتقيًا مُتحقَّق منه.
+ * لم يكن. من ٤٧ منتقيًا سُمّيت في `a9ad1c4`، **اثنان فقط** يظهران على صفحة قائمة
+ * (مرشِّحا `/finance`)؛ و**أربعون** منها داخل حاسبات `/tests/{id}` — ولا يُعرض منها في
+ * الصفحة الواحدة إلا حاسبة نوع الفحص وحده — والباقي خلف حوارات لا تُفتح إلا بضغطة.
+ * فالكنسة «النظيفة» لم تكن تمرّ على ٩٦٪ ممّا أُصلح. لذلك صارت تمشي ثلاث طبقات:
+ *
+ *   القوائم  →  صفحة تفصيل حيّة من كل قائمة (ومن `/tests` **واحدة لكل نوع فحص**،
+ *               فتُغطّى الحاسبات الثماني)  →  الحوار الرئيسي في كل محطة.
+ *
+ * وتطبع في آخرها عدد المحطات والحوارات و**العناصر المفحوصة فعلًا**: الصمت وحده يكذب،
+ * أمّا «٣٠٠ عنصرًا في ٤٠ محطة بلا مخالفة» فيقول ما فُحص. راجع الرقم إن هبط فجأة.
+ *
+ * **مصائد وقعتُ فيها، مكتوبة لئلّا تتكرّر:**
+ * - `getBoundingClientRect().width === 0` ليس فحص ظهور: الدرج الجانبي مخفيّ بـ
+ *   `visibility: hidden` ويحتفظ بمستطيله كاملًا (٢٥٦px). الفحص الصحيح `checkVisibility`.
+ * - حوارات Radix تُركَّب في `body` خارج `<main>` — فالنطاق `main, [role=dialog]`.
+ * - الضغط مقصور على أزرار الإنشاء (`… جديد` / `إضافة …`)، ومحظور صراحةً على كل ما
+ *   يغيّر حالة (حذف، اعتماد، إصدار، طباعة…). هذه أداة قراءة تعمل على الإنتاج.
+ *
+ * تُشغَّل بعد كل تغيير يمسّ تخطيطًا أو نموذجًا. لا تطبع إلا ما يخالف + سطر تغطية.
  */
 import { chromium } from "playwright";
 
 const BASE = process.argv[2] ?? "https://juhood-pro.vercel.app";
 
-const ROUTES = [
-  "/dashboard", "/tests", "/samples", "/boreholes", "/equipment", "/requests",
-  "/clients", "/projects", "/finance", "/certificates", "/reports", "/employees",
-  "/settings", "/audit/errors", "/start",
+/** كل صفحة ثابتة يفتحها موظّف فعلًا — لا ما كان يسهل تثبيته. */
+const STATIC_ROUTES = [
+  "/dashboard", "/tests", "/samples", "/samples/labels", "/boreholes",
+  "/equipment", "/requests", "/clients", "/projects", "/finance",
+  "/finance/reports", "/certificates", "/reports", "/reports/new",
+  "/employees", "/settings", "/audit", "/audit/errors", "/archive", "/start",
 ];
+
+/**
+ * من أي قائمة نلتقط معرّفًا حيًّا. `perLabel` يعني: خذ صفحة لكل نصّ رابط مختلف —
+ * على `/tests` النصّ هو اسم نوع الفحص، فتُغطّى الحاسبات الثماني بدل واحدة.
+ * `then` مسارات فرعية تُبنى على المعرّف نفسه.
+ */
+const DETAIL_SOURCES = [
+  { list: "/tests", prefix: "/tests/", perLabel: true, then: ["/report"] },
+  { list: "/certificates", prefix: "/certificates/" },
+  { list: "/finance", prefix: "/finance/invoices/" },
+  { list: "/reports", prefix: "/reports/", then: ["/edit"] },
+  { list: "/samples", prefix: "/samples/" },
+  { list: "/boreholes", prefix: "/boreholes/", then: ["/log"] },
+  { list: "/clients", prefix: "/clients/" },
+  { list: "/projects", prefix: "/projects/" },
+  { list: "/requests", prefix: "/requests/" },
+  { list: "/equipment", prefix: "/equipment/" },
+];
+
+/** يُضغط. */
+const OPENS_FORM = /(?:جديد|جديدة)$|^إضافة/;
+/** لا يُضغط أبدًا — الأداة تقرأ ولا تغيّر، وهي تعمل على الإنتاج. */
+const CHANGES_STATE = /حذف|إلغاء|اعتماد|إصدار|رفض|تعطيل|أرشفة|طباعة|تصدير|إرسال|سحب|حفظ|تأكيد/;
+
+/** يُنفَّذ داخل الصفحة. مفكوك عن Node: لا يرى شيئًا من الأعلى. */
+const AUDIT = () => {
+  const SEL = "a, button, [role=button], [role=combobox], [role=switch], [role=tab]";
+  const seen = new Set();
+  const tiny = [];
+  const nameless = [];
+  let checked = 0;
+
+  for (const el of document.querySelectorAll(`main :is(${SEL}), [role=dialog] :is(${SEL})`)) {
+    // ‏الظهور لا يُستدلّ عليه من المستطيل: visibility:hidden يبقي المستطيل كاملًا
+    const visible = typeof el.checkVisibility === "function"
+      ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })
+      : el.offsetParent !== null;
+    if (!visible) continue;
+
+    const box = el.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
+    checked++;
+
+    const labelledBy = (el.getAttribute("aria-labelledby") || "")
+      .split(/\s+/).filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent?.trim() || "")
+      .join(" ").trim();
+    const name = (el.textContent || "").trim()
+      || el.getAttribute("aria-label")?.trim()
+      || labelledBy
+      || el.getAttribute("title")?.trim()
+      || el.querySelector("img[alt]")?.getAttribute("alt")?.trim()
+      || "";
+
+    const key = `${el.tagName}|${el.className}|${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    // ‏استثناء «داخل جملة» في 2.5.8، مقيسًا لا مُدّعى: الرابط يُعفى إن كان في أبيه نصٌّ
+    // ‏آخر يحدّ سطره فعلًا. أبٌ flex/grid ليس جملة — فيه أشقّاء لا كلمات، فلا إعفاء.
+    // ‏(هذا ما يعفي «صفحة العينات» داخل فقرة، ولا يعفي «المجموعة» في صفّ أزرار.)
+    const parent = el.parentElement;
+    const pd = parent ? getComputedStyle(parent).display : "";
+    const inSentence = !!parent
+      && !pd.includes("flex") && !pd.includes("grid")
+      && (parent.textContent || "").replace(el.textContent || "", "").trim().length > 0;
+
+    // ‏هامش نصف بكسل: عنصر مقاسه ٢٤ بالضبط قد يقيسه المتصفّح 23.99 بسبب الحدود
+    // ‏والتقريب الفرعيّ. الإبلاغ عنه ضجيج لا إخفاق — والحدّ نفسه ٢٤ لا أقلّ منه.
+    if (!inSentence && (box.width < 23.5 || box.height < 23.5)) {
+      tiny.push(`${el.tagName} «${(name || "?").slice(0, 24)}» ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    if (!name) nameless.push(`${el.tagName}.${String(el.className).slice(0, 44)}`);
+  }
+  return { tiny, nameless, checked };
+};
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({
@@ -42,30 +140,84 @@ await page.getByRole("button", { name: /^م\. حمزة/ }).click();
 await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000 });
 
 let findings = 0;
-for (const route of ROUTES) {
-  await page.goto(BASE + route, { waitUntil: "networkidle" });
-  const r = await page.evaluate(() => {
-    const tiny = [], nameless = [];
-    for (const el of document.querySelectorAll("main a, main button, main [role=button], main [role=combobox]")) {
-      const box = el.getBoundingClientRect();
-      if (box.width === 0) continue;
-      const label = (el.textContent || "").trim() || el.getAttribute("aria-label") || el.getAttribute("title");
-      if (box.width < 24 || box.height < 24) {
-        tiny.push(`${el.tagName} «${(label || "?").slice(0, 24)}» ${Math.round(box.width)}×${Math.round(box.height)}`);
-      }
-      if (!label) nameless.push(String(el.className).slice(0, 44));
-    }
-    return { tiny: [...new Set(tiny)], nameless: [...new Set(nameless)] };
-  });
-  if (r.tiny.length || r.nameless.length) {
-    findings += r.tiny.length + r.nameless.length;
-    console.log(`\n${route}`);
-    r.tiny.forEach((t) => console.log(`  هدف صغير: ${t}`));
-    r.nameless.forEach((n) => console.log(`  بلا اسم:  ${n}`));
+let checked = 0;
+let dialogs = 0;
+const report = (where, r) => {
+  checked += r.checked;
+  if (!r.tiny.length && !r.nameless.length) return;
+  findings += r.tiny.length + r.nameless.length;
+  console.log(`\n${where}`);
+  r.tiny.forEach((t) => console.log(`  هدف صغير: ${t}`));
+  r.nameless.forEach((n) => console.log(`  بلا اسم:  ${n}`));
+};
+
+/** يفتح الحوار الرئيسي إن وُجد، ويكنس داخله، ثم يغلقه. لا يضغط ما يغيّر حالة. */
+async function probeDialog(where) {
+  const names = await page.$$eval("main button", (els) =>
+    els.map((e) => (e.textContent || "").trim()).filter(Boolean));
+  const target = names.find((n) => OPENS_FORM.test(n) && !CHANGES_STATE.test(n));
+  if (!target) return;
+  try {
+    await page.getByRole("button", { name: target, exact: true }).first().click({ timeout: 5_000 });
+    await page.waitForSelector("[role=dialog]", { timeout: 5_000 });
+    dialogs++;
+    report(`${where} → حوار «${target}»`, await page.evaluate(AUDIT));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 5_000 });
+  } catch {
+    /* ‏لا حوار خلف الزر، أو لم يُغلق بـEscape — الثانية عيب حقيقي يظهر في مشية يدوية */
   }
 }
 
-console.log(findings === 0 ? "\n✔ لا مخالفات في المسارات المفحوصة." : `\n✗ ${findings} مخالفة.`);
+async function visit(route) {
+  try {
+    await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 45_000 });
+    report(route, await page.evaluate(AUDIT));
+    await probeDialog(route);
+  } catch (e) {
+    findings++;
+    console.log(`\n${route}\n  تعذّرت الزيارة: ${String(e).split("\n")[0]}`);
+  }
+}
+
+// ‏١. القوائم والصفحات الثابتة
+for (const route of STATIC_ROUTES) await visit(route);
+
+// ‏٢. صفحات التفصيل — بمعرّفات حيّة تُلتقط من القوائم نفسها
+const details = [];
+for (const src of DETAIL_SOURCES) {
+  await page.goto(BASE + src.list, { waitUntil: "networkidle", timeout: 45_000 });
+  const links = await page.$$eval(
+    `main a[href^="${src.prefix}"]`,
+    (els, prefix) => els
+      .map((e) => ({ href: new URL(e.href).pathname, label: (e.textContent || "").trim() }))
+      .filter((l) => l.href !== prefix.replace(/\/$/, "") && l.href.length > prefix.length),
+    src.prefix,
+  );
+  const picked = [];
+  const labels = new Set();
+  for (const l of links) {
+    if (src.perLabel) {
+      if (labels.has(l.label)) continue;
+      labels.add(l.label);
+    }
+    picked.push(l.href);
+    if (!src.perLabel) break;
+  }
+  if (!picked.length) console.log(`\n${src.list}\n  لا صفوف — التفصيل غير مفحوص من هنا.`);
+  for (const href of picked) {
+    details.push(href);
+    for (const suffix of src.then ?? []) details.push(href + suffix);
+  }
+}
+for (const route of details) await visit(route);
+
+const stops = STATIC_ROUTES.length + details.length;
+console.log(
+  findings === 0
+    ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا مفحوصًا · لا مخالفات.`
+    : `\n✗ ${findings} مخالفة — من ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا.`,
+);
 if (crashes.length) console.log("انهيارات:", [...new Set(crashes)].join(" | "));
 await browser.close();
 process.exit(findings === 0 && crashes.length === 0 ? 0 : 1);
