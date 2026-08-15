@@ -16,7 +16,16 @@
  * - control characters — `\n`, `\t` and friends get stripped mid-URL by browsers, which
  *   turns `/\tevil` back into something that was never validated.
  * - `/login` and `/preview` — not attacks, just loops and no-ops.
+ * - `/` — **not a destination.** `src/app/page.tsx` is a stub whose whole body is
+ *   `redirect("/dashboard")`, so honouring `/` makes a server action redirect to a page that
+ *   redirects again, and the client router answers that with «An unexpected response was
+ *   received from the server.» Measured on production, not theorised: typing the bare domain
+ *   sends you to `/login?next=%2F`, and one tap on the owner's own button then lands on the
+ *   error boundary — the single likeliest way anyone opens this app was the one path that
+ *   broke (`app_errors` ref 26NP-FHFN). Dropping `/` here restores the intended landing:
+ *   quick sign-in goes to `/start`, password sign-in to `/dashboard`.
  *
+
  * No `server-only` import: this is pure string logic shared by the middleware (which may
  * run on the edge), a server action and a client component — and it is exactly the kind
  * of thing that must be unit tested rather than eyeballed.
@@ -35,6 +44,7 @@ export function safeNextPath(raw: string | null | undefined): string | null {
   if (/[\u0000-\u001F\u007F]/.test(value)) return null;
 
   const path = value.split(/[?#]/)[0];
+  if (path === "/") return null;
   if (DISALLOWED_PREFIXES.some((p) => path === p || path.startsWith(p + "/"))) return null;
 
   return value;

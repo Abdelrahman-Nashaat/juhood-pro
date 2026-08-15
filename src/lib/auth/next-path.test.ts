@@ -49,6 +49,21 @@ describe("safeNextPath — البوّابة بين رابط الوارد وإع�
     expect(safeNextPath("/loginless")).toBe("/loginless");
   });
 
+  /**
+   * انحدار مُقاس على الإنتاج لا افتراض: كتابة اسم الموقع المجرّد تُنتج `/login?next=%2F`،
+   * فتُعيد نقرةُ الدخول السريع التوجيهَ إلى `/` — وهي صفحة كلّ جسدها `redirect("/dashboard")`.
+   * إعادةُ توجيهٍ إلى إعادة توجيه من داخل إجراء خادم يردّها موجّه العميل خطأً ظاهرًا للمستخدم
+   * («An unexpected response was received from the server.» — سجلّ الأخطاء 26NP-FHFN).
+   * الجذر ليس وجهة: إسقاطه هنا يُعيد الهبوط المقصود إلى /start.
+   */
+  it("يرفض الجذر — ليس وجهةً بل جسر إعادة توجيه", () => {
+    expect(safeNextPath("/")).toBeNull();
+    expect(safeNextPath("/?x=1")).toBeNull();
+    expect(safeNextPath("/#top")).toBeNull();
+    // ‏ولا يجرف معه ما يبدأ بشرطة مائلة ثم شيء.
+    expect(safeNextPath("/dashboard")).toBe("/dashboard");
+  });
+
   it("يتعامل مع الفارغ والمعدوم بلا استثناء", () => {
     expect(safeNextPath(null)).toBeNull();
     expect(safeNextPath(undefined)).toBeNull();

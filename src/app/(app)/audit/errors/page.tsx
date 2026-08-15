@@ -132,6 +132,21 @@ export default async function SystemErrorsPage({
           ) : (
             <p className="text-sm text-muted-foreground">لا فحص بعد — أول نبضة خلال ٥ دقائق</p>
           )}
+          {/*
+            الشاهد الثاني، خارج المبنى كلّه: مراقب مستقلّ يسأل نفس المسار ويُرسل بريدًا وقت
+            التوقّف. هذه البطاقة تُقرأ من داخل النظام — فإن سقط النظام لم تُقرأ أصلًا، ولذلك
+            يستحقّ رابطُ صفحةٍ لا تعتمد عليه مكانًا هنا. يختفي الرابط بلا متغيّر البيئة.
+          */}
+          {process.env.UPTIME_STATUS_URL && (
+            <a
+              href={process.env.UPTIME_STATUS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-block text-[11px] font-medium text-gold-600 hover:underline"
+            >
+              صفحة الحالة الخارجية (تعمل حتى لو سقط هذا الموقع) ←
+            </a>
+          )}
         </CardContent></Card>
       </div>
 

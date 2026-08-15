@@ -13,6 +13,32 @@ test.describe("الدخول والتنقّل", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
+  /**
+   * الانحدار الذي لم يره أحد لأن كل اختبار سابق يبدأ من `/login` مباشرةً — بينما م. حمزة
+   * يكتب اسم الموقع المجرّد. كان ذلك يُنتج `/login?next=%2F`، فيُعيد الدخول السريع التوجيه
+   * إلى `/`، وهي صفحة كلّ جسدها `redirect("/dashboard")`. إعادةُ توجيهٍ إلى إعادة توجيه من
+   * داخل إجراء خادم انتهت بحدّ الخطأ «حدث خطأ غير متوقع» على شاشة المالك (سجلّ 26NP-FHFN).
+   *
+   * فالاختبار يبدأ من الجذر عمدًا، ويثبّت الآليّة (لا `next` للجذر) والنتيجة (الهبوط على
+   * /start) معًا — إذ إن أيّهما وحده يمكن أن يبقى أخضر بينما عاد العطل.
+   */
+  test("كتابة اسم الموقع المجرّد ثم نقرة واحدة تهبط على «ابدأ من هنا» لا على شاشة خطأ", async ({ page }) => {
+    const crashes: string[] = [];
+    page.on("pageerror", (e) => crashes.push(String(e)));
+
+    await grantPreviewAccess(page);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login(?!.*next=%2F(&|$))/);
+
+    const owner = page.getByRole("button", { name: /^م\. حمزة/ });
+    test.skip(!(await owner.isVisible().catch(() => false)), "منتقي الحسابات غير ظاهر");
+    await owner.click();
+
+    await expect(page).toHaveURL(/\/start/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "ابدأ من هنا", level: 1 })).toBeVisible();
+    expect(crashes, `انهيار في المتصفّح: ${crashes.join(" | ")}`).toEqual([]);
+  });
+
   test("كل صفحة رئيسية تفتح بلا خطأ في الطرفية", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
