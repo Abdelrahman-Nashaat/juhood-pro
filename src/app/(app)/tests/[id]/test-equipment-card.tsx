@@ -16,9 +16,15 @@ import { formatDate } from "@/lib/utils";
 /** `cal_at_test` is resolved on the server against this test's performed date — never "now". */
 export type EquipmentOption = { id: string; code: string; name_ar: string; category: string; cal_at_test: CalAtDate };
 
-export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, performedDate, readOnly }: {
+export function TestEquipmentCard({
+  testId, testKey, equipment, linkedIds, performedDate, readOnly, lockedReason, postApproval,
+}: {
   testId: string; testKey: TestKey; equipment: EquipmentOption[]; linkedIds: string[];
   performedDate: string | null; readOnly: boolean;
+  /** ‏سبب الإقفال بالعربية — بطاقةٌ تقول «غير مربوط» وتمنع الربط بلا تفسير هي طريق مسدود. */
+  lockedReason?: string | null;
+  /** ‏تصحيح بعد الاعتماد: يُقال للمستخدم قبل أن يفعله أنه سيُسجَّل في سجلّ التدقيق. */
+  postApproval?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = React.useState<Set<string>>(new Set(linkedIds));
@@ -107,8 +113,20 @@ export function TestEquipmentCard({ testId, testKey, equipment, linkedIds, perfo
           </div>
         )}
 
+        {readOnly && lockedReason && (
+          <p className="rounded-md border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+            {lockedReason}
+          </p>
+        )}
+
         {!readOnly && equipment.length > 0 && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* ‏تصحيحٌ بعد توقيع المراجع لا يُفعل خِلسة — يُقال قبله أنه سيُقيَّد. */}
+            {postApproval && (
+              <p className="me-auto text-xs text-muted-foreground">
+                الاختبار معتمد — سيُسجَّل هذا التصحيح في سجلّ التدقيق باسمك.
+              </p>
+            )}
             <Button type="button" onClick={save} disabled={pending || !dirty}>حفظ الأجهزة</Button>
           </div>
         )}

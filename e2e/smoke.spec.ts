@@ -396,6 +396,56 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
   });
 
   /*
+   * ‏الطريق المسدود: بوابةُ الإصدار تطالب بتاريخ التنفيذ وبجهاز معاير يومَه، والإصدار يقع
+   * **بعد** الاعتماد — بينما كلا الحقلين كان يُجمَّد **بالاعتماد**، ولا مسار «سحب اعتماد» في
+   * المنتج. فاختبارٌ اعتُمد ناقص الأثر لا يُشهَّد أبدًا: المنتج يشرح ما ينقص ثم يقفل كل حقل
+   * طلبه، والزرّ الذهبي يَعِد بإصدارٍ يرتدّ في «توست» يختفي.
+   *
+   * الثابت المفحوص هنا أعمّ من الحالة: **لا حالةَ منعٍ بلا مخرج أو بلا سبب مكتوب.**
+   */
+  test("اختبار معتمد ناقص الأثر: لا وعدَ بإصدارٍ سيُرفض، ولا حقلٌ مقفلٌ بلا سبب", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/tests");
+    const links = page.locator('a[href^="/tests/"]');
+    await links.first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    const hrefs = (await links.evaluateAll((els) =>
+      els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!),
+    )).filter((h) => /^\/tests\/[0-9a-f-]{36}$/.test(h)).slice(0, 8);
+    test.skip(hrefs.length === 0, "لا اختبارات في هذه البيئة");
+
+    const main = page.locator("main");
+    let approvedSeen = false;
+    for (const href of hrefs) {
+      await page.goto(href);
+      // بطاقة «الاختبار معتمد» هي علامة الحالة التي يعنينا سلوكُها.
+      if (!(await main.getByText(/الاختبار\s+معتمد/).count())) continue;
+      approvedSeen = true;
+
+      const issue = main.getByRole("button", { name: /إصدار شهادة اعتماد|إعادة إصدار الشهادة/ });
+      if (await issue.count()) {
+        // زرٌّ معطَّل بلا سببٍ بجانبه ليس أفضل من زرٍّ يَعِد ثم يرفض — كلاهما طريق مسدود.
+        if (await issue.first().isDisabled()) {
+          await expect(main.getByText("لا يمكن الإصدار بعد:"), "الزرّ معطَّل بلا سبب مكتوب").toBeVisible();
+        }
+      }
+
+      // ومسار التصحيح: إمّا الربط مُتاح، وإمّا السبب مذكور. الصمت هو العيب.
+      const boxes = main.locator('input[type="checkbox"]');
+      if (await boxes.count()) {
+        const enabled = await boxes.first().isEnabled();
+        if (!enabled) {
+          await expect(
+            main.getByText(/صدرت لهذا الاختبار شهادة سارية|صلاحية المراجعة|صلاحية تعديل/),
+            "ربط الأجهزة مقفل بلا سبب — هذا هو الطريق المسدود بعينه",
+          ).toBeVisible();
+        }
+      }
+      break;
+    }
+    test.skip(!approvedSeen, "لا اختبار معتمد في هذه البيئة");
+  });
+
+  /*
    * ⚠️ الاسم يقول «وثيقة الشهادة» لا «صفحة التحقّق العامة»، وهذا مقصود: المسار المفتوح هنا
    * هو ‎/certificates/[id]‎ الداخلي. الصفحة العامة تُخفي الحقل حين تكون قيمته فارغة (Field
    * يردّ null)، ولا شهادة صادرة اليوم تحمل التاريخ — فاختبارٌ يزعم تغطيتها كان سيمرّ

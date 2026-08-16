@@ -28,6 +28,12 @@ import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
 import { PerformedDateField } from "./performed-date-field";
 import { calibrationAtDate } from "@/lib/equipment";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
+import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
+import { combineGateReasons } from "@/lib/tests/gate-reasons";
+import { hasValidCertificateForTest } from "@/lib/tests/certified";
+import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
+import { runTestCalc } from "@/lib/tests/run";
+import { certifiedFields } from "@/lib/tests/trust";
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -54,9 +60,10 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const reviewable = canReview && (test.status === "completed" || test.status === "reviewed");
   const needsProctorRef = test.test_key === "field_density" || test.test_key === "cbr";
 
-  // These six reads depend only on `test` — one parallel round-trip instead of a waterfall.
+  // These reads depend only on `test` — one parallel round-trip instead of a waterfall.
   const [
     { data: actors }, { data: cert }, { data: eqRows }, { data: linkedRows }, { data: attachments }, proctorRes,
+    certified,
   ] = await Promise.all([
     actorIds.length
       ? supabase.from("employees").select("id, full_name").in("id", actorIds)
@@ -93,6 +100,9 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
           .order("created_at", { ascending: false })
           .limit(50)
       : Promise.resolve({ data: [] }),
+    // ‏حدّ تجميد أثر القياس — نفس الدالة التي يستدعيها الإجراء، فلا تقول الصفحة «قابل للتعديل»
+    // ‏ويقول الخادم «لا».
+    hasValidCertificateForTest(supabase, id),
   ]);
 
   const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;
@@ -108,6 +118,49 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
     };
   });
   const linkedEquipmentIds = (linkedRows ?? []).map((r) => r.equipment_id);
+
+  /*
+   * ‏من يملك تصحيح أثر القياس (تاريخ التنفيذ + الأجهزة) على هذا الاختبار الآن.
+   *
+   * كان الجواب `!editable` — أي «لا أحد بعد الاعتماد» — بينما بوابة الإصدار تعمل **بعد**
+   * الاعتماد وتطالب بالحقلين نفسيهما. فاختبارٌ اعتُمد بلا تاريخ أو بلا ربط أجهزة كان طريقًا
+   * مسدودًا لا يُشهَّد أبدًا، والمنتج يشرح ما ينقص ثم يُجمِّد كل حقل طلبه.
+   * ⚠️ يفشل مغلقًا: تعذُّر قراءة حالة الشهادة يُجمِّد ويقول السبب، لا يفتح صامتًا.
+   */
+  const traceEdit = certified.ok
+    ? traceabilityEditPolicy({
+        status: test.status,
+        hasValidCertificate: certified.value,
+        canEnter, canReview,
+      })
+    : { editable: false, reason: certified.error, postApproval: false };
+
+  /*
+   * ‏أسباب منع الإصدار، محسوبة هنا بنفس الدالتين اللتين يستدعيهما الإجراء
+   * (`evaluateEquipmentGate` + `combineGateReasons`) — لا نسخة ثانية من البوابة تختلف عنها.
+   * الغاية أن يرى المستخدم المانع قبل الضغط لا بعده.
+   */
+  const linkedInstruments: LinkedInstrument[] = equipmentOptions
+    .filter((e) => linkedEquipmentIds.includes(e.id))
+    .map((e) => ({ equipment_id: e.id, code: e.code, category: e.category, cal_at_test: e.cal_at_test }));
+  const issueBlockers =
+    test.status === "approved" && canApprove
+      ? combineGateReasons(
+          new Map([[test.id, {
+            performed_date: test.performed_date,
+            gate: evaluateEquipmentGate(test.test_key as TestKey, linkedInstruments),
+          }]]),
+          () => "",
+        )
+      : [];
+  // ‏والبوابة الثالثة: شهادة بلا نتيجة معتمدة (Tier A) واحدة يرفضها الإجراء أيضًا. تُقال هنا
+  // ‏كي لا يبقى زرٌّ يَعِد بما سيُرفض.
+  if (test.status === "approved" && canApprove) {
+    const run = runTestCalc(test.test_key, test.raw_inputs);
+    if (!run.ok) issueBlockers.push(run.error);
+    else if (!certifiedFields(run.result).length)
+      issueBlockers.push("لا توجد نتائج معتمدة (Tier A) قابلة للإصدار — أكمل البيانات الناقصة");
+  }
   const proctorRefs = ((proctorRes.data ?? []) as { id: string; computed: unknown; samples: { code: string } | null }[])
     .map((t) => {
       const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; omc?: number | null; omc_corrected?: number | null; curveValid?: boolean };
@@ -142,7 +195,12 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             <Info label="العينة" value={sample ? `${sample.code} — ${SAMPLE_TYPE_AR[sample.sample_type]}` : "—"} />
             {request?.serial && <Info label="الطلب" value={`${request.serial} ${request.title ?? ""}`.trim()} />}
             <Info label="نفّذ الاختبار" value={nameOf(test.performed_by)} />
-            <PerformedDateField testId={test.id} value={test.performed_date} readOnly={!editable} />
+            <PerformedDateField
+              testId={test.id}
+              value={test.performed_date}
+              readOnly={!traceEdit.editable}
+              lockedReason={traceEdit.editable ? null : traceEdit.reason}
+            />
             {test.reviewed_by && <Info label="راجعه/اعتمده" value={nameOf(test.reviewed_by)} />}
             {test.remarks && <Info label="ملاحظات" value={test.remarks} />}
           </CardContent>
@@ -237,7 +295,9 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
               equipment={equipmentOptions}
               linkedIds={linkedEquipmentIds}
               performedDate={test.performed_date}
-              readOnly={!editable}
+              readOnly={!traceEdit.editable}
+              lockedReason={traceEdit.editable ? null : traceEdit.reason}
+              postApproval={traceEdit.postApproval && traceEdit.editable}
             />
           )}
 
@@ -271,10 +331,12 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
                         <Link href={`/certificates/${cert.id}`} className="font-mono">{cert.cert_number}</Link>
                       </Button>
                       <Badge tone={CERTIFICATE_STATUS_TONE[cert.status]}>{CERTIFICATE_STATUS_AR[cert.status]}</Badge>
-                      {canApprove && cert.status !== "valid" && <IssueTestCertButton testId={test.id} reissue />}
+                      {canApprove && cert.status !== "valid" && (
+                        <IssueTestCertButton testId={test.id} reissue blockers={issueBlockers} />
+                      )}
                     </>
                   ) : canApprove ? (
-                    <IssueTestCertButton testId={test.id} />
+                    <IssueTestCertButton testId={test.id} blockers={issueBlockers} />
                   ) : (
                     <Badge tone="neutral">يتطلب صلاحية الاعتماد لإصدار الشهادة</Badge>
                   )}

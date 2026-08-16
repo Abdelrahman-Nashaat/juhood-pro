@@ -15,8 +15,10 @@ import { setTestPerformedDateAction } from "@/lib/actions/tests";
  * the worksheet as DATE TESTED **and** used to decide whether the instruments were in
  * calibration that day. Wrong date → wrong document and a wrong traceability verdict.
  */
-export function PerformedDateField({ testId, value, readOnly }: {
+export function PerformedDateField({ testId, value, readOnly, lockedReason }: {
   testId: string; value: string | null; readOnly: boolean;
+  /** ‏سببُ الإقفال بالعربية. حقلٌ يمنع غيابُه الشهادةَ ولا يُقال لِمَ لا يُعدَّل = طريق مسدود صامت. */
+  lockedReason?: string | null;
 }) {
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
@@ -33,7 +35,8 @@ export function PerformedDateField({ testId, value, readOnly }: {
 
   if (!editing) {
     return (
-      <div className="flex items-start justify-between gap-3 border-b border-border/60 py-2 last:border-0">
+      <div className="flex flex-col gap-1 border-b border-border/60 py-2 last:border-0">
+      <div className="flex items-start justify-between gap-3">
         <span className="text-xs text-muted-foreground">تاريخ التنفيذ</span>
         <span className="flex items-center gap-2">
           {value ? (
@@ -55,6 +58,11 @@ export function PerformedDateField({ testId, value, readOnly }: {
             </button>
           )}
         </span>
+      </div>
+      {/* ‏زرٌّ غائب بلا تفسير يقرؤه المستخدم «معطوب». والحقل تحديدًا هو ما تطلبه بوابة الشهادة. */}
+      {readOnly && !value && lockedReason && (
+        <p className="text-xs leading-relaxed text-muted-foreground">{lockedReason}</p>
+      )}
       </div>
     );
   }

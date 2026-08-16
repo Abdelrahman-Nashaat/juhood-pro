@@ -9,8 +9,64 @@ import { getTestDefinition } from "@/lib/tests/registry";
 import { runTestCalc } from "@/lib/tests/run";
 import { notify, roleRecipients } from "@/lib/notify";
 import { riyadhTodayIso } from "@/lib/utils";
+import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
+import { hasValidCertificateForTest } from "@/lib/tests/certified";
 import type { Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * ‏الحارس المشترك لتعديل أثر القياس (التاريخ + الأجهزة). القاعدة كاملةً في
+ * `lib/tests/traceability-edit.ts` — هنا فقط جمع الوقائع التي تُغذّيها.
+ */
+async function guardTraceabilityEdit(
+  supabase: Db,
+  ctx: NonNullable<Awaited<ReturnType<typeof getEmployeeContext>>>,
+  testId: string,
+): Promise<
+  | { ok: true; postApproval: boolean; test: { id: string; status: string; performed_date: string | null } }
+  | { ok: false; error: string }
+> {
+  const { data: test, error } = await supabase
+    .from("tests").select("id, status, performed_date").eq("id", testId).single();
+  if (error || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
+
+  const certified = await hasValidCertificateForTest(supabase, testId);
+  if (!certified.ok) return certified;
+
+  const policy = traceabilityEditPolicy({
+    status: test.status,
+    hasValidCertificate: certified.value,
+    canEnter: ctx.can("tests.enter"),
+    canReview: ctx.can("tests.review"),
+  });
+  if (!policy.editable) return { ok: false, error: policy.reason ?? "غير مسموح." };
+  return { ok: true, postApproval: policy.postApproval, test };
+}
+
+/** ‏تصحيحٌ بعد الاعتماد لا يمرّ بلا أثر: من فعله، ومتى، وما القيمة قبله وبعده. */
+async function logPostApprovalTraceabilityEdit(
+  actorId: string,
+  entity: "tests" | "test_equipment",
+  testId: string,
+  summary: string,
+  before: Json,
+  after: Json,
+): Promise<void> {
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    await createAdminClient().from("audit_log").insert({
+      actor_id: actorId,
+      action: "traceability_correction",
+      entity_type: entity,
+      entity_id: testId,
+      summary,
+      before,
+      after,
+    });
+  } catch { /* best-effort — لا يُفشل التصحيح نفسه */ }
+}
 
 /**
  * Create an empty test of a given type, attached to a sample and/or request — or, for
@@ -196,6 +252,10 @@ export async function saveTestResultAction(input: {
  * Set which calibrated instruments were used for a test (ISO 17025 traceability). Replaces
  * the test_equipment rows and, for each instrument, snapshots the calibration valid at the
  * test date (or the latest) for the report. Feeds the certificate-issuance calibration gate.
+ *
+ * ‏كان يرفض كل تعديل بعد الاعتماد — وبوابة الإصدار تعمل بعد الاعتماد وتطلب هذا الربط نفسه،
+ * فكان اختبارٌ اعتُمد بلا أجهزة مربوطة لا يُشهَّد أبدًا. الحدّ الآن هو الشهادة السارية لا
+ * الاعتماد (`lib/tests/traceability-edit.ts`).
  */
 export async function setTestEquipmentAction(
   testId: string,
@@ -206,13 +266,13 @@ export async function setTestEquipmentAction(
   if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية ربط أجهزة الاختبار." };
 
   const supabase = await createClient();
-  const { data: test } = await supabase
-    .from("tests")
-    .select("id, status, performed_date")
-    .eq("id", testId)
-    .single();
-  if (!test) return { ok: false, error: "تعذّر العثور على الاختبار." };
-  if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديل أجهزته." };
+  const guard = await guardTraceabilityEdit(supabase, ctx, testId);
+  if (!guard.ok) return guard;
+  const { test, postApproval } = guard;
+
+  const before = postApproval
+    ? (await supabase.from("test_equipment").select("equipment_id").eq("test_id", testId)).data?.map((r) => r.equipment_id) ?? []
+    : [];
 
   const ids = Array.from(new Set(equipmentIds.filter(Boolean)));
   // Record, per instrument, the calibration certificate that COVERS the test date — or null.
@@ -254,6 +314,13 @@ export async function setTestEquipmentAction(
     );
     if (error) return { ok: false, error: arDbError(error) };
   }
+  if (postApproval) {
+    await logPostApprovalTraceabilityEdit(
+      ctx.employee.id, "test_equipment", testId,
+      "تصحيح أجهزة اختبار معتمد (أثر المعايرة)",
+      { equipment_ids: before } as Json, { equipment_ids: ids } as Json,
+    );
+  }
   revalidatePath(`/tests/${testId}`);
   return { ok: true, id: testId };
 }
@@ -269,6 +336,10 @@ export async function setTestEquipmentAction(
  *
  * Re-links equipment afterwards so the stored calibration certificate follows the new date
  * instead of staying pinned to whatever the old one resolved.
+ *
+ * ‏وكان يرفض بعد الاعتماد، بينما بوابة الإصدار — التي تلي الاعتماد — تمنع بلا هذا التاريخ.
+ * الحدّ الآن هو الشهادة السارية (`lib/tests/traceability-edit.ts`)، وتصحيحُ ما بعد الاعتماد
+ * يتطلب صلاحية المراجعة ويُقيَّد في سجلّ التدقيق.
  */
 export async function setTestPerformedDateAction(testId: string, date: string): Promise<ActionResult> {
   const ctx = await getEmployeeContext();
@@ -288,12 +359,19 @@ export async function setTestPerformedDateAction(testId: string, date: string): 
   if (value > riyadhTodayIso()) return { ok: false, error: "تاريخ التنفيذ لا يمكن أن يكون في المستقبل." };
 
   const supabase = await createClient();
-  const { data: test } = await supabase.from("tests").select("id, status").eq("id", testId).single();
-  if (!test) return { ok: false, error: "تعذّر العثور على الاختبار." };
-  if (test.status === "approved") return { ok: false, error: "الاختبار معتمد ولا يمكن تعديل تاريخ تنفيذه." };
+  const guard = await guardTraceabilityEdit(supabase, ctx, testId);
+  if (!guard.ok) return guard;
+  const { test, postApproval } = guard;
 
   const { error } = await supabase.from("tests").update({ performed_date: value }).eq("id", testId);
   if (error) return { ok: false, error: arDbError(error) };
+  if (postApproval) {
+    await logPostApprovalTraceabilityEdit(
+      ctx.employee.id, "tests", testId,
+      "تصحيح تاريخ تنفيذ اختبار معتمد (مرساة بوابة المعايرة)",
+      { performed_date: test.performed_date } as Json, { performed_date: value } as Json,
+    );
+  }
 
   // The calibration snapshot on each linked instrument was resolved against the OLD date.
   // Leaving it would keep pointing at a certificate that may not cover the new one.

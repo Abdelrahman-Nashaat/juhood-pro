@@ -13,6 +13,7 @@ export const AUDIT_ACTION_AR: Record<string, string> = {
   report_export_docx: "تصدير تقرير Word",
   report_export_xlsx: "تصدير تقرير Excel",
   report_print: "طباعة تقرير",
+  traceability_correction: "تصحيح أثر القياس بعد الاعتماد",
 };
 
 export const AUDIT_ENTITY_AR: Record<string, string> = {
