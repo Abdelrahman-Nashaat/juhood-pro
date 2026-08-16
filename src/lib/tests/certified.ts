@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { arDbError } from "@/lib/db-error";
 
 /**
@@ -12,13 +12,18 @@ import { arDbError } from "@/lib/db-error";
  *
  * ⚠️ يفشل **مغلقًا**: خطأ في القراءة يُعاد كخطأ لا كـ«لا توجد شهادة» — الصمت هنا يعني السماح.
  * وهو موضعٌ واحد يستدعيه الإجراء (لِيمنع) والصفحة (لِتعرض)، فلا يفترقان.
+ *
+ * ⚠️ ويقرأ بعميل **الخدمة** لا بعميل المستخدم، للسبب المكتوب في نظيره SQL: **غياب الرؤية
+ * ليس غيابًا للشهادة**. لو قرأ تحت RLS لَعادَ «لا شهادة» لمن لا يرى الصفّ، فتفتح الصفحة
+ * الحقل ويرفضه حارس القاعدة برسالة Postgres إنجليزية — أي البوابة تخالف نفسها. سياستا
+ * `certificates_select` و`report_tests_select` اليوم `is_active_employee()` فالطبقتان
+ * متفقتان، لكن دور `client` المخطَّط له عزلٌ صارم سيكسر ذلك؛ والاتّفاق هنا بنيويّ لا موقوت.
+ * ولا معلومة تتسرّب: المخرَج قيمة منطقية واحدة داخل حارسٍ يمنع الكتابة.
  */
 export type CertifiedCheck = { ok: true; value: boolean } | { ok: false; error: string };
 
-export async function hasValidCertificateForTest(
-  supabase: SupabaseClient,
-  testId: string,
-): Promise<CertifiedCheck> {
+export async function hasValidCertificateForTest(testId: string): Promise<CertifiedCheck> {
+  const supabase = createAdminClient();
   const fail = (e: { message: string }) => ({
     ok: false as const,
     error: `تعذّر التحقّق من وجود شهادة سارية لهذا الاختبار (${arDbError(e)}) — أعد المحاولة.`,

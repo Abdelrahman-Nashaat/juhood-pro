@@ -32,7 +32,7 @@ async function guardTraceabilityEdit(
     .from("tests").select("id, status, performed_date").eq("id", testId).single();
   if (error || !test) return { ok: false, error: "تعذّر العثور على الاختبار." };
 
-  const certified = await hasValidCertificateForTest(supabase, testId);
+  const certified = await hasValidCertificateForTest(testId);
   if (!certified.ok) return certified;
 
   const policy = traceabilityEditPolicy({
@@ -270,9 +270,14 @@ export async function setTestEquipmentAction(
   if (!guard.ok) return guard;
   const { test, postApproval } = guard;
 
-  const before = postApproval
-    ? (await supabase.from("test_equipment").select("equipment_id").eq("test_id", testId)).data?.map((r) => r.equipment_id) ?? []
-    : [];
+  // ‏الحال قبل التصحيح، للتدقيق. `null` تعني **لم نستطع القراءة** لا «لا أجهزة مربوطة»:
+  // ‏هذا الصفّ وحده غايته إثبات ما تغيّر بعد توقيع المراجع، فقراءةٌ فاشلة تُقلب إلى `[]`
+  // ‏تجعله يشهد زورًا. ولا يُفشل التصحيح — منعُ إصلاح الطريق المسدود لتعذُّر قراءةٍ أسوأ.
+  let before: string[] | null = null;
+  if (postApproval) {
+    const prev = await supabase.from("test_equipment").select("equipment_id").eq("test_id", testId);
+    before = prev.error ? null : (prev.data ?? []).map((r) => r.equipment_id);
+  }
 
   const ids = Array.from(new Set(equipmentIds.filter(Boolean)));
   // Record, per instrument, the calibration certificate that COVERS the test date — or null.

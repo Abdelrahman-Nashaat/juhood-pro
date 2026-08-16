@@ -102,7 +102,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
       : Promise.resolve({ data: [] }),
     // ‏حدّ تجميد أثر القياس — نفس الدالة التي يستدعيها الإجراء، فلا تقول الصفحة «قابل للتعديل»
     // ‏ويقول الخادم «لا».
-    hasValidCertificateForTest(supabase, id),
+    hasValidCertificateForTest(id),
   ]);
 
   const nameOf = (uid: string | null) => actors?.find((a) => a.id === uid)?.full_name ?? null;

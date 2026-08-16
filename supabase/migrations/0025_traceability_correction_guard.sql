@@ -85,3 +85,12 @@ drop trigger if exists trg_test_equipment_traceability_guard on public.test_equi
 create trigger trg_test_equipment_traceability_guard
   before insert or update or delete on public.test_equipment
   for each row execute function public.test_equipment_traceability_guard();
+
+-- ‏`test_has_valid_certificate` تعيش في `public`، وPostgREST يعرض كل دالة فيها على الـAPI
+-- ‏تلقائيًّا لـ`anon`/`authenticated`. لا يستدعيها إلا الحارسان أعلاه — وهما SECURITY DEFINER
+-- ‏فينفّذان بصلاحية المالك — فسحبُ التنفيذ يُغلق سطحَ تحقّقٍ من الشهادات بلا مقابل، وثغرة
+-- ‏تعداد الشهادات (P0-1) ما زالت مفتوحة.
+--
+-- ⚠️ `from anon, authenticated` وحدها **لا تكفي**: بوستجرس يمنح EXECUTE لـ`PUBLIC` افتراضيًّا
+-- ‏على كل دالة جديدة، والدوران يرثانه. جرّبتُها فبقي النداء المباشر ناجحًا. لا بدّ من `public`.
+revoke execute on function public.test_has_valid_certificate(uuid) from public, anon, authenticated;
