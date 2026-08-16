@@ -48,7 +48,9 @@ export function TestEquipmentCard({
   const dirty = selected.size !== linkedIds.length || [...selected].some((id) => !linkedIds.includes(id));
 
   return (
-    <Card>
+    /* ‏معرّف ثابت للاختبار: صفحة الاختبار تحوي مربّعات اختيار أخرى (الحقول الاختيارية في
+       ‏الحاسبة) تُقفَل بالاعتماد **بحقّ** — فأي فحص يقول «أول مربّع» يفحص شيئًا آخر. */
+    <Card data-testid="equipment-card">
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-2">
           <span>الأجهزة المستخدمة والمعايرة</span>

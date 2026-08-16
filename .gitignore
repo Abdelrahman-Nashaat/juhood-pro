@@ -55,3 +55,6 @@ next-env.d.ts
 # القالب التوثيقي مسموح — أسماء بلا قيم
 !.env.example
 رابط-حمزة.txt
+
+# لقطات متصفح مؤقتة من Playwright MCP — أثر جلسة لا مصدر
+/.playwright-mcp/
