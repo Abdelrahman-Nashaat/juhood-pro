@@ -36,6 +36,58 @@ export async function logCertificatePrintAction(certId: string): Promise<void> {
   } catch { /* best-effort */ }
 }
 
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+type PartySnapshot = {
+  client_name: string | null;
+  client_name_en: string | null;
+  client_code: string | null;
+  project_name: string | null;
+};
+
+/**
+ * الطرف الذي صدرت له الشهادة — الاسم لا المعرّف.
+ *
+ * ISO 17025 §7.8.2.1(e) يوجب أن يحمل التقرير اسم العميل. و`issue_certificate` تخزّن
+ * `client_id`/`project_id` **كعمودين**، بينما الوثيقة المطبوعة وصفحة التحقّق العامة
+ * تُصيّران من `snapshot` المجمَّد وحده. فمسارَا الاختبار والتقرير — وهما اللذان يصدر
+ * منهما عمل المختبر فعلًا — كانا يُنتجان شهادةً تطبع «العميل: —» لعميلٍ تعرف القاعدة
+ * اسمه. مسار الطلب وحده كان يملأه، فبدا الحقل سليمًا في المراجعة.
+ *
+ * ويفشل بصوتٍ عالٍ إن وُجد المعرّف وتعذّرت قراءة الاسم: إصدار وثيقة رسمية ناقصة الطرف
+ * أسوأ من رفض الإصدار. أمّا غياب المعرّف أصلًا (اختبار بلا طلب) فليس عيبًا — لا طرفَ
+ * ليُسمَّى، ويبقى الحقل فارغًا بصدق.
+ */
+async function partySnapshot(
+  supabase: Db,
+  clientId: string | null | undefined,
+  projectId: string | null | undefined,
+): Promise<{ ok: true; value: PartySnapshot } | { ok: false; error: string }> {
+  const [c, p] = await Promise.all([
+    clientId
+      ? supabase.from("clients").select("name_ar, name_en, code").eq("id", clientId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    projectId
+      ? supabase.from("projects").select("name_ar").eq("id", projectId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+  if (c.error || (clientId && !c.data)) {
+    return { ok: false, error: `تعذّر قراءة بيانات العميل المرتبط — لا تُصدر شهادة بلا اسم العميل (ISO 17025 §7.8.2.1). ${c.error ? arDbError(c.error) : ""}`.trim() };
+  }
+  if (p.error || (projectId && !p.data)) {
+    return { ok: false, error: `تعذّر قراءة بيانات المشروع المرتبط. ${p.error ? arDbError(p.error) : ""}`.trim() };
+  }
+  return {
+    ok: true,
+    value: {
+      client_name: c.data?.name_ar ?? null,
+      client_name_en: c.data?.name_en ?? null,
+      client_code: c.data?.code ?? null,
+      project_name: p.data?.name_ar ?? null,
+    },
+  };
+}
+
 /**
  * Issue an official "معتمد" certificate for a subject (currently a service request;
  * reports/tests plug in later via the same DEFINER RPC). The server reads the subject
@@ -56,21 +108,16 @@ export async function issueCertificateForRequestAction(
   const supabase = await createClient();
   const { data: req, error: reqErr } = await supabase
     .from("service_requests")
-    .select(
-      "id, serial, title, client_id, project_id, clients(name_ar, name_en, code), projects(name_ar, name_en)",
-    )
+    .select("id, serial, title, client_id, project_id")
     .eq("id", requestId)
     .single();
   if (reqErr || !req) return { ok: false, error: "تعذّر العثور على الطلب." };
 
-  const client = req.clients as { name_ar: string; name_en: string | null; code: string | null } | null;
-  const project = req.projects as { name_ar: string; name_en: string | null } | null;
+  const party = await partySnapshot(supabase, req.client_id, req.project_id);
+  if (!party.ok) return party;
 
   const snapshot = {
-    client_name: client?.name_ar ?? null,
-    client_name_en: client?.name_en ?? null,
-    client_code: client?.code ?? null,
-    project_name: project?.name_ar ?? null,
+    ...party.value,
     request_title: req.title ?? null,
     summary:
       opts?.summary?.trim() ||
@@ -167,7 +214,13 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
   const sample = (test as typeof test & { samples: { code: string } | null }).samples;
   const req = (test as typeof test & { service_requests: { client_id: string; project_id: string | null; serial: string | null } | null }).service_requests;
 
+  // بلا `request_title`: حقل «الموضوع» يعود عندئذٍ إلى عنوان الشهادة نفسها («شهادة اعتماد
+  // نتائج الكثافة الحقلية») بدل تكرار اسم المشروع المطبوع في السطر الذي فوقه.
+  const party = await partySnapshot(supabase, req?.client_id, req?.project_id);
+  if (!party.ok) return party;
+
   const snapshot = {
+    ...party.value,
     test_type: TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key,
     test_key: test.test_key,
     standard: test.standard ?? null,
@@ -255,7 +308,11 @@ export async function issueCertificateForReportAction(reportId: string): Promise
   }
 
   const typeAr = REPORT_TYPE_AR[report.report_type as ReportType] ?? report.report_type;
+  const party = await partySnapshot(supabase, report.client_id, report.project_id);
+  if (!party.ok) return party;
+
   const snapshot = {
+    ...party.value,
     report_type: report.report_type,
     // per-test certified breakdown (Tier-A only) + a flat list for simple display
     report_tests: snap.tests.map((t) => ({
