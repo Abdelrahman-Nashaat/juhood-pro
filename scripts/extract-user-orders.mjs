@@ -92,7 +92,42 @@ const fingerprint = (s) => crypto.createHash("sha1").update(s.replace(/\s+/g, " 
 
 const rows = [];
 const seen = new Set();
-const stats = { historyLines: 0, sessionFiles: 0, sessionEntries: 0, quotes: 0 };
+const stats = { historyLines: 0, sessionFiles: 0, sessionEntries: 0, quotes: 0, codeQuotes: 0 };
+
+/**
+ * ‏كل نصوص المستودع في كومةٍ واحدة — لتمييز اقتباسٍ من كلام المستخدم عن اقتباسٍ من كودي.
+ *
+ * ‏ملخّصاتي مليئة باقتباس سلاسل الواجهة ورسائل الخطأ («ليست لديك صلاحية…»، «تعذّر العثور
+ * ‏على الاختبار.») وأسماء اختبارات E2E. وهي بالعربية وبين «…» تمامًا كاقتباسات المستخدم،
+ * ‏فلا يفرزها طولٌ ولا لغة. لكنها تشترك في شيءٍ حاسم: **موجودة حرفيًّا في الشيفرة**، وكلام
+ * ‏المستخدم ليس كذلك. فحصُ الاحتواء فرزٌ قاطع لا تخمين.
+ */
+function repoText() {
+  const exts = new Set([".ts", ".tsx", ".sql", ".mjs", ".js", ".json", ".md", ".html"]);
+  const skip = new Set(["node_modules", ".next", ".git", "_orders", ".playwright-mcp", "test-results"]);
+  const parts = [];
+  const walkRepo = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (skip.has(e.name)) continue;
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walkRepo(full);
+      else if (exts.has(path.extname(e.name))) {
+        try {
+          parts.push(fs.readFileSync(full, "utf8"));
+        } catch { /* غير مقروء — يُتجاوز */ }
+      }
+    }
+  };
+  walkRepo(process.cwd());
+  return parts.join("\n");
+}
+const REPO = repoText();
 
 /** يضيف صفًّا إن لم يُرَ نصُّه من قبل. */
 function push(row) {
@@ -176,6 +211,7 @@ function readSession(file) {
         for (const m of body.matchAll(re)) {
           const quote = m[1].trim();
           if (!/[؀-ۿ]/.test(quote)) continue; // اقتباساتُه عربية؛ غيرها أسماء ملفات ورسائل نظام
+          if (REPO.includes(quote)) { stats.codeQuotes++; continue; } // سلسلةُ واجهةٍ من كودي، لا كلامه
           if (push({ ts: o.timestamp, source: "quote", session, project, body: quote })) stats.quotes++;
         }
       }
