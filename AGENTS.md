@@ -1,3 +1,8 @@
+# اقرأ `CLAUDE.md` أولًا
+
+يحمل توجيه المشروع كاملًا و**الأوامر الدائمة للمستخدم** (الصلاحيات، النبرة، ما لا يُلمس).
+والأرشيف الحرفيّ لكل رسائله في `_orders/USER-ORDERS.md` — `npm run orders` يعيد بناءه.
+
 <!-- BEGIN:nextjs-agent-rules -->
 # This is NOT the Next.js you know
 

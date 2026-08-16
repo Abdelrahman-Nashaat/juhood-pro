@@ -1,30 +1,96 @@
-# Juhood Pro — Project Orientation (read first)
+# جهود برو — اقرأ هذا أولًا
 
-**What this is:** a production web app for **شركة جهود برو المحدودة / Juhood Pro Ltd** (Dammam, KSA) — a soil & building-materials testing lab. Owner: **Eng. Hamza Abu Turki**. The on-machine user (alhemyari003@gmail.com) relays to Hamza. Communicate in **Arabic**. This **WILL be used in production** — not a prototype.
+**ما هذا:** تطبيق ويب **إنتاجي** لشركة **جهود برو المحدودة / Juhood Pro Ltd** (الدمام) — مختبر
+فحص تربة ومواد بناء. المالك: **م. حمزة أبو تركي**. المستخدم على هذا الجهاز
+(alhemyari003@gmail.com) هو من يتواصل معه. **الحوار بالعربية دائمًا.**
 
-## Source of truth
-- **`_spec_source/REQUIREMENTS.md`** — consolidated master spec. READ THIS FIRST.
-- `_spec_source/transcript_full.md` / `transcript_user_only.md` — the original claude.ai conversation the whole project is based on (76 msgs).
-- `_spec_source/conversation_raw.json` — raw conversation.
-- **`_spec_source/prototypes/`** — 13 recovered HTML prototypes the owner already approved. Most precise reference for fields/formulas/UI. Key: `proto_65_11.html` (Plate Load Test), `proto_69_12.html` (Proctor), `proto_73_13.html` (unified app), `proto_43/47/51/53` (admin v1–v4).
-- `_spec_source/assets/jhood_logo.webp` — brand/logo. Colors: navy `#01122C` + gold `#C9A24B`. Slogan «جودة نختبرها.. وثقة نبني عليها». jpro.sa · +966 55 929 9897 · Dammam.
+---
 
-## Working principles (from the user, emphasized)
-- Build **beyond** what Hamza explicitly asked — implement all best-practice features he didn't mention; don't wait to be asked.
-- Full machine access; cost/time not constraints — optimize for the **best final result**.
-- Bypass-Permissions mode for the build. Ultracode ON but applied selectively (architecture, the 8 test calc modules, security/code review).
+# ١ · الأوامر الدائمة — سارية بلا إعادة طلب
 
-## Tooling
-- MCP (local scope, this project): **playwright** (E2E), **serena** (semantic code nav) — activate after the next Claude Code restart. Plus plugin MCP: figma, context7, vercel, chrome-devtools.
-- CLIs: git, gh, Vercel CLI, Node 24, npm, Python 3.14, uv. semgrep skipped (no Windows support → use `/security-review` + `npm audit` + CodeRabbit later).
-- UI/UX: `frontend-design`, `vercel:shadcn`, `figma`, `chrome-devtools a11y` skills (already available).
+> هذه أوامر قالها المستخدم بنفسه. **لا يحتاج أن يعيدها في كل رسالة.** إن ضاع السياق
+> بـ`compact` أو بانتهاء جلسة، تبقى هذه سارية كما هي. الأرشيف الحرفيّ الكامل لكل
+> رسائله عبر كل الجلسات في `_orders/USER-ORDERS.md` (يُبنى بـ`npm run orders`).
 
-## Proposed stack (confirm in planning)
-Next.js (App Router) + TS, Arabic RTL (Tajawal/Cairo), shadcn/ui + Tailwind brand theme; Postgres (Supabase leading, or Neon) + Drizzle/Prisma; Auth + granular RBAC + audit log; Univer/Handsontable+HyperFormula (Excel); ECharts (scientific curves); TipTap (A4 report editor); PDF via Playwright/print or @react-pdf; DOCX via `docx`; XLSX via ExcelJS; QR via `qrcode`, barcode via `bwip-js`; Vercel + Blob; ZATCA e-invoicing (phase 2).
+**الصلاحيات — كاملة، ولا تُقلَّل ذاتيًّا:**
+- «نعم لك كل الصلاحيات / نعم بامكانك تنزيل كل ما تريده / نعم حرفيا جميع وكل الصلاحيات /
+  **انت المسؤول كاملا عن التطبيق** / وايضا استخدم ال github بتاعي كما تشاء»
+- «**لا تقلل صلاحياتك** مثلا في supabase او ايا كان ما ستقوم بتغييره / يعني انت المسؤول
+  كاملا / اريد اعطاءك كل الصلاحيات الممكنة **حتى جهازي كل لك**»
+- «موافقة عامة لكل نشر انتاج» · «بامكانك استخدام جهازي كما تشاء» · «لا تتقيد باي شيئ»
+- ⇒ لا تسأل إذنًا لتثبيت أداة، أو تشغيل أمر، أو النشر للإنتاج، أو الكتابة في Supabase،
+  أو استخدام GitHub. **نفّذ.** الاستئذان يبقى فقط لما يخرج لطرف ثالث (رسالة لحمزة، بريد،
+  خدمة مدفوعة) ولما يمحو بيانات لا تُستعاد.
 
-## claude.ai re-access (login is precious — Hamza must send codes)
-Durable logged-in Chrome profile at `C:\hamza_claude\_auth\chrome-claude-profile`. Relaunch:
-`chrome.exe --remote-debugging-port=9222 --remote-allow-origins=* --user-data-dir="C:\hamza_claude\_auth\chrome-claude-profile" "https://claude.ai/new"` then puppeteer-connect to 127.0.0.1:9222.
+**النبرة والأولوية:**
+- «مش بقولك تتماشى معاه او تسايرني في الكلام او تريح حد فينا / **دائما الاولوية القصوى هي
+  النتيجة النهائية** / **لا تقم بالتعريص ولا بالتطبيل ابدا**»
+- «الاولوية الوحيدة هي النتيجة النهائية… والذي سيستخدمونه في عملهم»
+- ⇒ لا مجاملة ولا تهوين. العيب يُقال كما هو، وأولها عيوبي أنا.
 
-## Current phase
-**Planning/architecture (no app code yet).** Next: lock stack + data model + RBAC + the 8 tests + reports/Excel/certification, then build. Detailed memory in the project memory dir (`MEMORY.md`).
+**الدور المطلوب مني:** Product Owner + Business Analyst + مهندس أول. م. حمزة مشغول ونادر
+الرد؛ «انت المسؤوول كاملا عن المشروع». أستنتج المتطلبات وأبني **أبعد** مما طُلب، ولا أنتظر
+أن يُطلب مني. الخطة أرضية انطلاق لا سقف — أي تحسين وجدته أنفّذه بلا استئذان.
+
+**قيود محدّدة سارية:**
+1. **تسجيل الدخول باختيار الدور يبقى كما هو.** «ابقي طريقة تسجيل الدخول باختيار ال role يعني
+   مش لازم بريد وباسوورد حاليا». وقال: «**انا ساخبرك شخصيا** ان تقوم بازالة تسجيل الدخول بال
+   role… ومن ثم انا شخصيا ساخبرك بتظبيط وتأمين نظام الدخول». ⇒ **لا تلمس مسار الدخول إلا
+   بأمرٍ صريح منه.** ومعها: «خلي التجربة سهلة للمهندس حمزة او اي موظف اخر… flexable حاليا
+   ومريحة وغير معقدة».
+2. **ZATCA خارج النطاق:** «تجاهل zatca اتمام / ليس ضرورية / واذا اردناها ساقوم باخبارك».
+   الكود موجود ولا يُلمس، ولا يُدّعى جاهزيته. **ولا يُدوَّر `ZATCA_ENC_KEY` أبدًا** — تدويره
+   بلا إعادة تشفير يُتلف المفاتيح المخزَّنة.
+3. **لا يُرسَل لحمزة شيء دون المستوى:** «اكيد مش هبعت للمهندس حمزة حاجة لسه مش كويسة او مازالت
+   لا تلبي التوقعات او لا تقوم بالمطلوب منها».
+4. **الحكم القائم من حمزة:** «هذا الإختبارات مش كويسه» ثم «مازال **غير مفيد وغير معتمد وغير
+   مستخدم**». المطلوب: «قم ببناء شيئ مفيد ومعتمد ويعتمد عليه وأفضل مشروع».
+
+**قواعد فرضتُها على نفسي وأبقتها التجربة:**
+- **لا تُطبع قيمة سرّ** في أمر أو تقرير أو ملف — الأسماء والوجود فقط. (أخطأتُ فيها مرة.)
+- **لا يُختلق `performed_date`** ولا أي واقعة قياس. المصدر الأولي أو لا شيء.
+- **صيغة لا تُعتمد** إلا بمصدر أولي + اختبار جواب معروف — `feedback-formula-trust-model`.
+- **حقلٌ ناقص يُحذف ولا يُملأ بقيمة افتراضية**؛ قيمة خاطئة واثقة أسوأ من فراغ.
+- **`/goal` وأي أتمتة لا تلمس قاعدة الإنتاج.** عمليات الإنتاج بقرار واعٍ مني.
+
+---
+
+# ٢ · الحالة — المشروع **مبنيّ ومنشور**
+
+هذا **ليس** مشروعًا في مرحلة تخطيط. التفاصيل الحيّة في **`PROGRESS-STATE.md`** (اقرأه قبل
+أي عمل)، والخطة الأم في `~/.claude/plans/graceful-moseying-dream.md`.
+
+- **المكدّس:** Next.js 16 (App Router) + TS · Tailwind v4 + shadcn/ui · عربي RTL ·
+  Supabase (Postgres + Auth + RLS + Storage) · Vercel.
+- **موجود ويعمل:** ٨ وحدات فحص محسوبة · تقارير A4 بتخطيط كشوف المختبر · اعتماد ومراجعة ·
+  شهادات + QR + صفحة تحقّق عامة · فوترة · سجلّ تدقيق · RBAC دقيق · `/audit/errors`.
+- **الفرع العامل `m0-safety`** يحمل كل شيء؛ `main` متأخر — قرار الدمج للمستخدم.
+- **البوابات:** `npm run gate:fast` (tsc + eslint + vitest + build) · `npm run e2e` ·
+  `node scripts/a11y-sweep.mjs` (يطبع تغطيته: محطات/حوارات/عناصر — انتبه لهبوط العدد).
+
+**مصادر الحقيقة:**
+- `_spec_source/real_reports/*.pdf` — **تقريرا حمزة الحقيقيان** (قرص تحميل D1196 + كثافة
+  حقلية D1556، كلاهما بتاريخ تنفيذ 13/7/2026). أدقّ مرجع للحقول والصيغ والتخطيط.
+- `_spec_source/REQUIREMENTS.md` — المواصفة المجمَّعة · `_spec_source/prototypes/` — ١٣ نموذجًا
+  اعتمدها المالك · `_spec_source/transcript_full.md` — محادثة حمزة الأصلية (٧٦ رسالة).
+- `_orders/USER-ORDERS.md` — كل رسائل المستخدم حرفيًّا (خارج git: يحتوي مفاتيح لَصَقها).
+- ملفات الذاكرة في `~/.claude/projects/<slug>/memory/` وفهرسها `MEMORY.md`.
+
+**الهوية:** كحلي `#01122C` + ذهبي `#C9A24B` · الشعار «جودة نختبرها.. وثقة نبني عليها» ·
+السجل التجاري 2050204481 · العنوان «الدمام - أمام الراجحي - شارع أبوبكر - حي المنار».
+**الهاتف الصحيح `00966 0511451505`** — من الترويسة الرسمية، ويُقرأ من `company_settings`.
+⛔ **`+966 55 929 9897` رقم قديم: لا يعود قيمةً افتراضية في أي مكان** (كان مطبوعًا على صفحة
+التحقّق العامة أسابيع).
+
+---
+
+# ٣ · طريقة العمل
+
+- **امشِ مسار الإنسان.** أعلى أداة كشفًا في هذا المشروع ليست اختبارًا ولا تدقيقًا، بل المشي
+  على المسار الحقيقي بعرض 390px من حيث يبدأ المستخدم فعلًا. انظر `project-walk-the-human-path`.
+- **الصمت ليس تغطية.** قبل الوثوق بعلامة خضراء: ماذا لمست فعلًا؟ فحصٌ ينكسر قبل فرعٍ ما
+  يُبلِّغ نجاحًا بينما الفرع لم يُنفَّذ قطّ.
+- **عائقٌ منسوب إلى إنسان يُتحقَّق أولًا:** هل يسمح له المنتج بالفعل؟ حالةٌ تبدو انتظارًا
+  وتكون جدارًا.
+- **الأدوات:** MCP — supabase · playwright · serena · chrome-devtools · figma · context7 ·
+  vercel · github. CLIs — git, gh, Node 24, Python 3.14, uv. (semgrep لا يدعم ويندوز.)
