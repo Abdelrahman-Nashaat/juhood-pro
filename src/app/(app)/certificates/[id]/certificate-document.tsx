@@ -120,8 +120,10 @@ export function CertificateDocument({
                 : "border-orange-200 bg-orange-50 text-orange-700"
             }`}
           >
+            {/* ‏النقطة تسبق السبب ولا تلحقه: السبب نصٌّ يكتبه إنسان وغالبًا ينتهي بنقطته،
+                ‏فإلحاق أخرى يُخرج «…لهذا العمل..» على وثيقةٍ يقرؤها العميل. */}
             {cert.status === "revoked"
-              ? `هذه الشهادة ملغاة${cert.revoke_reason ? ` — السبب: ${cert.revoke_reason}` : ""}.`
+              ? `هذه الشهادة ملغاة.${cert.revoke_reason ? ` السبب: ${cert.revoke_reason}` : ""}`
               : "صدرت نسخة أحدث من هذه الشهادة؛ يُعتمد الإصدار الأحدث."}
           </div>
         )}

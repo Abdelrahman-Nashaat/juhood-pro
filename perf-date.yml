@@ -1,0 +1,486 @@
+- main [ref=f7e22]:
+  - generic [ref=f7e23]:
+    - generic [ref=f7e24]:
+      - generic [ref=f7e25]:
+        - link "كل الاختبارات" [ref=f7e26] [cursor=pointer]:
+          - /url: /tests
+        - heading "الكثافة الحقلية" [level=1] [ref=f7e29]
+        - paragraph [ref=f7e30]: ASTM D1556 · العينة JPR-S-2026-00015
+      - generic [ref=f7e32]:
+        - generic [ref=f7e33]: معتمد
+        - link "تصدير Excel" [ref=f7e34] [cursor=pointer]:
+          - /url: /tests/7785f43c-6a42-463a-bcd6-99fb524b8239/export
+    - generic [ref=f7e35]:
+      - generic [ref=f7e36]:
+        - heading "معلومات الاختبار" [level=3] [ref=f7e38]
+        - generic [ref=f7e39]:
+          - generic [ref=f7e40]:
+            - generic [ref=f7e41]: النوع
+            - generic [ref=f7e42]: الكثافة الحقلية
+          - generic [ref=f7e43]:
+            - generic [ref=f7e44]: المواصفة
+            - generic [ref=f7e45]: ASTM D1556
+          - generic [ref=f7e46]:
+            - generic [ref=f7e47]: العينة
+            - generic [ref=f7e48]: JPR-S-2026-00015 — مقلقلة
+          - generic [ref=f7e49]:
+            - generic [ref=f7e50]: الطلب
+            - generic [ref=f7e51]: JPR-2026-00005 مشروع إنشاء مبنى سكني
+          - generic [ref=f7e52]:
+            - generic [ref=f7e53]: نفّذ الاختبار
+            - generic [ref=f7e54]: مدير النظام
+          - generic [ref=f7e55]:
+            - generic [ref=f7e528]: تاريخ تنفيذ الاختبار فعليًّا
+            - textbox "تاريخ تنفيذ الاختبار فعليًّا" [active] [ref=f7e531]: 2026-07-13
+            - paragraph [ref=f7e532]: يوم إجراء الاختبار — لا يوم إدخال البيانات. يُطبع على الكشف وتُقاس عليه صلاحية معايرة الأجهزة.
+            - generic [ref=f7e533]:
+              - button "اليوم" [ref=f7e534]
+              - generic [ref=f7e535]:
+                - button "إلغاء" [ref=f7e536]
+                - button "حفظ" [ref=f7e537]
+          - generic [ref=f7e64]:
+            - generic [ref=f7e65]: راجعه/اعتمده
+            - generic [ref=f7e66]: مدير النظام
+      - generic [ref=f7e67]:
+        - generic [ref=f7e68]:
+          - heading "كشف الكثافة الحقلية — المخروط الرملي" [level=3] [ref=f7e70]
+          - generic [ref=f7e71]:
+            - generic [ref=f7e72]:
+              - generic [ref=f7e73]:
+                - generic [ref=f7e74]: المواصفة
+                - combobox "المواصفة" [disabled] [ref=f7e75]:
+                  - generic: ASTM D1556 — المخروط الرملي
+              - generic [ref=f7e78]:
+                - generic [ref=f7e79]: وصف العمل (يُطبع على الكشف)
+                - 'textbox "مثال: دمك دفان القواعد - طبقة ثالثة" [disabled] [ref=f7e80]': دمك دفان القواعد - طبقة ثالثة
+              - generic [ref=f7e81]:
+                - generic [ref=f7e82]: الموقع (رقم القطعة / المخطط / الحي)
+                - 'textbox "مثال: رقم القطعة (184) رقم المخطط (4A) حي اجيال - الظهران" [disabled] [ref=f7e83]': رقم القطعة (184) رقم المخطط (4A) حي اجيال - الظهران - المنطقة الشرقية
+            - table [ref=f7e85]:
+              - rowgroup [ref=f7e86]:
+                - row [ref=f7e87]:
+                  - columnheader "البيان" [ref=f7e88]
+                  - columnheader "نقطة 1" [ref=f7e89]
+                  - columnheader "نقطة 2" [ref=f7e91]
+                  - columnheader "نقطة 3" [ref=f7e93]
+              - rowgroup [ref=f7e95]:
+                - row [ref=f7e96]:
+                  - rowheader "رقم النقطة TEST NO." [ref=f7e97]:
+                    - generic [ref=f7e98]: رقم النقطة
+                    - generic [ref=f7e99]: TEST NO.
+                  - cell [ref=f7e100]:
+                    - textbox "رقم النقطة — نقطة 1" [disabled] [ref=f7e101]: "1"
+                  - cell [ref=f7e102]:
+                    - textbox "رقم النقطة — نقطة 2" [disabled] [ref=f7e103]: "2"
+                  - cell [ref=f7e104]:
+                    - textbox "رقم النقطة — نقطة 3" [disabled] [ref=f7e105]: "3"
+                - row [ref=f7e106]:
+                  - rowheader "رقم الطبقة LAYER NO." [ref=f7e107]:
+                    - generic [ref=f7e108]: رقم الطبقة
+                    - generic [ref=f7e109]: LAYER NO.
+                  - cell [ref=f7e110]:
+                    - textbox "رقم الطبقة — نقطة 1" [disabled] [ref=f7e111]:
+                      - /placeholder: "مثال: 3rd"
+                      - text: 3rd
+                  - cell [ref=f7e112]:
+                    - textbox "رقم الطبقة — نقطة 2" [disabled] [ref=f7e113]:
+                      - /placeholder: "مثال: 3rd"
+                      - text: 3rd
+                  - cell [ref=f7e114]:
+                    - textbox "رقم الطبقة — نقطة 3" [disabled] [ref=f7e115]:
+                      - /placeholder: "مثال: 3rd"
+                      - text: 3rd
+                - row [ref=f7e116]:
+                  - rowheader "المادة MATERIAL" [ref=f7e117]:
+                    - generic [ref=f7e118]: المادة
+                    - generic [ref=f7e119]: MATERIAL
+                  - cell [ref=f7e120]:
+                    - textbox "المادة — نقطة 1" [disabled] [ref=f7e121]:
+                      - /placeholder: "مثال: BASECOURSE"
+                      - text: BASECOURSE
+                  - cell [ref=f7e122]:
+                    - textbox "المادة — نقطة 2" [disabled] [ref=f7e123]:
+                      - /placeholder: "مثال: BASECOURSE"
+                      - text: BASECOURSE
+                  - cell [ref=f7e124]:
+                    - textbox "المادة — نقطة 3" [disabled] [ref=f7e125]:
+                      - /placeholder: "مثال: BASECOURSE"
+                      - text: BASECOURSE
+                - row [ref=f7e126]:
+                  - rowheader "وزن التربة الرطبة (جم) WET SOIL WT. (GM)" [ref=f7e127]:
+                    - generic [ref=f7e128]: وزن التربة الرطبة (جم)
+                    - generic [ref=f7e129]: WET SOIL WT. (GM)
+                  - cell [ref=f7e130]:
+                    - spinbutton "وزن التربة الرطبة (جم) — نقطة 1" [disabled] [ref=f7e131]: "2105"
+                  - cell [ref=f7e132]:
+                    - spinbutton "وزن التربة الرطبة (جم) — نقطة 2" [disabled] [ref=f7e133]: "2131"
+                  - cell [ref=f7e134]:
+                    - spinbutton "وزن التربة الرطبة (جم) — نقطة 3" [disabled] [ref=f7e135]: "2180"
+                - row [ref=f7e136]:
+                  - rowheader "الوعاء + المخروط قبل (جم) JAR + CONE BEFORE (GM)" [ref=f7e137]:
+                    - generic [ref=f7e138]: الوعاء + المخروط قبل (جم)
+                    - generic [ref=f7e139]: JAR + CONE BEFORE (GM)
+                  - cell [ref=f7e140]:
+                    - spinbutton "الوعاء + المخروط قبل (جم) — نقطة 1" [disabled] [ref=f7e141]: "6519"
+                  - cell [ref=f7e142]:
+                    - spinbutton "الوعاء + المخروط قبل (جم) — نقطة 2" [disabled] [ref=f7e143]: "6455"
+                  - cell [ref=f7e144]:
+                    - spinbutton "الوعاء + المخروط قبل (جم) — نقطة 3" [disabled] [ref=f7e145]: "6474"
+                - row [ref=f7e146]:
+                  - rowheader "الوعاء + المخروط بعد (جم) JAR + CONE AFTER (GM)" [ref=f7e147]:
+                    - generic [ref=f7e148]: الوعاء + المخروط بعد (جم)
+                    - generic [ref=f7e149]: JAR + CONE AFTER (GM)
+                  - cell [ref=f7e150]:
+                    - spinbutton "الوعاء + المخروط بعد (جم) — نقطة 1" [disabled] [ref=f7e151]: "3040"
+                  - cell [ref=f7e152]:
+                    - spinbutton "الوعاء + المخروط بعد (جم) — نقطة 2" [disabled] [ref=f7e153]: "3070"
+                  - cell [ref=f7e154]:
+                    - spinbutton "الوعاء + المخروط بعد (جم) — نقطة 3" [disabled] [ref=f7e155]: "3050"
+                - row [ref=f7e156]:
+                  - rowheader "رمل المخروط + الحفرة (جم) SAND IN CONE + HOLE" [ref=f7e157]:
+                    - generic [ref=f7e158]: رمل المخروط + الحفرة (جم)
+                    - generic [ref=f7e159]: SAND IN CONE + HOLE
+                  - cell "3479" [ref=f7e160]
+                  - cell "3385" [ref=f7e161]
+                  - cell "3424" [ref=f7e162]
+                - row [ref=f7e163]:
+                  - rowheader "رمل المخروط + القاعدة (جم) SAND IN CONE + PLATE (GM)" [ref=f7e164]:
+                    - generic [ref=f7e165]: رمل المخروط + القاعدة (جم)
+                    - generic [ref=f7e166]: SAND IN CONE + PLATE (GM)
+                  - cell [ref=f7e167]:
+                    - spinbutton "رمل المخروط + القاعدة (جم) — نقطة 1" [disabled] [ref=f7e168]: "1457"
+                  - cell [ref=f7e169]:
+                    - spinbutton "رمل المخروط + القاعدة (جم) — نقطة 2" [disabled] [ref=f7e170]: "1457"
+                  - cell [ref=f7e171]:
+                    - spinbutton "رمل المخروط + القاعدة (جم) — نقطة 3" [disabled] [ref=f7e172]: "1457"
+                - row [ref=f7e173]:
+                  - rowheader "الرمل في الحفرة (جم) SAND IN HOLE" [ref=f7e174]:
+                    - generic [ref=f7e175]: الرمل في الحفرة (جم)
+                    - generic [ref=f7e176]: SAND IN HOLE
+                  - cell "2022" [ref=f7e177]
+                  - cell "1928" [ref=f7e178]
+                  - cell "1967" [ref=f7e179]
+                - row [ref=f7e180]:
+                  - rowheader "كثافة الرمل المعايرة (جم/سم³) SAND BULK DENSITY" [ref=f7e181]:
+                    - generic [ref=f7e182]: كثافة الرمل المعايرة (جم/سم³)
+                    - generic [ref=f7e183]: SAND BULK DENSITY
+                  - cell [ref=f7e184]:
+                    - spinbutton "كثافة الرمل المعايرة (جم/سم³) — نقطة 1" [disabled] [ref=f7e185]: "1.67"
+                  - cell [ref=f7e186]:
+                    - spinbutton "كثافة الرمل المعايرة (جم/سم³) — نقطة 2" [disabled] [ref=f7e187]: "1.64"
+                  - cell [ref=f7e188]:
+                    - spinbutton "كثافة الرمل المعايرة (جم/سم³) — نقطة 3" [disabled] [ref=f7e189]: "1.64"
+                - row [ref=f7e190]:
+                  - rowheader "حجم الحفرة (سم³) TEST HOLE VOLUME" [ref=f7e191]:
+                    - generic [ref=f7e192]: حجم الحفرة (سم³)
+                    - generic [ref=f7e193]: TEST HOLE VOLUME
+                  - cell "1210.8" [ref=f7e194]
+                  - cell "1175.6" [ref=f7e195]
+                  - cell "1199.4" [ref=f7e196]
+                - row [ref=f7e197]:
+                  - rowheader "الكثافة الرطبة (جم/سم³) FILL WET DENSITY" [ref=f7e198]:
+                    - generic [ref=f7e199]: الكثافة الرطبة (جم/سم³)
+                    - generic [ref=f7e200]: FILL WET DENSITY
+                  - cell "1.739" [ref=f7e201]
+                  - cell "1.813" [ref=f7e202]
+                  - cell "1.818" [ref=f7e203]
+                - row [ref=f7e204]:
+                  - rowheader "رقم العلبة CAN NO." [ref=f7e205]:
+                    - generic [ref=f7e206]: رقم العلبة
+                    - generic [ref=f7e207]: CAN NO.
+                  - cell [ref=f7e208]:
+                    - textbox "رقم العلبة — نقطة 1" [disabled] [ref=f7e209]:
+                      - /placeholder: "مثال: B-1"
+                      - text: B-1
+                  - cell [ref=f7e210]:
+                    - textbox "رقم العلبة — نقطة 2" [disabled] [ref=f7e211]:
+                      - /placeholder: "مثال: B-1"
+                      - text: B-2
+                  - cell [ref=f7e212]:
+                    - textbox "رقم العلبة — نقطة 3" [disabled] [ref=f7e213]:
+                      - /placeholder: "مثال: B-1"
+                      - text: B-3
+                - row [ref=f7e214]:
+                  - rowheader "تربة رطبة + علبة (جم) WET SOIL + CAN (GM)" [ref=f7e215]:
+                    - generic [ref=f7e216]: تربة رطبة + علبة (جم)
+                    - generic [ref=f7e217]: WET SOIL + CAN (GM)
+                  - cell [ref=f7e218]:
+                    - spinbutton "تربة رطبة + علبة (جم) — نقطة 1" [disabled] [ref=f7e219]: "129.6"
+                  - cell [ref=f7e220]:
+                    - spinbutton "تربة رطبة + علبة (جم) — نقطة 2" [disabled] [ref=f7e221]: "114.7"
+                  - cell [ref=f7e222]:
+                    - spinbutton "تربة رطبة + علبة (جم) — نقطة 3" [disabled] [ref=f7e223]: "114.7"
+                - row [ref=f7e224]:
+                  - rowheader "تربة جافة + علبة (جم) DRY SOIL + CAN (GM)" [ref=f7e225]:
+                    - generic [ref=f7e226]: تربة جافة + علبة (جم)
+                    - generic [ref=f7e227]: DRY SOIL + CAN (GM)
+                  - cell [ref=f7e228]:
+                    - spinbutton "تربة جافة + علبة (جم) — نقطة 1" [disabled] [ref=f7e229]: "125.8"
+                  - cell [ref=f7e230]:
+                    - spinbutton "تربة جافة + علبة (جم) — نقطة 2" [disabled] [ref=f7e231]: "111.5"
+                  - cell [ref=f7e232]:
+                    - spinbutton "تربة جافة + علبة (جم) — نقطة 3" [disabled] [ref=f7e233]: "111.5"
+                - row [ref=f7e234]:
+                  - rowheader "وزن العلبة (جم) CAN WEIGHT (GM)" [ref=f7e235]:
+                    - generic [ref=f7e236]: وزن العلبة (جم)
+                    - generic [ref=f7e237]: CAN WEIGHT (GM)
+                  - cell [ref=f7e238]:
+                    - spinbutton "وزن العلبة (جم) — نقطة 1" [disabled] [ref=f7e239]: "30.2"
+                  - cell [ref=f7e240]:
+                    - spinbutton "وزن العلبة (جم) — نقطة 2" [disabled] [ref=f7e241]: "32.5"
+                  - cell [ref=f7e242]:
+                    - spinbutton "وزن العلبة (جم) — نقطة 3" [disabled] [ref=f7e243]: "32.5"
+                - row [ref=f7e244]:
+                  - rowheader "نسبة الرطوبة (%) WATER CONTENT (%)" [ref=f7e245]:
+                    - generic [ref=f7e246]: نسبة الرطوبة (%)
+                    - generic [ref=f7e247]: WATER CONTENT (%)
+                  - cell "4" [ref=f7e248]
+                  - cell "4.1" [ref=f7e249]
+                  - cell "4.1" [ref=f7e250]
+                - row [ref=f7e251]:
+                  - 'rowheader "أو: نسبة الرطوبة مباشرة (%) MOISTURE (DIRECT ENTRY)" [ref=f7e252]':
+                    - generic [ref=f7e253]: "أو: نسبة الرطوبة مباشرة (%)"
+                    - generic [ref=f7e254]: MOISTURE (DIRECT ENTRY)
+                  - cell [ref=f7e255]:
+                    - 'spinbutton "أو: نسبة الرطوبة مباشرة (%) — نقطة 1" [disabled] [ref=f7e256]'
+                  - cell [ref=f7e257]:
+                    - 'spinbutton "أو: نسبة الرطوبة مباشرة (%) — نقطة 2" [disabled] [ref=f7e258]'
+                  - cell [ref=f7e259]:
+                    - 'spinbutton "أو: نسبة الرطوبة مباشرة (%) — نقطة 3" [disabled] [ref=f7e260]'
+                - row [ref=f7e261]:
+                  - rowheader "الكثافة الجافة (جم/سم³) FILL DRY DENSITY" [ref=f7e262]:
+                    - generic [ref=f7e263]: الكثافة الجافة (جم/سم³)
+                    - generic [ref=f7e264]: FILL DRY DENSITY
+                  - cell "1.672" [ref=f7e265]
+                  - cell "1.742" [ref=f7e266]
+                  - cell "1.747" [ref=f7e267]
+                - row [ref=f7e268]:
+                  - rowheader "نسبة الدك (%) PERCENT COMPACTION" [ref=f7e269]:
+                    - generic [ref=f7e270]: نسبة الدك (%)
+                    - generic [ref=f7e271]: PERCENT COMPACTION
+                  - cell "92.9 ✗" [ref=f7e272]
+                  - cell "96.8 ✓" [ref=f7e273]
+                  - cell "97 ✓" [ref=f7e274]
+            - generic [ref=f7e275]:
+              - paragraph [ref=f7e276]: مرجع بروكتور المعدل والمتطلبات (تُطبع على الكشف)
+              - generic [ref=f7e277]:
+                - generic [ref=f7e278]:
+                  - generic [ref=f7e279]: اربط باختبار بروكتور معتمد (تُجمَّد القيم)
+                  - combobox "اربط باختبار بروكتور معتمد (تُجمَّد القيم)" [disabled] [ref=f7e280]:
+                    - generic: إدخال يدوي
+                - generic [ref=f7e283]:
+                  - generic [ref=f7e284]: طريقة بروكتور (تُطبع كما هي)
+                  - textbox [disabled] [ref=f7e285]: MODIFIED PROCTOR (ASTM D1557, METHOD D)
+                - generic [ref=f7e286]:
+                  - generic [ref=f7e287]: MDD القصوى (جم/سم³)
+                  - spinbutton "MDD القصوى (جم/سم³)" [disabled] [ref=f7e288]: "1.8"
+                - generic [ref=f7e289]:
+                  - generic [ref=f7e290]: OMC المثلى (%)
+                  - spinbutton "OMC المثلى (%)" [disabled] [ref=f7e291]: "6.5"
+                - generic [ref=f7e292]:
+                  - generic [ref=f7e293]: نسبة الدك المطلوبة (%)
+                  - spinbutton "نسبة الدك المطلوبة (%)" [disabled] [ref=f7e294]: "95"
+                - generic [ref=f7e295]:
+                  - generic [ref=f7e296]: سماكة الطبقة المحددة (سم)
+                  - spinbutton "سماكة الطبقة المحددة (سم)" [disabled] [ref=f7e297]: "15"
+        - generic [ref=f7e298]:
+          - heading "النتائج" [level=3] [ref=f7e300]
+          - generic [ref=f7e301]:
+            - generic [ref=f7e302]:
+              - generic [ref=f7e303]:
+                - paragraph [ref=f7e305]: الكثافة الرطبة ρt — نقطة 1
+                - paragraph [ref=f7e306]: 1.739g/cm³
+              - generic [ref=f7e307]:
+                - paragraph [ref=f7e309]: نسبة الرطوبة w — نقطة 1
+                - paragraph [ref=f7e310]: 4%
+              - generic [ref=f7e311]:
+                - generic [ref=f7e312]:
+                  - paragraph [ref=f7e313]: الكثافة الجافة الميدانية ρd — نقطة 1
+                  - generic [ref=f7e314]: معتمد
+                - paragraph [ref=f7e315]: 1.672g/cm³
+              - generic [ref=f7e316]:
+                - generic [ref=f7e317]:
+                  - paragraph [ref=f7e318]: نسبة الدك النسبية (RC) — نقطة 1
+                  - generic [ref=f7e319]: معتمد
+                - paragraph [ref=f7e320]: 92.9%
+                - paragraph [ref=f7e321]: غير مطابق للحد المطلوب
+              - generic [ref=f7e322]:
+                - paragraph [ref=f7e324]: الكثافة الرطبة ρt — نقطة 2
+                - paragraph [ref=f7e325]: 1.813g/cm³
+              - generic [ref=f7e326]:
+                - paragraph [ref=f7e328]: نسبة الرطوبة w — نقطة 2
+                - paragraph [ref=f7e329]: 4.1%
+              - generic [ref=f7e330]:
+                - generic [ref=f7e331]:
+                  - paragraph [ref=f7e332]: الكثافة الجافة الميدانية ρd — نقطة 2
+                  - generic [ref=f7e333]: معتمد
+                - paragraph [ref=f7e334]: 1.742g/cm³
+              - generic [ref=f7e335]:
+                - generic [ref=f7e336]:
+                  - paragraph [ref=f7e337]: نسبة الدك النسبية (RC) — نقطة 2
+                  - generic [ref=f7e338]: معتمد
+                - paragraph [ref=f7e339]: 96.8%
+                - paragraph [ref=f7e340]: مطابق
+              - generic [ref=f7e341]:
+                - paragraph [ref=f7e343]: الكثافة الرطبة ρt — نقطة 3
+                - paragraph [ref=f7e344]: 1.818g/cm³
+              - generic [ref=f7e345]:
+                - paragraph [ref=f7e347]: نسبة الرطوبة w — نقطة 3
+                - paragraph [ref=f7e348]: 4.1%
+              - generic [ref=f7e349]:
+                - generic [ref=f7e350]:
+                  - paragraph [ref=f7e351]: الكثافة الجافة الميدانية ρd — نقطة 3
+                  - generic [ref=f7e352]: معتمد
+                - paragraph [ref=f7e353]: 1.747g/cm³
+              - generic [ref=f7e354]:
+                - generic [ref=f7e355]:
+                  - paragraph [ref=f7e356]: نسبة الدك النسبية (RC) — نقطة 3
+                  - generic [ref=f7e357]: معتمد
+                - paragraph [ref=f7e358]: 97%
+                - paragraph [ref=f7e359]: مطابق
+              - generic [ref=f7e360]:
+                - generic [ref=f7e361]:
+                  - paragraph [ref=f7e362]: أدنى نسبة دك بين النقاط
+                  - generic [ref=f7e363]: معتمد
+                - paragraph [ref=f7e364]: 92.9%
+                - paragraph [ref=f7e365]: توجد نقاط غير مطابقة
+            - list [ref=f7e366]:
+              - listitem [ref=f7e367]:
+                - paragraph [ref=f7e372]: الكثافة الجافة القصوى (1.8) مُدخلة يدويًا وغير مربوطة باختبار بروكتور معتمد. نسبة الدك بأكملها مبنية على هذا الرقم — اربطه بالاختبار المرجعي ليُتحقَّق منه آليًا عند كل حفظ.
+        - generic [ref=f7e373]:
+          - heading "الأجهزة المستخدمة والمعايرة متطلبات المعايرة غير مكتملة" [level=3] [ref=f7e375]:
+            - generic [ref=f7e376]: الأجهزة المستخدمة والمعايرة
+            - generic [ref=f7e377]: متطلبات المعايرة غير مكتملة
+          - generic [ref=f7e378]:
+            - paragraph [ref=f7e379]: تاريخ تنفيذ الاختبار غير مسجّل، ولا يمكن إثبات سريان المعايرة يومها بدونه. سجّله من بطاقة «معلومات الاختبار» — وبدونه تُمنع الشهادة.
+            - generic [ref=f7e380]:
+              - paragraph [ref=f7e381]: المتطلبات القياسية (ISO 17025) لهذا الاختبار
+              - list [ref=f7e382]:
+                - listitem [ref=f7e383]:
+                  - generic [ref=f7e388]: ميزان معاير
+                  - generic [ref=f7e389]: لا معايرة سارية يوم التنفيذ
+                - listitem [ref=f7e390]:
+                  - generic [ref=f7e395]: جهاز قياس الكثافة (مخروط رملي أو جهاز نووي)
+                  - generic [ref=f7e396]: لا معايرة سارية يوم التنفيذ
+              - paragraph [ref=f7e397]: تُمنع إصدار الشهادة ما لم تُستوفَ كل المتطلبات بجهاز معاير ساري المعايرة.
+            - generic [ref=f7e398]:
+              - generic [ref=f7e399] [cursor=pointer]:
+                - checkbox "JPR-EQ-00011 ميزان إلكتروني 0.01 جم ميزان تاريخ تنفيذ الاختبار غير مسجّل" [checked] [ref=f7e400]
+                - generic [ref=f7e401]: JPR-EQ-00011
+                - generic [ref=f7e402]: ميزان إلكتروني 0.01 جم
+                - generic [ref=f7e403]: ميزان
+                - generic [ref=f7e404]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e405] [cursor=pointer]:
+                - checkbox "JPR-EQ-00012 ميزان إلكتروني 0.1 جم (سعة 30 كجم) ميزان تاريخ تنفيذ الاختبار غير مسجّل" [checked] [ref=f7e406]
+                - generic [ref=f7e407]: JPR-EQ-00012
+                - generic [ref=f7e408]: ميزان إلكتروني 0.1 جم (سعة 30 كجم)
+                - generic [ref=f7e409]: ميزان
+                - generic [ref=f7e410]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e411] [cursor=pointer]:
+                - checkbox "JPR-EQ-00013 فرن تجفيف 110±5 °م فرن تجفيف تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e412]
+                - generic [ref=f7e413]: JPR-EQ-00013
+                - generic [ref=f7e414]: فرن تجفيف 110±5 °م
+                - generic [ref=f7e415]: فرن تجفيف
+                - generic [ref=f7e416]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e417] [cursor=pointer]:
+                - checkbox "JPR-EQ-00014 فرن تجفيف 60 °م (تربة جبسية/سبخة) فرن تجفيف تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e418]
+                - generic [ref=f7e419]: JPR-EQ-00014
+                - generic [ref=f7e420]: فرن تجفيف 60 °م (تربة جبسية/سبخة)
+                - generic [ref=f7e421]: فرن تجفيف
+                - generic [ref=f7e422]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e423] [cursor=pointer]:
+                - checkbox "JPR-EQ-00015 جهاز المخروط الرملي 6 بوصة مخروط رملي تاريخ تنفيذ الاختبار غير مسجّل" [checked] [ref=f7e424]
+                - generic [ref=f7e425]: JPR-EQ-00015
+                - generic [ref=f7e426]: جهاز المخروط الرملي 6 بوصة
+                - generic [ref=f7e427]: مخروط رملي
+                - generic [ref=f7e428]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e429] [cursor=pointer]:
+                - checkbox "JPR-EQ-00016 قالب دك بروكتور 4 و6 بوصة + مطرقة قالب دك تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e430]
+                - generic [ref=f7e431]: JPR-EQ-00016
+                - generic [ref=f7e432]: قالب دك بروكتور 4 و6 بوصة + مطرقة
+                - generic [ref=f7e433]: قالب دك
+                - generic [ref=f7e434]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e435] [cursor=pointer]:
+                - checkbox "JPR-EQ-00017 مجموعة مناخل قياسية ASTM مجموعة مناخل تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e436]
+                - generic [ref=f7e437]: JPR-EQ-00017
+                - generic [ref=f7e438]: مجموعة مناخل قياسية ASTM
+                - generic [ref=f7e439]: مجموعة مناخل
+                - generic [ref=f7e440]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e441] [cursor=pointer]:
+                - checkbox "JPR-EQ-00018 جهاز كازاجراندي لحد السيولة جهاز كازاجراندي تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e442]
+                - generic [ref=f7e443]: JPR-EQ-00018
+                - generic [ref=f7e444]: جهاز كازاجراندي لحد السيولة
+                - generic [ref=f7e445]: جهاز كازاجراندي
+                - generic [ref=f7e446]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e447] [cursor=pointer]:
+                - checkbox "JPR-EQ-00019 جهاز CBR بمكبس 3 بوصة² جهاز CBR تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e448]
+                - generic [ref=f7e449]: JPR-EQ-00019
+                - generic [ref=f7e450]: جهاز CBR بمكبس 3 بوصة²
+                - generic [ref=f7e451]: جهاز CBR
+                - generic [ref=f7e452]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e453] [cursor=pointer]:
+                - checkbox "JPR-EQ-00020 حلقة تحميل معايرة (Proving Ring) حلقة تحميل (Proving Ring) تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e454]
+                - generic [ref=f7e455]: JPR-EQ-00020
+                - generic [ref=f7e456]: حلقة تحميل معايرة (Proving Ring)
+                - generic [ref=f7e457]: حلقة تحميل (Proving Ring)
+                - generic [ref=f7e458]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e459] [cursor=pointer]:
+                - checkbox "JPR-EQ-00021 إطار تحميل هيدروليكي + ساعات قياس إطار تحميل تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e460]
+                - generic [ref=f7e461]: JPR-EQ-00021
+                - generic [ref=f7e462]: إطار تحميل هيدروليكي + ساعات قياس
+                - generic [ref=f7e463]: إطار تحميل
+                - generic [ref=f7e464]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e465] [cursor=pointer]:
+                - checkbox "JPR-EQ-00022 مطرقة الاختراق القياسي 63.5 كجم مطرقة الاختراق القياسي (SPT) تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e466]
+                - generic [ref=f7e467]: JPR-EQ-00022
+                - generic [ref=f7e468]: مطرقة الاختراق القياسي 63.5 كجم
+                - generic [ref=f7e469]: مطرقة الاختراق القياسي (SPT)
+                - generic [ref=f7e470]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e471] [cursor=pointer]:
+                - checkbox "JPR-EQ-00023 آخذة مشقوقة قياسية آخذة مشقوقة (Split-Spoon) تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e472]
+                - generic [ref=f7e473]: JPR-EQ-00023
+                - generic [ref=f7e474]: آخذة مشقوقة قياسية
+                - generic [ref=f7e475]: آخذة مشقوقة (Split-Spoon)
+                - generic [ref=f7e476]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e477] [cursor=pointer]:
+                - checkbox "JPR-EQ-00024 جهاز قياس الأس الهيدروجيني جهاز pH تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e478]
+                - generic [ref=f7e479]: JPR-EQ-00024
+                - generic [ref=f7e480]: جهاز قياس الأس الهيدروجيني
+                - generic [ref=f7e481]: جهاز pH
+                - generic [ref=f7e482]: تاريخ تنفيذ الاختبار غير مسجّل
+              - generic [ref=f7e483] [cursor=pointer]:
+                - checkbox "JPR-EQ-00025 أدوات المعايرة الكيميائية (كبريتات/كلوريدات) أدوات معايرة كيميائية تاريخ تنفيذ الاختبار غير مسجّل" [ref=f7e484]
+                - generic [ref=f7e485]: JPR-EQ-00025
+                - generic [ref=f7e486]: أدوات المعايرة الكيميائية (كبريتات/كلوريدات)
+                - generic [ref=f7e487]: أدوات معايرة كيميائية
+                - generic [ref=f7e488]: تاريخ تنفيذ الاختبار غير مسجّل
+            - generic [ref=f7e489]:
+              - paragraph [ref=f7e490]: الاختبار معتمد — سيُسجَّل هذا التصحيح في سجلّ التدقيق باسمك.
+              - button "حفظ الأجهزة" [disabled]
+        - generic [ref=f7e491]:
+          - heading "صور الاختبار ومرفقاته" [level=3] [ref=f7e493]
+          - generic [ref=f7e497]:
+            - generic [ref=f7e498]:
+              - generic [ref=f7e499]:
+                - generic [ref=f7e500]: نوع المستند
+                - combobox "نوع المستند" [ref=f7e501]:
+                  - generic: أخرى
+              - generic [ref=f7e504] [cursor=pointer]: رفع ملف (PDF / صور / Office)
+            - list [ref=f7e508]:
+              - listitem [ref=f7e509]: لا مستندات مؤرشفة بعد.
+        - generic [ref=f7e511]:
+          - paragraph [ref=f7e512]: الاختبار معتمد من مدير النظام بتاريخ 15/07/2026.
+          - generic [ref=f7e513]:
+            - link "عرض / طباعة التقرير" [ref=f7e514] [cursor=pointer]:
+              - /url: /tests/7785f43c-6a42-463a-bcd6-99fb524b8239/report
+            - button "تقرير محرَّر" [ref=f7e515]
+            - link "JPR-CERT-2026-00011" [ref=f7e519] [cursor=pointer]:
+              - /url: /certificates/b34c45fe-9040-4bc5-9df8-77c2bd5bbe39
+            - generic [ref=f7e520]: ملغاة
+            - generic [ref=f7e521]:
+              - button "إعادة إصدار الشهادة" [disabled]
+              - generic [ref=f7e522]:
+                - paragraph [ref=f7e523]: "لا يمكن الإصدار بعد:"
+                - list [ref=f7e524]:
+                  - listitem [ref=f7e525]: تاريخ التنفيذ غير مسجّل — لا يمكن إثبات سريان المعايرة يومها
+                - paragraph [ref=f7e526]: صحّح ما سبق من بطاقتَي «معلومات الاختبار» و«الأجهزة المستخدمة والمعايرة» أعلاه.

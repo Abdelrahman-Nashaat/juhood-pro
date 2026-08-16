@@ -22,7 +22,7 @@ export function PerformedDateField({ testId, value, readOnly, lockedReason }: {
 }) {
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(value ?? riyadhTodayIso());
+  const [draft, setDraft] = React.useState(value ?? "");
   const [pending, start] = React.useTransition();
 
   function save() {
@@ -48,7 +48,7 @@ export function PerformedDateField({ testId, value, readOnly, lockedReason }: {
           {!readOnly && (
             <button
               type="button"
-              onClick={() => { setDraft(value ?? riyadhTodayIso()); setEditing(true); }}
+              onClick={() => { setDraft(value ?? ""); setEditing(true); }}
               /* ‏كان ٢٢×٢٢ — دون الحدّ الأدنى ٢٤×٢٤ في WCAG 2.5.8. والزرّ يفتح الحقل الذي
                  ‏يمنع غيابُه إصدارَ الشهادة، فتفويت الضغطة يوقف الشغل كلّه. */
               className="rounded p-2 text-muted-foreground transition hover:bg-muted hover:text-navy"
@@ -86,7 +86,11 @@ export function PerformedDateField({ testId, value, readOnly, lockedReason }: {
       </p>
       <div className="flex items-center justify-between gap-2">
         {/* عمل اليوم هو الحالة الشائعة، ولا يجوز أن يكلّف أكثر من نقرة — وإلّا صار الحقل
-            عبئًا يُتحايل عليه. لكنها نقرة يقولها المستخدم، لا افتراضٌ يُكتب عنه. */}
+            عبئًا يُتحايل عليه. لكنها نقرة يقولها المستخدم، لا افتراضٌ يُكتب عنه.
+
+            ‏وكان الحقل يُفتح مملوءًا بتاريخ اليوم فيناقض هذا بعينه: حقلٌ كل غايته أن يقول
+            ‏«ليس يوم الإدخال» يبدأ بيوم الإدخال، فنقرةُ «حفظ» بلا انتباه تختم التاريخ
+            ‏الخطأ على كشفٍ ترويسته DATE TESTED. يبدأ فارغًا الآن، و«حفظ» معطَّل حتى يُملأ. */}
         <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(riyadhTodayIso())} disabled={pending}>
           اليوم
         </Button>

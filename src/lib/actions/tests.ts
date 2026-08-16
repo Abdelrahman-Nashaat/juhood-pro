@@ -9,7 +9,7 @@ import { getTestDefinition } from "@/lib/tests/registry";
 import { runTestCalc } from "@/lib/tests/run";
 import { notify, roleRecipients } from "@/lib/notify";
 import { riyadhTodayIso } from "@/lib/utils";
-import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
+import { traceabilityEditPolicy, instrumentSetChanged } from "@/lib/tests/traceability-edit";
 import { hasValidCertificateForTest } from "@/lib/tests/certified";
 import type { Json } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
@@ -319,7 +319,8 @@ export async function setTestEquipmentAction(
     );
     if (error) return { ok: false, error: arDbError(error) };
   }
-  if (postApproval) {
+  // ‏لا يُقيَّد صفٌّ إلا إذا تغيّرت الأجهزة فعلًا — انظر `instrumentSetChanged`.
+  if (postApproval && instrumentSetChanged(before, ids)) {
     await logPostApprovalTraceabilityEdit(
       ctx.employee.id, "test_equipment", testId,
       "تصحيح أجهزة اختبار معتمد (أثر المعايرة)",

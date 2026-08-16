@@ -73,3 +73,21 @@ export function traceabilityEditPolicy(input: TraceabilityEditInput): Traceabili
     postApproval: true,
   };
 }
+
+/**
+ * ‏هل تغيّرت مجموعة الأجهزة فعلًا؟ — شرطُ قيدِ التدقيق.
+ *
+ * ‏`setTestPerformedDateAction` تستدعي `setTestEquipmentAction` بالمجموعة نفسها بعد تصحيح
+ * ‏التاريخ، لتُعيد حلّ شهادة المعايرة على اليوم الجديد. فكان كل تصحيح تاريخ يُخلِّف في السجلّ
+ * ‏صفَّ «تصحيح أجهزة» بـ`before` مطابقة لـ`after` — شهادةٌ على تغييرٍ لم يقع، في الدفتر الوحيد
+ * ‏الذي يقرؤه المدقّق ليعرف ما مُسَّ بعد توقيع المراجع. ونقرُ «حفظ» مرتين كان يفعلها أيضًا.
+ *
+ * ‏و`before === null` تعني **تعذّرت القراءة** لا «لا أجهزة»: عندها لا نستطيع إثبات عدم
+ * ‏التغيير، فيُقيَّد الصفّ. الترتيب لا يهمّ — المجموعة لا الترتيب.
+ */
+export function instrumentSetChanged(before: string[] | null, after: string[]): boolean {
+  if (before === null) return true;
+  if (before.length !== after.length) return true;
+  const seen = new Set(before);
+  return after.some((id) => !seen.has(id));
+}

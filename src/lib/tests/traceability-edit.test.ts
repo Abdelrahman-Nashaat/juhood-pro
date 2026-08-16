@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { traceabilityEditPolicy } from "./traceability-edit";
+import { traceabilityEditPolicy, instrumentSetChanged } from "./traceability-edit";
 
 const base = { status: "draft", hasValidCertificate: false, canEnter: true, canReview: true };
 
@@ -49,5 +49,37 @@ describe("traceabilityEditPolicy", () => {
     const p = traceabilityEditPolicy({ ...base, status: "completed", hasValidCertificate: true });
     expect(p.editable).toBe(false);
     expect(p.postApproval).toBe(false);
+  });
+});
+
+describe("instrumentSetChanged", () => {
+  const A = "aaaaaaaa-0000-0000-0000-000000000001";
+  const B = "bbbbbbbb-0000-0000-0000-000000000002";
+  const C = "cccccccc-0000-0000-0000-000000000003";
+
+  /*
+   * ‏وقع فعلًا على الإنتاج: تصحيح تاريخ تنفيذ اختبار الكحيلي المعتمد خلّف في سجلّ التدقيق
+   * ‏صفَّ «تصحيح أجهزة» بـ`before` مطابقة تمامًا لـ`after` — لأن مسار التاريخ يُعيد استدعاء
+   * ‏مسار الأجهزة بالمجموعة نفسها ليُعيد حلّ شهادة المعايرة على اليوم الجديد.
+   */
+  it("‏المجموعة نفسها ⇒ لا قيد: صفٌّ يشهد بتغييرٍ لم يقع يُفسد الدفتر الذي يقرؤه المدقّق", () => {
+    expect(instrumentSetChanged([A, B], [A, B])).toBe(false);
+    expect(instrumentSetChanged([], [])).toBe(false);
+  });
+
+  it("‏الترتيب ليس تغييرًا — الشرط على المجموعة", () => {
+    expect(instrumentSetChanged([A, B, C], [C, A, B])).toBe(false);
+  });
+
+  it("‏إضافة أو حذف أو استبدال ⇒ يُقيَّد", () => {
+    expect(instrumentSetChanged([A], [A, B])).toBe(true);
+    expect(instrumentSetChanged([A, B], [A])).toBe(true);
+    expect(instrumentSetChanged([A, B], [A, C])).toBe(true);
+    expect(instrumentSetChanged([], [A])).toBe(true);
+  });
+
+  it("‏`null` تعني تعذّرت القراءة لا «لا أجهزة» — فلا يُدّعى عدم التغيير", () => {
+    expect(instrumentSetChanged(null, [])).toBe(true);
+    expect(instrumentSetChanged(null, [A])).toBe(true);
   });
 });
