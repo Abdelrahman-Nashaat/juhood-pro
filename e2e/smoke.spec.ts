@@ -364,6 +364,9 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     await page.goto(await firstTestPage(page));
 
     await expect(page.getByText("تاريخ التنفيذ", { exact: true })).toBeVisible();
+    // ‏الحال المعروضة قبل الفتح: إمّا تاريخ مسجَّل أو «غير مسجّل». تُقرأ أولًا لأن التوقّع
+    // ‏بعد الفتح يختلف بينهما، وتثبيتُ أحدهما يجعل الفحص يسقط على بيئةٍ سليمة.
+    const unset = await page.getByText("غير مسجّل — يمنع إصدار الشهادة").isVisible().catch(() => false);
     // زرّ التعديل هو الفارق: قبل هذا كان الحقل عرضًا فقط، والقيمة تُخمَّن بيوم الإدخال.
     await page.getByRole("button", { name: "تعديل تاريخ التنفيذ" }).click();
     const input = page.locator("#performed-date");
@@ -373,6 +376,23 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     const max = await input.getAttribute("max");
     expect(max, "لا سقف على التاريخ — يقبل المستقبل").toBeTruthy();
     expect(new Date(max!).getTime()).toBeLessThanOrEqual(Date.now() + 86_400_000);
+
+    /*
+     * ‏والمحرِّر لا يفترض. كان يُفتح مملوءًا بتاريخ **اليوم** — وهو الشيء الوحيد الذي وُجد
+     * ‏هذا الحقل لينفيه: «يوم إجراء الاختبار لا يوم إدخال البيانات». نقرةُ «حفظ» بلا انتباه
+     * ‏كانت تختم يومَ الإدخال على كشفٍ ترويسته DATE TESTED وتقلب معه حكم بوابة المعايرة.
+     * ‏وزرّ «اليوم» موجود لمن أراده صراحةً — نقرة يقولها المستخدم، لا افتراضٌ يُكتب عنه.
+     */
+    const value = await input.inputValue();
+    if (unset) {
+      expect(value, "تاريخ غير مسجّل والمحرّر يُفتح مملوءًا — افتراضٌ يُكتب باسم المستخدم").toBe("");
+      await expect(
+        page.getByRole("button", { name: "حفظ", exact: true }),
+        "حقل فارغ وزرّ الحفظ متاح — نقرةٌ واحدة تحفظ لا شيء",
+      ).toBeDisabled();
+    } else {
+      expect(value, "تاريخ مسجَّل ولا يظهر في المحرّر").not.toBe("");
+    }
   });
 
   test("بطاقة الأجهزة تُعلن التاريخ الذي تُحسب عليه حالة المعايرة", async ({ page }) => {
