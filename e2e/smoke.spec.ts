@@ -499,16 +499,6 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
    */
   test("رابط التحقّق على الكشف المطبوع يحمل الرمز المبهم لا الرقم المتسلسل", async ({ page }) => {
     await loginAs(page, "مدير");
-    await page.goto("/certificates?status=valid");
-    const row = page.locator('a[href^="/certificates/"]').first();
-    await row.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    test.skip((await row.count()) === 0, "لا شهادات سارية في هذه البيئة");
-
-    // من الشهادة إلى الاختبار الذي صدرت له، ثم إلى كشفه المطبوع.
-    await page.goto((await row.getAttribute("href"))!);
-    const serial = (await page.getByText(/^JPR-CERT-\d{4}-\d+$/).first().textContent())?.trim();
-    test.skip(!serial, "الشهادة بلا رقم متسلسل");
-
     await page.goto("/tests");
     const testLink = page.locator('a[href^="/tests/"]').first();
     await testLink.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});

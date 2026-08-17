@@ -67,7 +67,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   // Certificate → QR + barcode data-URIs
   const { data: cert } = await supabase.from("certificates").select("cert_number, verify_token").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle();
   // ‏الـQR يحمل الرمز المبهم، والباركود يبقى الرقم المتسلسل (معرّف أرشفة لا بوابة تحقّق).
-  const certModel = cert?.cert_number ? { cert_number: cert.cert_number, verify_token: cert.verify_token, qr: await qrDataUrl(cert.verify_token, 120), barcode: await barcodeDataUrl(cert.cert_number) } : null;
+  const certModel = cert?.cert_number && cert.verify_token ? { cert_number: cert.cert_number, verify_token: cert.verify_token, qr: await qrDataUrl(cert.verify_token, 120), barcode: await barcodeDataUrl(cert.cert_number) } : null;
 
   // Image blocks → data-URIs (embedded so Word is self-contained)
   const imageDataUris = new Map<string, string>();

@@ -92,7 +92,10 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     // ‏`verify_token` هو ما يُشفَّر في الـQR المطبوع — الرقم المتسلسل يفتح الحمولة المختصرة.
     .from("certificates").select("id, cert_number, verify_token").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
     .order("issued_at", { ascending: false }).limit(1).maybeSingle();
-  const certModel = cert?.cert_number
+  // ‏الشرط على **الرمز** لا على الرقم: الوثيقة تحتاج الرمز، و`printedVerifyUrl` ترمي
+  // ‏عند غيابه. لو سقط العمود من الـselect يومًا، لَمرَّ شرطُ الرقم وانهارت الصفحة كلّها
+  // ‏عند التذييل بدل أن تُسقِط سطر التحقّق وحده.
+  const certModel = cert?.cert_number && cert.verify_token
     ? {
         cert_number: cert.cert_number,
         verify_token: cert.verify_token,
