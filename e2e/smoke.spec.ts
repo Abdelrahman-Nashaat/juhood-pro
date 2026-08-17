@@ -489,6 +489,48 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     await page.goto((await row.getAttribute("href"))!);
     await expect(page.getByText("تاريخ تنفيذ الاختبار")).toBeVisible();
   });
+
+  /*
+   * ‏الكشف المطبوع هو الورقة التي يستلمها العميل، ورابط التحقّق عليها كان يحمل **الرقم
+   * ‏المتسلسل** — والرقم يفتح الحمولة المختصرة التي تطلب من القارئ أن يمسح الـQR، وهو ما
+   * ‏فعله للتوّ. حلقةٌ مغلقة، وسطح تعدادٍ معًا. لم يره أي فحص: رابطٌ داخل صورة PNG لا
+   * ‏تراه بوابة. الحارس هنا على **التوصيل** (أي قيمة مرّرتها الصفحة)، و`printedVerifyUrl`
+   * ‏ترمي على مستوى الدالة.
+   */
+  test("رابط التحقّق على الكشف المطبوع يحمل الرمز المبهم لا الرقم المتسلسل", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/certificates?status=valid");
+    const row = page.locator('a[href^="/certificates/"]').first();
+    await row.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    test.skip((await row.count()) === 0, "لا شهادات سارية في هذه البيئة");
+
+    // من الشهادة إلى الاختبار الذي صدرت له، ثم إلى كشفه المطبوع.
+    await page.goto((await row.getAttribute("href"))!);
+    const serial = (await page.getByText(/^JPR-CERT-\d{4}-\d+$/).first().textContent())?.trim();
+    test.skip(!serial, "الشهادة بلا رقم متسلسل");
+
+    await page.goto("/tests");
+    const testLink = page.locator('a[href^="/tests/"]').first();
+    await testLink.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    test.skip((await testLink.count()) === 0, "لا اختبارات في هذه البيئة");
+
+    // ‏كل كشفٍ يحمل رابط تحقّق: لا واحد منها يحمل رقمًا متسلسلًا. المرور على أكثر من
+    // ‏اختبار لأن المُشهَّد وحده هو من يطبع الرابط، وأول اختبار قد لا يكون مُشهَّدًا.
+    const hrefs = await page.locator('a[href^="/tests/"]').evaluateAll((els) =>
+      [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!))].slice(0, 6),
+    );
+    let seen = 0;
+    for (const href of hrefs) {
+      await page.goto(`${href}/report`);
+      const url = page.getByText(/\/verify\//).first();
+      if ((await url.count()) === 0) continue;
+      const text = (await url.textContent())?.trim() ?? "";
+      seen++;
+      expect(text, "الكشف المطبوع يحمل الرقم المتسلسل — يفتح الحمولة المختصرة").not.toContain("JPR-CERT-");
+      expect(text).toMatch(/\/verify\/[0-9a-f]{24,}$/);
+    }
+    test.skip(seen === 0, "لا كشف مُشهَّد في هذه البيئة");
+  });
 });
 
 test.describe("صندوق أخطاء النظام — الخطأ يُرى بلا شكوى على واتساب", () => {
