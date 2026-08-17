@@ -6,7 +6,7 @@ import {
 } from "@/lib/types";
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
-import { verifyUrl } from "@/lib/cert/qr";
+import { printedVerifyUrl } from "@/lib/cert/qr";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "@/lib/reports/sanitize";
 import { equationsFor } from "@/lib/reports/equations";
 import { selectFields, type ResolvedTest } from "@/lib/reports/resolve";
@@ -32,7 +32,7 @@ export type ReportModel = {
   testMeta: Map<string, TestMeta>;
   equipmentByTest: Map<string, EqUsed[]>;
   signedUrls: Map<string, string>;         // image storage path → signed URL
-  cert: { cert_number: string; qr: string | null; barcode: string | null } | null;
+  cert: { cert_number: string; verify_token: string; qr: string | null; barcode: string | null } | null;
 };
 
 const SPECIAL_SOIL_RE = /سبخ|انتفاخ|انهيار|جبس|كبريتات|تآكل|كلوريد|عضوي/;
@@ -111,7 +111,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                   <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
                   {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
                   {cert ? (
-                    <p dir="ltr" className="mt-1 font-mono">{verifyUrl(cert.cert_number)}</p>
+                    <p dir="ltr" className="mt-1 font-mono">{printedVerifyUrl(cert.verify_token)}</p>
                   ) : (
                     <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
                   )}

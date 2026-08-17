@@ -89,10 +89,17 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
 
   // Certificate (subject_type=report) → QR + barcode.
   const { data: cert } = await supabase
-    .from("certificates").select("id, cert_number").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
+    // ‏`verify_token` هو ما يُشفَّر في الـQR المطبوع — الرقم المتسلسل يفتح الحمولة المختصرة.
+    .from("certificates").select("id, cert_number, verify_token").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid")
     .order("issued_at", { ascending: false }).limit(1).maybeSingle();
   const certModel = cert?.cert_number
-    ? { cert_number: cert.cert_number, qr: await qrDataUrl(cert.cert_number, 132), barcode: await barcodeDataUrl(cert.cert_number) }
+    ? {
+        cert_number: cert.cert_number,
+        verify_token: cert.verify_token,
+        qr: await qrDataUrl(cert.verify_token, 132),
+        // ‏الباركود يبقى الرقم المتسلسل: هو معرّف الأرشفة الذي يُقرأ بماسحٍ مكتبي، لا بوابة تحقّق.
+        barcode: await barcodeDataUrl(cert.cert_number),
+      }
     : null;
 
   // Signed URLs for image blocks (private bucket).

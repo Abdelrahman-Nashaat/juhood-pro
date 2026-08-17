@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { toBuffer as bwipToBuffer } from "bwip-js/node";
-import { SITE_URL, verifyUrl, sampleScanUrl } from "./site-url";
+import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl } from "./site-url";
 
 /**
  * QR / barcode image generation (server-only).
@@ -10,13 +10,18 @@ import { SITE_URL, verifyUrl, sampleScanUrl } from "./site-url";
  * of `server-only` so the permanent, un-readable-back-out-of-a-PNG URL can be unit
  * tested. Re-exported here so existing `@/lib/cert/qr` imports keep working.
  */
-export { SITE_URL, verifyUrl, sampleScanUrl };
+export { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl };
 
 const BRAND_NAVY = "#01122C";
 
-/** PNG data URL of a QR encoding the public verify URL (navy on white, brand-styled). */
-export async function qrDataUrl(code: string, size = 240): Promise<string> {
-  return QRCode.toDataURL(verifyUrl(code), {
+/**
+ * PNG data URL of a QR encoding the public verify URL (navy on white, brand-styled).
+ *
+ * ‏يأخذ `certificates.verify_token` — **لا** رقم الشهادة. الرقم المتسلسل يفتح الحمولة
+ * ‏المختصرة وحدها، فيصير الـQR بابًا يردّ القارئ إلى الـQR نفسه. انظر `printedVerifyUrl`.
+ */
+export async function qrDataUrl(verifyToken: string, size = 240): Promise<string> {
+  return QRCode.toDataURL(printedVerifyUrl(verifyToken), {
     width: size,
     margin: 1,
     errorCorrectionLevel: "M",

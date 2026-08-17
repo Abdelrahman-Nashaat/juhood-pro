@@ -4,7 +4,7 @@ import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type CompanySettings, type Report, type ReportType, type TestKey } from "@/lib/types";
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
-import { verifyUrl } from "@/lib/cert/qr";
+import { printedVerifyUrl } from "@/lib/cert/qr";
 import { logWarn } from "@/lib/observability/log";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
 import { equationsFor } from "./equations";
@@ -26,7 +26,7 @@ export type ExportModel = {
   testMeta: Map<string, { test_key: string; standard: string | null }>;
   equipmentByTest: Map<string, ExportEq[]>;
   imageDataUris: Map<string, string>;
-  cert: { cert_number: string; qr: string; barcode: string } | null;
+  cert: { cert_number: string; verify_token: string; qr: string; barcode: string } | null;
 };
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -55,7 +55,7 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
     `<div style="font-size:9px;color:#888;border-top:1px solid #eee;padding-top:3px">` +
     `«${esc(co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها")}»` +
     (co.report_footer_ar ? ` — ${esc(co.report_footer_ar)}` : "") +
-    (m.cert ? `<span style="float:left;font-family:monospace">${esc(verifyUrl(m.cert.cert_number))}</span>` : "") +
+    (m.cert ? `<span style="float:left;font-family:monospace">${esc(printedVerifyUrl(m.cert.verify_token))}</span>` : "") +
     `</div>`;
 
   return { body: parts.join("\n"), header, footer };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSiteUrl, FALLBACK_SITE_URL, verifyUrl, sampleScanUrl, SITE_URL } from "./site-url";
+import { resolveSiteUrl, FALLBACK_SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, SITE_URL } from "./site-url";
 
 /**
  * Regression suite for a defect that shipped silently and stayed shipped.
@@ -73,5 +73,36 @@ describe("site-url — the host that gets printed on paper", () => {
     expect(sampleScanUrl("JPR-S-2026-00003")).toBe(`${SITE_URL}/s/JPR-S-2026-00003`);
     // كود فيه مسافة أو شرطة مائلة يجب ألّا يكسر المسار — الترميز يمنع ذلك.
     expect(sampleScanUrl("A B/C")).toBe(`${SITE_URL}/s/A%20B%2FC`);
+  });
+});
+
+/*
+ * ‏عيبٌ ثانٍ من العائلة نفسها، شُحن صامتًا أيضًا: صفحة الشهادة كانت تُشفّر الرمز المبهم
+ * ‏في الـQR بينما **كل** وثيقة يُصدرها المختبر — كشف الاختبار المطبوع، وصفحة التقرير،
+ * ‏وتصديرا DOCX وHTML — تُشفّر الرقم المتسلسل. والرقم يفتح الحمولة المختصرة التي تقول
+ * ‏للقارئ «امسح رمز QR المطبوع على الشهادة» — وهو ما فعله للتوّ. حلقةٌ مغلقة على العميل،
+ * ‏وسطحُ تعدادٍ في آنٍ واحد. ولا شيء يفشل: كلاهما نصٌّ صالح داخل صورة PNG.
+ */
+describe("printedVerifyUrl — ما يُطبع على وثيقةٍ تخرج للعميل", () => {
+  const TOKEN = "59461f1128f846a397a65c175f3837dd12f11ef7"; // ٤٠ خانة، شكل verify_token
+
+  it("يقبل الرمز المبهم ويبني عليه رابط التحقّق", () => {
+    expect(printedVerifyUrl(TOKEN)).toBe(`${SITE_URL}/verify/${TOKEN}`);
+  });
+
+  it("يرفض الرقم المتسلسل — لا يتحوّل بصمتٍ إلى رابطٍ يردّ الحمولة المختصرة", () => {
+    expect(() => printedVerifyUrl("JPR-CERT-2026-00012")).toThrow(/verify_token/);
+    expect(() => printedVerifyUrl("jpr-cert-2026-00012")).toThrow(); // الحرف الصغير لا يتسلّل
+    expect(() => printedVerifyUrl("JPR-S-2026-00015")).toThrow();    // ولا مرجع العيّنة
+  });
+
+  it("ويرفض الفارغ والقصير — «رمزٌ» من ١٢ خانة ليس مبهمًا", () => {
+    expect(() => printedVerifyUrl("")).toThrow();
+    expect(() => printedVerifyUrl("   ")).toThrow();
+    expect(() => printedVerifyUrl("abc123")).toThrow();
+  });
+
+  it("‏و`verifyUrl` تبقى مزدوجة الغرض عمدًا: صفحة التحقّق نفسها تقبل الرقم", () => {
+    expect(verifyUrl("JPR-CERT-2026-00012")).toBe(`${SITE_URL}/verify/JPR-CERT-2026-00012`);
   });
 });

@@ -65,8 +65,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const nameOf = (uid: string | null) => actorRows?.find((a) => a.id === uid)?.full_name ?? null;
 
   // Certificate → QR + barcode data-URIs
-  const { data: cert } = await supabase.from("certificates").select("cert_number").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle();
-  const certModel = cert?.cert_number ? { cert_number: cert.cert_number, qr: await qrDataUrl(cert.cert_number, 120), barcode: await barcodeDataUrl(cert.cert_number) } : null;
+  const { data: cert } = await supabase.from("certificates").select("cert_number, verify_token").eq("subject_type", "report").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle();
+  // ‏الـQR يحمل الرمز المبهم، والباركود يبقى الرقم المتسلسل (معرّف أرشفة لا بوابة تحقّق).
+  const certModel = cert?.cert_number ? { cert_number: cert.cert_number, verify_token: cert.verify_token, qr: await qrDataUrl(cert.verify_token, 120), barcode: await barcodeDataUrl(cert.cert_number) } : null;
 
   // Image blocks → data-URIs (embedded so Word is self-contained)
   const imageDataUris = new Map<string, string>();

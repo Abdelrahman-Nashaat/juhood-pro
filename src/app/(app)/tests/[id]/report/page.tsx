@@ -8,7 +8,7 @@ import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
 import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
-import { qrDataUrl, verifyUrl } from "@/lib/cert/qr";
+import { qrDataUrl, printedVerifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
@@ -41,7 +41,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
       const ids = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
       return ids.length ? supabase.from("employees").select("id, full_name, role").in("id", ids) : Promise.resolve({ data: [] as { id: string; full_name: string; role: AppRole }[] });
     })(),
-    supabase.from("certificates").select("cert_number, status").eq("subject_type", "test").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle(),
+    // ‏`verify_token` مطلوب لا للزينة: هو ما يُشفَّر في الـQR المطبوع. انظر `printedVerifyUrl`.
+    supabase.from("certificates").select("cert_number, verify_token, status").eq("subject_type", "test").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const { data: eqLinks } = await supabase
@@ -67,8 +68,11 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   const result = run.ok ? run.result : null;
   const worksheet = hasWorksheet(test.test_key);
 
+  // ‏الرقم يُطبع ليُقرأ ويُؤرشَف؛ والرمز المبهم هو ما يُمسح. خلطُهما يجعل مسح العميل
+  // ‏يردّ الحمولة المختصرة التي تطلب منه أن يمسح الـQR — وهو ما فعله للتوّ.
   const validCert = cert?.cert_number ?? null;
-  const qr = validCert ? await qrDataUrl(validCert, 132) : null;
+  const certToken = cert?.verify_token ?? null;
+  const qr = certToken ? await qrDataUrl(certToken, 132) : null;
 
   const sig = (uid: string | null, fallbackRole: string) => {
     const a = actor(uid);
@@ -250,8 +254,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           <div className="text-[11px] text-muted-foreground">
             <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
             {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
-            {validCert ? (
-              <p dir="ltr" className="mt-1 font-mono">{verifyUrl(validCert)}</p>
+            {certToken ? (
+              <p dir="ltr" className="mt-1 font-mono">{printedVerifyUrl(certToken)}</p>
             ) : (
               <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
             )}

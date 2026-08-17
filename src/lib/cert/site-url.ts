@@ -99,6 +99,36 @@ export function verifyUrl(code: string): string {
   return `${SITE_URL}/verify/${encodeURIComponent(code)}`;
 }
 
+/** ‏شكل الرقم المتسلسل المطبوع على الوثيقة — قابل للتخمين بحكم تسلسله. */
+const GUESSABLE_CODE = /^JPR-(?:CERT|RPT|S)-/i;
+/** `verify_token` = ٤٠ خانة سداسية عشرية. أي أقصر من ذلك ليس رمزًا مبهمًا. */
+const MIN_TOKEN_LEN = 24;
+
+/**
+ * ‏الرابط الذي **يُطبع على وثيقة تخرج للعميل** — ولا يقبل إلا الرمز المبهم.
+ *
+ * ‏`verify_certificate` تُجيب بحمولتين: الرمز المبهم يفتح السجلّ كاملًا، أمّا الرقم
+ * ‏المتسلسل (أو مرجع العيّنة) فيردّ **الحمولة المختصرة** — «الرقم صحيح وهذه حالة اعتماده»
+ * ‏مع سطرٍ يطلب من القارئ أن يمسح رمز QR المطبوع على الوثيقة. فإذا كان الـQR نفسه يحمل
+ * ‏الرقم المتسلسل، انغلقت الحلقة على العميل: يمسح فيُطلب منه أن يمسح.
+ *
+ * ‏وهذا ما كان يحدث فعلًا: صفحة الشهادة وحدها كانت تستعمل الرمز المبهم، بينما **كل**
+ * ‏وثيقة يُصدرها المختبر — كشف الاختبار المطبوع، وصفحة التقرير، وتصديرا DOCX وHTML —
+ * ‏كانت تشفّر الرقم المتسلسل. راجعتُ الموضع الصحيح وحده فبدا الأمر مغطّى.
+ *
+ * ‏ويرمي عند تمرير رقمٍ متسلسل بدل الرمز: لا صمت هنا. البديل الصامت هو بالضبط ما شحن
+ * ‏شهورًا، وموضع الاستدعاء الوحيد لهذه الدالة هو وثيقةٌ تُطبع مرّة وتُسلَّم.
+ */
+export function printedVerifyUrl(token: string): string {
+  const value = (token ?? "").trim();
+  if (!value || GUESSABLE_CODE.test(value) || value.length < MIN_TOKEN_LEN) {
+    throw new Error(
+      "printedVerifyUrl: expected certificates.verify_token (opaque), received a guessable code — a printed QR must not encode the sequential number",
+    );
+  }
+  return verifyUrl(value);
+}
+
 /**
  * Scan URL printed on a sample label. Deliberately short — it is encoded into a QR the
  * size of a fingernail on a 63×38mm sticker, and every character costs modules.
