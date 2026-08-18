@@ -84,7 +84,9 @@ describe("site-url — the host that gets printed on paper", () => {
  * ‏وسطحُ تعدادٍ في آنٍ واحد. ولا شيء يفشل: كلاهما نصٌّ صالح داخل صورة PNG.
  */
 describe("printedVerifyUrl — ما يُطبع على وثيقةٍ تخرج للعميل", () => {
-  const TOKEN = "59461f1128f846a397a65c175f3837dd12f11ef7"; // ٤٠ خانة، شكل verify_token
+  // ٤٠ خانة سداسية عشرية — شكل `verify_token`. مبنية بالتكرار لا عشوائيةً: ماسحُ الأسرار
+  // يقيس العشوائية، فرمزٌ وهميّ عشوائيّ الشكل يُوقِف البوّابة على لا شيء — وبوّابة حمراء دائمًا تُهمَل.
+  const TOKEN = "abcdef0123".repeat(4);
 
   it("يقبل الرمز المبهم ويبني عليه رابط التحقّق", () => {
     expect(printedVerifyUrl(TOKEN)).toBe(`${SITE_URL}/verify/${TOKEN}`);
