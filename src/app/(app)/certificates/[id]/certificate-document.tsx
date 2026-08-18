@@ -2,6 +2,8 @@ import { BadgeCheck, ShieldX, RefreshCw } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { performedLabel } from "@/lib/cert/performed-label";
 import type { CertificateStatus } from "@/lib/types";
+import { CompanyStamp } from "@/components/company/company-stamp";
+import type { StampSource } from "@/lib/company/stamp";
 
 type Snapshot = {
   client_name?: string | null;
@@ -41,6 +43,8 @@ export function CertificateDocument({
   barcode,
   verifyUrl,
   logoUrl,
+  stampUrl,
+  endorsed,
 }: {
   cert: CertDocData;
   qr: string;
@@ -48,7 +52,7 @@ export function CertificateDocument({
   verifyUrl: string;
   /** Live company logo (branding, not attested content — the snapshot stays authoritative for facts). */
   logoUrl?: string | null;
-}) {
+} & StampSource) {
   const s = cert.snapshot ?? {};
   const company = s.company ?? {};
   const isValid = cert.status === "valid";
@@ -182,6 +186,12 @@ export function CertificateDocument({
               </div>
             );
           })}
+        </div>
+
+        {/* ‏الختم: أقصى اليسار تحت التواقيع — موضعه في وثيقة المالك المُصدَرة فعلًا.
+            ‏`justify-end` في اتجاهٍ من اليمين لليسار يعني الطرف الأيسر فيزيائيًّا. */}
+        <div className="relative mt-4 flex justify-end">
+          <CompanyStamp stampUrl={stampUrl} endorsed={endorsed} />
         </div>
 
         {/* footer */}

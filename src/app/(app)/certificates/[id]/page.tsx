@@ -26,7 +26,7 @@ export default async function CertificateDetailPage({ params }: { params: Promis
       )
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("company_settings").select("logo_url").maybeSingle(),
+    supabase.from("company_settings").select("logo_url, stamp_url").maybeSingle(),
   ]);
   if (!cert) notFound();
 
@@ -78,7 +78,17 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </div>
       </Suspense>
 
-      <CertificateDocument cert={docData} qr={qr} barcode={barcode} verifyUrl={url} logoUrl={co?.logo_url} />
+      <CertificateDocument
+        cert={docData}
+        qr={qr}
+        barcode={barcode}
+        verifyUrl={url}
+        logoUrl={co?.logo_url}
+        stampUrl={co?.stamp_url ?? null}
+        /* ‏الشرط الحالة لا مجرّد وجود الشهادة: شهادةٌ ملغاة تُطبع بلا ختم بجوار
+           ‏لافتة إلغائها. ختمُ الشركة على وثيقةٍ سحبتها الشركة هو اتجاه الخطأ الأسوأ. */
+        endorsed={docData.status === "valid"}
+      />
     </div>
   );
 }

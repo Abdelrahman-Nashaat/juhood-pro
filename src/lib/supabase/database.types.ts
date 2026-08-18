@@ -647,6 +647,7 @@ export type Database = {
           postal_code: string | null
           report_footer_ar: string | null
           slogan_ar: string | null
+          stamp_url: string | null
           street: string | null
           updated_at: string
           updated_by: string | null
@@ -672,6 +673,7 @@ export type Database = {
           postal_code?: string | null
           report_footer_ar?: string | null
           slogan_ar?: string | null
+          stamp_url?: string | null
           street?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -697,6 +699,7 @@ export type Database = {
           postal_code?: string | null
           report_footer_ar?: string | null
           slogan_ar?: string | null
+          stamp_url?: string | null
           street?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -2424,6 +2427,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      test_has_valid_certificate: {
+        Args: { p_test_id: string }
+        Returns: boolean
       }
       uptime_tick: { Args: never; Returns: undefined }
       verify_certificate: {

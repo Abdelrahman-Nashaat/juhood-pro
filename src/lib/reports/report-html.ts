@@ -5,6 +5,7 @@ import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, REPORT_TYPE_AR, type CompanySetting
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
 import { printedVerifyUrl } from "@/lib/cert/qr";
+import { printedStamp, STAMP_ALT_AR } from "@/lib/company/stamp";
 import { logWarn } from "@/lib/observability/log";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
 import { equationsFor } from "./equations";
@@ -51,12 +52,17 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
     `<div style="font-size:10px;color:#01122C;border-bottom:1px solid #C9A24B;padding-bottom:4px">` +
     `<b>${esc(co.name_ar ?? "شركة جهود برو المحدودة")}</b> — مختبر اختبارات التربة والمواد` +
     `<span style="float:left;font-family:monospace">${esc(m.report.serial ?? "")}</span></div>`;
+  // ‏الختم في **التذييل الجاري** لا في المتن: في وثيقة المالك المُصدَرة يتكرر الختم على كل
+  // ‏صفحة أسفل يسارها. وهذا النصّ نفسه يذهب إلى `word/footer1.xml` في تصدير DOCX —
+  // ‏تحقّقتُ من أن turbodocx يضمّن الصورة هناك فعلًا (<drawing> + word/media) قبل الاعتماد عليه.
+  const stamp = printedStamp({ stampUrl: co.stamp_url ?? null, endorsed: m.report.status === "approved" });
   const footer =
     `<div style="font-size:9px;color:#888;border-top:1px solid #eee;padding-top:3px">` +
     `«${esc(co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها")}»` +
     (co.report_footer_ar ? ` — ${esc(co.report_footer_ar)}` : "") +
     (m.cert ? `<span style="float:left;font-family:monospace">${esc(printedVerifyUrl(m.cert.verify_token))}</span>` : "") +
-    `</div>`;
+    `</div>` +
+    (stamp ? `<div style="text-align:left"><img src="${esc(stamp)}" alt="${esc(STAMP_ALT_AR)}" width="90" height="90" /></div>` : "");
 
   return { body: parts.join("\n"), header, footer };
 }

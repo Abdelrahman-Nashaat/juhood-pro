@@ -12,6 +12,7 @@ import { qrDataUrl, printedVerifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
+import { CompanyStamp } from "@/components/company/company-stamp";
 
 export const dynamic = "force-dynamic";
 
@@ -267,6 +268,9 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
               <p className="mt-1 font-mono text-[9px] text-muted-foreground">{validCert}</p>
             </div>
           )}
+          {/* ‏الختم أقصى اليسار — موضعه في كشف المالك المُصدَر فعلًا. ولا يُطبع قبل
+              ‏الاعتماد: الكشف نفسه يقول أعلاه «مسودة — غير معتمد بعد». */}
+          <CompanyStamp stampUrl={co.stamp_url ?? null} endorsed={test.status === "approved"} />
         </div>
       </div>
     </div>

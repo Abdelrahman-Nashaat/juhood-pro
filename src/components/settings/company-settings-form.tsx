@@ -8,13 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveCompanySettingsAction, uploadCompanyLogoAction, clearCompanyLogoAction, type CompanySettingsInput } from "@/lib/actions/zatca";
+import { uploadCompanyStampAction, clearCompanyStampAction } from "@/lib/actions/company";
+import { STAMP_ALT_AR } from "@/lib/company/stamp";
 
 type CompanySettings = {
   name_ar: string | null; name_en: string | null; vat_number: string | null; cr_number: string | null;
   building_no: string | null; street: string | null; district: string | null; city: string | null;
   postal_code: string | null; additional_no: string | null; zatca_industry: string | null;
   phone: string | null; email: string | null; website: string | null;
-  slogan_ar: string | null; report_footer_ar: string | null; logo_url: string | null;
+  slogan_ar: string | null; report_footer_ar: string | null; logo_url: string | null; stamp_url: string | null;
 };
 
 const FIELDS = ["name_ar","name_en","vat_number","cr_number","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website","slogan_ar","report_footer_ar"] as const;
@@ -78,6 +80,8 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings | 
         </Section>
 
         <LogoUploader current={settings?.logo_url ?? null} />
+
+        <StampUploader current={settings?.stamp_url ?? null} />
 
         <Button onClick={submit} disabled={pending || !form.name_ar.trim()} className="self-start">
           {pending ? "جارٍ الحفظ…" : "حفظ الإعدادات"}
@@ -153,6 +157,81 @@ function LogoUploader({ current }: { current: string | null }) {
               })}
             >
               إزالة الشعار المخصّص (العودة للافتراضي)
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ‏ختم الشركة الرسمي: رفع الصورة الحقيقية وإزالتها.
+ *
+ * ‏لا صورة افتراضية ولا إطار «مكان الختم» — الحالة الفارغة تقول صراحةً إن الوثائق
+ * ‏تُطبع بلا ختم، لأن الختم علامة قانونية تُصوَّر من الأصل ولا تُصنع برمجيًّا. وهو
+ * ‏الفرق عن الشعار أعلاه: للشعار بديلٌ افتراضي، وللختم لا بديل.
+ */
+function StampUploader({ current }: { current: string | null }) {
+  const router = useRouter();
+  const [pending, start] = React.useTransition();
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  const onFile = (file: File | null) => {
+    if (!file) return;
+    const fd = new FormData();
+    fd.set("file", file);
+    start(async () => {
+      const res = await uploadCompanyStampAction(fd);
+      if (res.ok) { toast.success("تم رفع ختم الشركة — سيظهر على الوثائق المعتمدة"); router.refresh(); }
+      else toast.error(res.error);
+      if (inputRef.current) inputRef.current.value = "";
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold text-navy">ختم الشركة الرسمي</p>
+      <div className="flex flex-wrap items-center gap-4">
+        {current ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={current} alt={STAMP_ALT_AR} className="h-20 w-20 rounded-lg border border-border bg-white object-contain p-1" />
+        ) : (
+          <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed border-border text-center text-[10px] leading-tight text-muted-foreground">
+            لا يوجد ختم
+          </div>
+        )}
+        <div className="flex flex-col gap-1.5">
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="text-sm"
+            aria-label="رفع صورة ختم الشركة"
+            disabled={pending}
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          />
+          <p className="text-xs text-muted-foreground">
+            PNG / WebP / JPG حتى 300KB — يُفضَّل PNG بخلفية شفافة. يظهر أسفل يسار{" "}
+            <b>الوثائق المعتمدة وحدها</b>: التقارير والكشوف بعد الاعتماد، والشهادات السارية.
+          </p>
+          {!current && (
+            <p className="text-xs text-orange-600">
+              لم يُرفع ختم بعد — تُطبع الوثائق بلا ختم. الختم علامة رسمية تُصوَّر من الأصل ولا تُنشأ برمجيًّا.
+            </p>
+          )}
+          {current && (
+            <button
+              type="button"
+              disabled={pending}
+              className="self-start text-xs text-destructive hover:underline"
+              onClick={() => start(async () => {
+                const res = await clearCompanyStampAction();
+                if (res.ok) { toast.success("أُزيل الختم — تُطبع الوثائق بلا ختم"); router.refresh(); }
+                else toast.error(res.error);
+              })}
+            >
+              إزالة الختم
             </button>
           )}
         </div>

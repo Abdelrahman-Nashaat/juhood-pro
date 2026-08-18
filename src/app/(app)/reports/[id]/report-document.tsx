@@ -14,6 +14,7 @@ import type { Block, ReportContent, TiptapDoc } from "@/lib/reports/blocks";
 import { blockTestIds } from "@/lib/reports/blocks";
 import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
+import { CompanyStamp } from "@/components/company/company-stamp";
 
 export type ReportActor = { full_name: string; role: AppRole } | null;
 /** `status` is the calibration verdict AT THE TEST DATE, not as of printing. */
@@ -117,6 +118,9 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                   )}
                 </div>
                 {report.serial && <p className="hidden font-mono text-[10px] text-muted-foreground print:block">{report.serial}</p>}
+                {/* ‏آخر عنصر في صفٍّ RTL ⇒ أقصى اليسار، وهو موضع الختم في وثيقة المالك
+                    ‏المُصدَرة فعلًا. و`<tfoot>` يُكرَّر على كل صفحة مطبوعة — كما في قالبه. */}
+                <CompanyStamp stampUrl={co.stamp_url ?? null} endorsed={!isDraft} />
               </div>
             </td>
           </tr>

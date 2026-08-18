@@ -102,6 +102,8 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={co.logo_url ?? "/logo.png"} alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
+            {/* ‏قرار مكتوب لا إغفال: **لا ختم على سجلّ الجسّة**. السجلّ وثيقة عمل ميدانية
+                ‏لا تحمل اعتمادًا ولا حالةً معتمدة تُقاس عليها — والختم اعتماد، لا ترويسة. */}
             <div>
               <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
               <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>

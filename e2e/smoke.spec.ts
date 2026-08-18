@@ -523,6 +523,69 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
   });
 });
 
+test.describe("ختم الشركة — خانة موجودة، وصورة لا تُصطنع", () => {
+  /**
+   * وثيقة م. حمزة المُصدَرة فعلًا تحمل ختمًا مثمَّنًا أسفل يسارها؛ كشوفنا تحمل سطور
+   * التوقيع بلا ختم. الخانة جاهزة الآن، والصورة تُطلب منه — ولا تُنشأ برمجيًّا.
+   *
+   * ما يثبته هذا الفحص على الإنتاج: أن الخانة **وصلت**، وأن حالتها الفارغة تقول الحقيقة
+   * بدل أن تصمت. أمّا فرعُ «ختمٌ مرفوع ⇒ يُطبع» فمُغطّى بفحص تصيير في
+   * `src/lib/company/stamp-render.test.ts` — لأن رفع ختمٍ تجريبي على الإنتاج ولو دقائق
+   * يعني احتمال وثيقةٍ حقيقية تخرج بختم مصطنع.
+   */
+  test("الإعدادات تعرض رافع الختم وتصرّح بأن الوثائق تُطبع بلا ختم", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/settings");
+    await expect(page.getByText("ختم الشركة الرسمي", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("رفع صورة ختم الشركة")).toBeVisible();
+
+    const uploaded = await page.locator('img[alt="ختم الشركة الرسمي"]').count();
+    if (uploaded === 0) {
+      // الحالة الفارغة تُصرّح، ولا تكتفي بغياب الصورة.
+      await expect(page.getByText(/لم يُرفع ختم بعد/)).toBeVisible();
+    } else {
+      // رُفع ختم حقيقي: لا يجوز أن تبقى رسالة «لا ختم» معروضة معه.
+      await expect(page.getByText(/لم يُرفع ختم بعد/)).toHaveCount(0);
+    }
+  });
+
+  /**
+   * حارس اتجاه الخطأ الأسوأ: ما دام لا ختم مرفوعًا، لا يجوز أن تحمل وثيقة أي صورة ختم —
+   * ولا صورةً بديلة تسدّ الفراغ. صورةٌ بديلة تُقرأ كاعتماد.
+   */
+  test("لا وثيقة تطبع ختمًا ما دام لا ختم مرفوعًا", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/settings");
+    const uploaded = await page.locator('img[alt="ختم الشركة الرسمي"]').count();
+    test.skip(uploaded > 0, "رُفع ختم حقيقي — هذا الحارس يخصّ الحالة الفارغة وحدها");
+
+    // ‏نفس فخّ التوقيت أعلاه: `goto` يعود قبل وصول الجدول، فيُقرأ العدّ صفرًا ويمرّ الفحص بلا فحص.
+    const stamp = 'img[alt="ختم الشركة الرسمي"]';
+    let walked = 0;
+
+    await page.goto("/certificates");
+    const cert = page.locator('a[href^="/certificates/"]').first();
+    await cert.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    if (await cert.count()) {
+      await page.goto((await cert.getAttribute("href"))!);
+      await expect(page.locator(stamp)).toHaveCount(0);
+      walked++;
+    }
+
+    await page.goto("/tests");
+    const row = page.locator('a[href^="/tests/"]').first();
+    await row.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+    if (await row.count()) {
+      await page.goto(`${(await row.getAttribute("href"))!}/report`);
+      await expect(page.locator(stamp)).toHaveCount(0);
+      walked++;
+    }
+
+    // ‏وثيقة واحدة على الأقل فُتحت فعلًا — وإلا فالحارس أخضر لأنّه لم يلمس شيئًا.
+    expect(walked, "لم تُفتح أي وثيقة — الحارس لم يفحص شيئًا").toBeGreaterThan(0);
+  });
+});
+
 test.describe("صندوق أخطاء النظام — الخطأ يُرى بلا شكوى على واتساب", () => {
   test("المدير يفتح الصندوق ويرى عدّادَي الرصد", async ({ page }) => {
     await loginAs(page, "مدير");
