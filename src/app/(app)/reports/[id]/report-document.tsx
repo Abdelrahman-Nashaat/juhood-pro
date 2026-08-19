@@ -15,6 +15,7 @@ import { blockTestIds } from "@/lib/reports/blocks";
 import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
 import { CompanyStamp } from "@/components/company/company-stamp";
+import { ContactLine } from "@/components/company/contact-line";
 
 export type ReportActor = { full_name: string; role: AppRole } | null;
 /** `status` is the calibration verdict AT THE TEST DATE, not as of printing. */
@@ -63,8 +64,9 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                   </div>
                 </div>
                 <div className="text-end text-[11px] text-muted-foreground">
-                  {/* ‏بلا بديل مكتوب: البديل القديم كان هاتفًا سابقًا للمختبر. */}
-                  {co.phone && <p>{co.phone}</p>}
+                  {/* ‏بلا بديل مكتوب: البديل القديم كان هاتفًا سابقًا للمختبر.
+                      ‏و`ContactLine` لا `<p>` مجرّدة: الرقم كان يُطبع مقلوبًا — انظر `lib/company/contact-line.ts`. */}
+                  <ContactLine parts={[co.phone]} />
                   <p dir="ltr">{co.website ?? "jpro.sa"}</p>
                   <p>{co.address ?? "الدمام، السعودية"}</p>
                 </div>

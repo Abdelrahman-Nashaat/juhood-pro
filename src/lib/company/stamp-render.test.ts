@@ -48,7 +48,7 @@ describe("الشهادة المطبوعة — سطحٌ حقيقي، لا نمو�
     content_hash: "a".repeat(64),
     revoke_reason: status === "revoked" ? "تصحيح تاريخ التنفيذ" : null,
     revoked_at: status === "revoked" ? "2026-07-20T09:00:00.000Z" : null,
-    snapshot: { client_name: "مؤسسة الكحيلي", company: { name_ar: "شركة جهود برو المحدودة" } },
+    snapshot: { client_name: "مؤسسة الكحيلي", company: { name_ar: "شركة جهود برو المحدودة", phone: "00966 0511451505" } },
   });
 
   it("‏شهادة سارية + ختمٌ مرفوع ⇒ يُطبع الختم", () => {
@@ -64,6 +64,13 @@ describe("الشهادة المطبوعة — سطحٌ حقيقي، لا نمو�
     );
     expect(hasStamp(html)).toBe(false);
     expect(html).toContain("ملغاة");
+  });
+
+  it("‏هاتف المختبر معزول اتجاهيًّا — وإلا طُبِع مقلوبًا على شهادة معتمدة", () => {
+    const html = renderToStaticMarkup(
+      createElement(CertificateDocument, { ...base, cert: cert("valid"), stampUrl: null, endorsed: true }),
+    );
+    expect(html).toContain('<bdi dir="ltr">00966 0511451505</bdi>');
   });
 
   it("‏لا ختم مرفوع ⇒ تُطبع الشهادة كاملةً بلا ختم ولا أثر لمكانه", () => {

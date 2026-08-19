@@ -128,11 +128,13 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between print:hidden">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-y-2 print:hidden">
         <Link href="/reports" className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
           <ArrowRight className="h-4 w-4" /> رجوع للتقارير
         </Link>
-        <div className="flex items-center gap-2">
+        {/* ‏كان هذا الصفّ ٦٢٠px على شاشة ٣٨٠px: «اعتماد» و«رفض» و«طباعة» خارج الشاشة تمامًا —
+            ‏أي أن المهندس **لا يستطيع اعتماد تقرير من هاتفه**. لم يكشفه أي فحص؛ كشفته المشية. */}
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={REPORT_STATUS_TONE[report.status as ReportStatus]}>{REPORT_STATUS_AR[report.status as ReportStatus]}</Badge>
           {canEdit && (
             <Link href={`/reports/${id}/edit`} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium text-navy hover:bg-muted">

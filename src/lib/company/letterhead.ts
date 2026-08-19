@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Letterhead } from "./letterhead-line";
 
-export { letterheadLine, type Letterhead } from "./letterhead-line";
+export { type Letterhead } from "./letterhead-line";
 
 /**
  * بيانات التواصل المطبوعة في ذيل بوّابة التحقّق العامة.

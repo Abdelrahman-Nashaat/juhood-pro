@@ -35,7 +35,12 @@ export function PageHeader({
         <h1 className="font-display text-xl font-bold text-navy lg:text-2xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {/*
+        ‏`flex-wrap` لا زينة: `shrink-0` بلا التفاف كان يدفع الأزرار خارج شاشة ٣٩٠px، و`body`
+        ‏عندنا `overflow-x:hidden` ⇒ الزرّ لا يُقصّ فقط بل **يصير غير قابل للوصول** بلا أي
+        ‏شريط تمرير يدلّ عليه. قِيس على الإنتاج: صفّ أزرار التقرير ٦٢٠px داخل ٣٨٠px.
+      */}
+      {children && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{children}</div>}
     </div>
   );
 }

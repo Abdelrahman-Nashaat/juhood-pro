@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { getLetterhead, letterheadLine } from "@/lib/company/letterhead";
+import { getLetterhead } from "@/lib/company/letterhead";
+import { ContactLine } from "@/components/company/contact-line";
 
 export const metadata: Metadata = {
   title: "التحقق من الشهادات | جهود برو",
@@ -20,7 +21,6 @@ export default async function VerifyLayout({ children }: { children: React.React
   // ‏من `company_settings` لا من نصٍّ مكتوب هنا: هذه الصفحة يفتحها من يريد التأكّد من
   // ‏شهادة، فإن أراد الاتصال بالمختبر وجب أن يصل إليه. كان الذيل يحمل الرقم القديم.
   const letterhead = await getLetterhead();
-  const contactLine = letterheadLine(letterhead);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -45,7 +45,12 @@ export default async function VerifyLayout({ children }: { children: React.React
       <footer className="border-t border-navy/10 bg-white">
         <div className="mx-auto max-w-3xl px-4 py-5 text-center text-xs text-muted-foreground">
           <p className="font-display font-semibold text-gold-600">جودة نختبرها.. وثقة نبني عليها</p>
-          {contactLine && <p className="mt-1">{contactLine}</p>}
+          {/* ‏المقاطع لا سلسلة مجموعة: الرقم على **صفحة التحقّق العامة** كان يُعرض مقلوبًا،
+              ‏وهي آخر مكان يحتمل ذلك: من يفتحها يسأل «هل هذه جهة حقيقية؟» ويتصل ليتأكّد. */}
+          <ContactLine
+            className="mt-1"
+            parts={[letterhead.nameAr, letterhead.address, letterhead.phone, letterhead.website]}
+          />
         </div>
       </footer>
     </div>

@@ -12,7 +12,10 @@ export const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
-    className={cn("inline-flex h-11 items-center gap-1 rounded-xl border border-border bg-muted/50 p-1", className)}
+    // ‏`max-w-full overflow-x-auto`: شريط التبويبات `inline-flex` لا يلتفّ ولا يتقلّص، فكان
+    // ‏آخر تبويب («الحساب المالي» في صفحة العميل) يقع خلف حافة الشاشة على ٣٩٠px بلا وسيلة
+    // ‏للوصول إليه. التمرير داخل الشريط نفسه يُبقي الشكل ويعيد التبويب المفقود.
+    className={cn("inline-flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-muted/50 p-1", className)}
     {...props}
   />
 ));

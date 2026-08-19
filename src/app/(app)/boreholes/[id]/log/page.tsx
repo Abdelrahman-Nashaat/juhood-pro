@@ -138,7 +138,15 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
         </dl>
 
         {/* السجلّ المتدرّج بالعمق */}
-        <div className="mt-6 border border-navy/30">
+        {/*
+          ‏أعمدة السجلّ ثابتة العرض (52+54+120+150 = 376px) لأنّه **وثيقة مطبوعة بمقاس
+          ‏A4** لا جدول شاشة — وتقليصها على الهاتف يفسد مقياس العمق. فالعلاج تمريرٌ داخل
+          ‏إطارها لا دفعٌ للصفحة: قِيس على الإنتاج فيضٌ ٩٢px وقع فيه عمود «الاختراق القياسي N»
+          ‏خلف حافة الشاشة، و`body {overflow-x:hidden}` يجعله غير قابل للوصول أصلًا. و`print:overflow-visible`
+          ‏لئلا يقصّ الإطار المحتوى عند الطباعة.
+        */}
+        <div className="mt-6 overflow-x-auto print:overflow-visible">
+        <div className="min-w-[560px] border border-navy/30">
           <div className="grid grid-cols-[52px_54px_1fr_120px_150px] border-b border-navy/30 bg-navy text-[11px] font-semibold text-gold">
             <div className="border-e border-white/20 p-1.5 text-center">العمق (م)</div>
             <div className="border-e border-white/20 p-1.5 text-center">المقطع</div>
@@ -234,6 +242,7 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
               ))}
             </div>
           </div>
+        </div>
         </div>
 
         {/* مفتاح الرموز + الأساس المرجعي — كتلة واحدة لا تنقسم بين صفحتين عند الجسّات العميقة،

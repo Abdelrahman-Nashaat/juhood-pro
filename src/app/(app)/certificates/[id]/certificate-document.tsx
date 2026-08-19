@@ -4,6 +4,7 @@ import { performedLabel } from "@/lib/cert/performed-label";
 import type { CertificateStatus } from "@/lib/types";
 import { CompanyStamp } from "@/components/company/company-stamp";
 import type { StampSource } from "@/lib/company/stamp";
+import { ContactLine } from "@/components/company/contact-line";
 
 type Snapshot = {
   client_name?: string | null;
@@ -81,9 +82,10 @@ export function CertificateDocument({
               <p className="text-xs text-muted-foreground">{company.name_en ?? "Juhood Pro Company Limited"}</p>
               {/* ‏لا رقم افتراضيّ: القيمة المكتوبة سابقًا كانت هاتف المختبر القديم، ورقمٌ خاطئ
                   ‏على شهادة معتمدة أسوأ من غيابه — الشهادة تحمل الرمز والرقم المرجعيّ للتحقّق. */}
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {[company.phone, company.web ?? "www.jpro.sa", "الدمام"].filter(Boolean).join(" · ")}
-              </p>
+              <ContactLine
+                className="mt-1 text-[11px] text-muted-foreground"
+                parts={[company.phone, company.web ?? "www.jpro.sa", "الدمام"]}
+              />
             </div>
           </div>
           <div className="text-end">

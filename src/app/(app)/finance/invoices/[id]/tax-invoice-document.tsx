@@ -1,5 +1,6 @@
 import { formatSAR, formatDate } from "@/lib/utils";
 import { tafqitSAR } from "@/lib/finance/tafqit";
+import { ContactLine } from "@/components/company/contact-line";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Props = {
@@ -120,7 +121,7 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
       {/* Footer */}
       <div className="mt-6 border-t border-border pt-3 text-center text-[10px] text-muted-foreground">
         {/* ‏عرضٌ فقط — لا يمسّ حقول الفاتورة الضريبية. والبديل المكتوب سابقًا كان الهاتف القديم. */}
-        <p>{[seller?.phone, seller?.website ?? "jpro.sa", seller?.email].filter(Boolean).join(" · ")}</p>
+        <ContactLine parts={[seller?.phone, seller?.website ?? "jpro.sa", seller?.email]} />
         <p>{seller?.address ?? "الدمام، المملكة العربية السعودية"}</p>
       </div>
     </div>
