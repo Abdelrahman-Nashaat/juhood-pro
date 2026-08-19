@@ -43,7 +43,14 @@ export function ReportDocument({ model }: { model: ReportModel }) {
   const { report, content, company: co, cert } = model;
   const isDraft = report.status !== "approved";
 
+  /*
+      ‏وثيقة A4 لا تخطيط شاشة: كشوف المختبر (قرص التحميل والكثافة الحقلية) جداول ذات عرض
+      ‏أدنى لا يتقلّص إلى ٣٨٠px، وتقليصها يفسد مطابقتها لورقة المالك. فالوثيقة تُمرّر داخل
+      ‏إطارها ولا تدفع الصفحة — وإلا انزاح شريط الأزرار معها خارج الشاشة. `print:overflow-visible`
+      ‏لئلا يقصّ الإطار المحتوى عند الطباعة.
+  */
   return (
+    <div className="overflow-x-auto print:overflow-visible">
     <div id="report" className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
       {/* Single-column layout table: browsers repeat <thead>/<tfoot> at the top/bottom of EVERY
           printed page, which is what puts the branded header + serial footer on each A4 sheet
@@ -128,6 +135,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
           </tr>
         </tfoot>
       </table>
+    </div>
     </div>
   );
 }

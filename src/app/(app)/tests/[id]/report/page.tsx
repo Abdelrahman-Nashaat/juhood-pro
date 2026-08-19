@@ -102,6 +102,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
+      {/* ‏نفس سبب التمرير المشروح في `reports/[id]/report-document.tsx`: كشفٌ بمقاس A4 لا يتقلّص. */}
+      <div className="overflow-x-auto print:overflow-visible">
       <div id="test-report" className="mx-auto max-w-[800px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
         {/* Header */}
         <div className="flex items-center justify-between border-b-2 border-navy pb-4">
@@ -272,6 +274,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
               ‏الاعتماد: الكشف نفسه يقول أعلاه «مسودة — غير معتمد بعد». */}
           <CompanyStamp stampUrl={co.stamp_url ?? null} endorsed={test.status === "approved"} />
         </div>
+      </div>
       </div>
     </div>
   );

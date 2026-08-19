@@ -633,3 +633,66 @@ test.describe("صندوق أخطاء النظام — الخطأ يُرى بلا
     if (status === 401) expect(await res.text()).not.toContain('"ref"');
   });
 });
+
+/**
+ * ‏المشية على ٣٩٠px — ما لم يره ٣٦٤ اختبارًا ولا ٢٨ فحصًا.
+ *
+ * ‏صفّ أزرار التقرير كان ٦٢٠px داخل شاشة ٣٨٠px، فوقعت «اعتماد» و«رفض» و«طباعة» خلف
+ * ‏الحافة. و`body { overflow-x: hidden }` — حارسٌ أضفتُه سابقًا ضدّ الفيض الأفقي — يحوّل
+ * ‏القصّ إلى **حجبٍ تامّ**: لا شريط تمرير يدلّ على وجود شيء هناك. أي أن المهندس لا يستطيع
+ * ‏اعتماد تقرير من هاتفه، ولا رسالة خطأ تدلّه على السبب.
+ *
+ * ‏والمقياس هنا **موضع الزرّ داخل الشاشة** لا عرض المستند: الوثيقة نفسها بمقاس A4 وتُمرَّر
+ * ‏داخل إطارها عن قصد، فقياس عرض الصفحة وحده كان سيبقى أخضر بينما الزرّ محجوب.
+ */
+test.describe("الوصول من الهاتف — زرّ الاعتماد داخل الشاشة", () => {
+  test("أزرار قرار التقرير كلّها في متناول الإبهام على ٣٩٠px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, "مدير");
+    await page.goto("/reports");
+
+    // ‏أوّل `a[href^="/reports/"]` في الصفحة هو زرّ «تقرير جديد» (`/reports/new`) — يُرشَح بالمُعرّف لا بالترتيب.
+    const hrefs = (await page.locator('a[href^="/reports/"]').evaluateAll((els) =>
+      els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? ""),
+    )).filter((h) => /^\/reports\/[0-9a-f-]{36}$/.test(h));
+    test.skip(hrefs.length === 0, "لا تقارير على هذه البيئة");
+    await page.goto(hrefs[0]);
+
+    // ‏«اعتماد» على المسوّدة، و«إصدار شهادة اعتماد»/«الشهادة» على المعتمد — أيّها ظهر يُقاس.
+    const decision = page.getByRole("button", { name: /^(اعتماد|إصدار شهادة اعتماد)/ })
+      .or(page.getByRole("link", { name: "الشهادة" })).first();
+    await expect(decision).toBeVisible();
+
+    const vw = page.viewportSize()!.width;
+    const box = (await decision.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(-1);
+    expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+
+    // ‏وزرّ الطباعة معه: هو مخرج التسليم حين لا يكون الحاسب في الموقع.
+    const printBtn = page.getByRole("button", { name: /طباعة/ }).first();
+    const pb = (await printBtn.boundingBox())!;
+    expect(pb.x).toBeGreaterThanOrEqual(-1);
+    expect(pb.x + pb.width).toBeLessThanOrEqual(vw + 1);
+
+    /*
+      ‏وهذا ما يُبقي القياسين أعلاه **ذوي معنى**: قياسٌ جامد لموضع زرّ يمرّ أيضًا لو صار
+      ‏الشريط أقصر من الشاشة لأي سبب (حُذفت أزرار، تغيّرت الصلاحيات) — فيبقى أخضر بعد أن
+      ‏يفقد معناه. فيُقاس أن الضغط الأفقي **قائم فعلًا**: مجموع عروض الأزرار يتجاوز الشاشة
+      ‏(أي أن الالتفاف هو ما ينقذ، لا المصادفة)، والشريط مع ذلك يلتفّ في أكثر من سطر.
+    */
+    const row = await page.evaluate(() => {
+      const b = [...document.querySelectorAll("button, a")]
+        .find((e) => /^(اعتماد|إصدار شهادة اعتماد|الشهادة)/.test((e.textContent || "").trim()));
+      const parent = b?.parentElement;
+      if (!parent) return null;
+      const kids = [...parent.children].map((c) => c.getBoundingClientRect());
+      const sum = kids.reduce((a, r) => a + r.width, 0);
+      const lines = new Set(kids.map((r) => Math.round(r.top))).size;
+      return { sum, lines, parentWidth: parent.getBoundingClientRect().width };
+    });
+    expect(row, "تعذّر إيجاد شريط الأزرار").not.toBeNull();
+    expect(row!.sum, "مجموع الأزرار لم يعد يتجاوز الشاشة ⇒ القياسات أعلاه صارت بلا معنى").toBeGreaterThan(vw);
+    expect(row!.lines, "الشريط لم يلتفّ رغم تجاوز العرض").toBeGreaterThan(1);
+  });
+
+});
