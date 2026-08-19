@@ -220,7 +220,9 @@ function Field({ label, value, sub, mono }: { label: string; value?: string | nu
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd className={`text-sm font-semibold text-navy ${mono ? "font-mono" : ""}`}>
         {value ?? "—"}
-        {sub ? <span className="ms-1 font-mono text-[11px] font-normal text-muted-foreground">({sub})</span> : null}
+        {/* ‏`bdi` + `whitespace-nowrap`: رمز العميل `JPR-C-00002` كان يُقسَم على سطرين داخل
+            ‏قوسيه على وثيقةٍ تُسلَّم للعميل — رمزٌ مرجعيّ يُقرأ ويُنقَل، فلا يُكسَر. */}
+        {sub ? <bdi dir="ltr" className="ms-1 whitespace-nowrap font-mono text-[11px] font-normal text-muted-foreground">({sub})</bdi> : null}
       </dd>
     </div>
   );
