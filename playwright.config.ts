@@ -20,6 +20,20 @@ try {
  *
  * ⚠️ اتجاه RTL: التطبيق `dir="rtl"`، فلا تُستخدم أوصاف مثل «الزر الأيسر» في أي مُحدِّد.
  */
+
+/*
+ * ‏بيئتان لا واحدة:
+ *   • الافتراضية — خادم تطوير على 3000، **قراءة فقط** ما لم يُسمَح بالمرجع في `e2e/guard.ts`.
+ *   • staging (`E2E_STAGING=1` عبر `scripts/with-staging.mjs`) — بناءُ إنتاجٍ حقيقي على
+ *     ‏منفذ آخر ومجلَّد بناء آخر، مصوَّب إلى قاعدة منفصلة. هنا وحدها تعمل الرحلات الكاتبة.
+ *
+ * ‏والمضيف `localhost` لا `127.0.0.1`: المضيفان مختلفان في نظر المتصفّح (كعكة تُمنَح على
+ * ‏أحدهما لا تُرسَل إلى الآخر) وفي نظر حارس أصول التطوير في Next. اختلافهما بين الإعداد
+ * ‏والمتصفّح ينتج «أخضر على الخادم وميْت في الصفحة» — فوُحِّدا.
+ */
+const STAGING = process.env.E2E_STAGING === "1";
+const PORT = STAGING ? 3200 : 3000;
+const LOCAL = `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false, // الرحلات تتشارك حالة القاعدة نفسها (مشروع ← جسّة ← اختبار)
@@ -32,7 +46,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
 
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
+    baseURL: process.env.E2E_BASE_URL ?? LOCAL,
     locale: "ar-SA",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
@@ -47,8 +61,11 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: "npm run dev",
-        url: "http://127.0.0.1:3000/login",
+        // ‏staging يُختبَر على بناء إنتاج لا على خادم تطوير: الرحلات الكاتبة تمرّ على
+        // ‏التصيير والتخزين المؤقّت كما يراهما المستخدم، وخادم التطوير هنا يفشل ٥٠٠ على
+        // ‏صفحة التقرير أصلًا — فاختبارٌ عليه يقيس عطل الأداة لا حال المنتج.
+        command: STAGING ? `npx next start -p ${PORT}` : "npm run dev",
+        url: `${LOCAL}/login`,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
       },

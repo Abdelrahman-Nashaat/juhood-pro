@@ -9,6 +9,10 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // ‏مجلَّد بناء بيئة الاختبار (`next.config.ts` يحوّل إليه حين `E2E_STAGING=1`). إغفاله
+    // ‏هنا جعل eslint يفحص مخرَج بناءٍ كاملًا فينفد الكوم — أي أن البوّابة تنهار لسببٍ
+    // ‏ليس في الشيفرة، وهو نفس الدرس المكتوب أسفله عن `.remember`.
+    ".next-staging/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

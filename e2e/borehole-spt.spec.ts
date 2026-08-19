@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { describeWrites } from "./guard";
-import { loginAs, expectToast } from "./fixtures";
+import { loginAs, expectToast, clearToasts } from "./fixtures";
 
 /**
  * الرحلة الكاملة: جسّة ← مقطع طبقي ← اختراق قياسي ← سجلّ مطبوع.
@@ -41,20 +41,33 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await loginAs(page, "مدير");
 
     // ── ١. الجسّة ──
+    /*
+     * ‏موقعٌ فريد لكل تشغيل، وبه تُفتح الجسّة التي أُنشئت **للتوّ** بعينها.
+     *
+     * ‏كان الاختبار يفتح `first()` من روابط `BH-` — أي أوّل جسّة في القائمة لا التي أنشأها.
+     * ‏على قاعدة فيها جسّة واحدة يبدو ذلك صحيحًا، وعلى قاعدة فيها ثلاث ينكسر بصمت في
+     * ‏اتجاهٍ خبيث: الطبقات تُضاف إلى جسّة، والاختراق القياسي إلى جسّة أخرى، ثم يُقرأ
+     * ‏سجلّ الثالثة فيُتَّهم المنتج بأنه «لا يطبع قراءات SPT». لم يظهر هذا قبل اليوم لأن
+     * ‏الرحلة لم تُنفَّذ قطّ — وأوّل تنفيذ لها على بيئة فيها بيانات كشفه.
+     */
+    const site = `موقع اختبار آلي — ${new Date().toISOString().slice(11, 23)}`;
     await page.goto("/boreholes");
     await page.getByRole("button", { name: "جسّة جديدة" }).click();
     const dlg = page.getByRole("dialog");
     await pickOption(page, dlg.getByRole("combobox", { name: "المشروع" }));  // أول مشروع متاح
-    await dlg.getByLabel("موقع الجسّة").fill("موقع اختبار آلي");
+    await dlg.getByLabel("موقع الجسّة").fill(site);
     await dlg.getByLabel("العمق الكلي (م)").fill("12");
     await dlg.getByLabel("منسوب المياه الجوفية (م)").fill("3.5");
+    await clearToasts(page);
     await dlg.getByRole("button", { name: "إضافة الجسّة" }).click();
     await expectToast(page, "success");
 
-    const code = page.getByRole("link", { name: /^BH-\d+$/ }).first();
-    await expect(code).toBeVisible();
+    const code = page.getByRole("row").filter({ hasText: site }).getByRole("link", { name: /^BH-\d+$/ });
+    await expect(code, "الجسّة المُنشأة لم تظهر في القائمة بموقعها").toBeVisible();
+    const bhCode = (await code.innerText()).trim();   // يُلتقط قبل النقر — بعده يختفي الصفّ
     await code.click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("الجسّة");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(bhCode);
 
     // ── ٢. طبقتان، والثانية متداخلة عمدًا لإثبات رفض التداخل ──
     await page.getByRole("button", { name: "طبقة", exact: true }).click();
@@ -63,14 +76,19 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await s.getByLabel("العمق إلى (م)").fill("1.5");
     await s.getByLabel("وصف الطبقة").fill("ردم حصوي مدكوك");
     await s.getByLabel("رمز USCS").fill("GP");
+    await clearToasts(page);
     await s.getByRole("button", { name: "إضافة", exact: true }).click();
     await expectToast(page, "success");
+    // ‏انغلاق النافذة هو الدليل الذي لا يُعار: تنبيهٌ قد يكون تنبيه خطوة سابقة، أما النافذة
+    // ‏المفتوحة فتحجب ما بعدها فعلًا — وهي ما أوقف هذه الرحلة أول مرّة نُفِّذت.
+    await expect(s).toBeHidden();
 
     await page.getByRole("button", { name: "طبقة", exact: true }).click();
     s = page.getByRole("dialog");
     await s.getByLabel("العمق من (م)").fill("1");
     await s.getByLabel("العمق إلى (م)").fill("4");
     await s.getByLabel("وصف الطبقة").fill("تداخل متعمّد");
+    await clearToasts(page);
     await s.getByRole("button", { name: "إضافة", exact: true }).click();
     await expectToast(page, "error", "تتداخل");
 
@@ -78,6 +96,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await s.getByLabel("العمق من (م)").fill("1.5");
     await s.getByLabel("وصف الطبقة").fill("سبخة: طين سلتي رخو مع بلورات ملحية");
     await s.getByLabel("رمز USCS").fill("CL");
+    await clearToasts(page);
     await s.getByRole("button", { name: "إضافة", exact: true }).click();
     await expectToast(page, "success");
 
@@ -93,7 +112,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await t.getByRole("button", { name: "إنشاء" }).click();
     await expectToast(page, "error", "الجسّة");
 
-    await pickOption(page, "الجسّة", "BH-");
+    await pickOption(page, "الجسّة", bhCode);   // ‏هذه الجسّة بعينها، لا أوّل «BH-» في القائمة
     await t.getByRole("button", { name: "إنشاء" }).click();
     await expectToast(page, "success");
     await page.waitForURL(/\/tests\/[0-9a-f-]{36}$/);
@@ -131,7 +150,16 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     }
     await expect(page.getByText("50/75mm").first(), "الرفض يُبلَّغ بصيغة ضربات/مم").toBeVisible();
 
-    const results = page.getByRole("heading", { name: "النتائج" }).locator("xpath=ancestor::*[self::section or self::div][1]");
+    /*
+     * ‏**جسم** البطاقة لا ترويستها. `ancestor::div[1]` من العنوان هو `CardHeader`، ولا
+     * ‏يحوي إلا العنوان نفسه، فكانت المطابقة تقارن «10.5» بالسلسلة «النتائج» وتفشل دائمًا.
+     * ‏لم يظهر ذلك قبل اليوم لأن هذه الرحلة **لم تُنفَّذ قطّ**: حارس الكتابة كان يتخطّاها في
+     * ‏كل بيئة لعدم وجود مرجع مسموح — فبقي الخلل مخبوءًا خلف «متخطّاة» تُقرأ خضراء.
+     * ‏والقيم المتوقَّعة أدناه لم تُمَسّ.
+     */
+    const results = page
+      .getByRole("heading", { name: "النتائج" })
+      .locator("xpath=ancestor::div[1]/following-sibling::div[1]");
     await expect(results).toContainText("10.5"); // عمق أول رفض
     await expect(results).toContainText("27.2"); // متوسط N60
     await expect(results).toContainText("28.5"); // متوسط (N1)60

@@ -19,7 +19,11 @@ function previewCookieValue(key: string): string {
 export async function grantPreviewAccess(page: Page): Promise<boolean> {
   const key = process.env.PREVIEW_ACCESS_KEY;
   if (!key) return false;
-  const base = new URL(process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000");
+  // ‏المضيف يجب أن يطابق `playwright.config.ts` حرفًا بحرف: الكعكة تُمنَح لمضيف بعينه،
+  // ‏و`127.0.0.1` ليس `localhost`. اختلافُ حرفٍ هنا يمنح الكعكة لمضيفٍ لا يزوره أحد.
+  const base = new URL(
+    process.env.E2E_BASE_URL ?? `http://localhost:${process.env.E2E_STAGING === "1" ? 3200 : 3000}`,
+  );
   await page.context().addCookies([{
     name: PREVIEW_COOKIE,
     value: previewCookieValue(key),
@@ -95,10 +99,24 @@ export async function openDialog(page: Page, buttonName: string) {
 }
 
 /**
+ * ينتظر اختفاء كل التنبيهات الظاهرة، ليكون التنبيه التالي **تنبيه الفعل التالي وحده**.
+ *
+ * ⚠️ بلا هذا يصير `expectToast` تأكيدًا كاذبًا: تنبيه sonner يبقى ثوانٍ، فإن جاء الفعل
+ * التالي سريعًا التقط `expectToast` تنبيه الخطوة **السابقة** ومضى — والفعل الذي يُفترض
+ * أنه نجح لم يقع بعد. كلّف ذلك رحلة الجسّة فشلًا متقطّعًا: «إضافة الطبقة» رصدت نجاح
+ * «إنشاء الجسّة»، فمضى الاختبار والنافذة ما تزال مفتوحة تحجب ما بعدها.
+ */
+export async function clearToasts(page: Page) {
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
+}
+
+/**
  * ينتظر تنبيه sonner ويعيد نصّه.
  *
  * التنبيه يختفي خلال ثوانٍ، فقراءته لقطةً بعد النقر غير موثوقة — الانتظار صراحةً هو
  * الفرق بين اختبار يرصد الرفض واختبار يظنّ أن شيئًا لم يحدث.
+ *
+ * ‏ونظّف قبل الفعل بـ`clearToasts` كلّما كان التنبيه هو دليلك الوحيد على وقوعه.
  */
 export async function expectToast(page: Page, kind: "success" | "error", contains?: string) {
   const toast = page.locator(`[data-sonner-toast][data-type="${kind}"]`).first();
