@@ -1,6 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { describeWrites } from "./guard";
-import { loginAs, expectToast, clearToasts } from "./fixtures";
+import { loginAs, clickAndExpectToast, pickOption } from "./fixtures";
 
 /**
  * الرحلة الكاملة: جسّة ← مقطع طبقي ← اختراق قياسي ← سجلّ مطبوع.
@@ -20,20 +20,6 @@ const INTERVALS = [
   { from: "7.5", b1: "8", b2: "14", b3: "19", n: "33", n60: "45.1" },
   { from: "9", b1: "20", b2: "28", b3: "32", n: "60", n60: "82.1" },
 ];
-
-/**
- * يفتح منتقي Radix **باسمه المتاح** ويختار خيارًا بنصّه.
- * الأسماء تأتي من aria-label على المُشغِّل — لا ترتيب `nth()`، فترتيب المنتقيات يتغيّر
- * بتغيّر النموذج بينما الاسم هو ما يراه المستخدم ويقرؤه القارئ الشاشي.
- */
-async function pickOption(page: Page, name: string | Locator, optionText?: string) {
-  const combo = typeof name === "string" ? page.getByRole("combobox", { name }) : name;
-  await combo.click();
-  const opt = optionText
-    ? page.getByRole("option").filter({ hasText: optionText }).first()
-    : page.getByRole("option").first();
-  await opt.click();
-}
 
 describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة", () => {
   test("الرحلة الكاملة بقيم محسوبة يدويًّا", async ({ page }) => {
@@ -58,9 +44,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await dlg.getByLabel("موقع الجسّة").fill(site);
     await dlg.getByLabel("العمق الكلي (م)").fill("12");
     await dlg.getByLabel("منسوب المياه الجوفية (م)").fill("3.5");
-    await clearToasts(page);
-    await dlg.getByRole("button", { name: "إضافة الجسّة" }).click();
-    await expectToast(page, "success");
+    await clickAndExpectToast(page, dlg.getByRole("button", { name: "إضافة الجسّة" }), "success");
 
     const code = page.getByRole("row").filter({ hasText: site }).getByRole("link", { name: /^BH-\d+$/ });
     await expect(code, "الجسّة المُنشأة لم تظهر في القائمة بموقعها").toBeVisible();
@@ -76,9 +60,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await s.getByLabel("العمق إلى (م)").fill("1.5");
     await s.getByLabel("وصف الطبقة").fill("ردم حصوي مدكوك");
     await s.getByLabel("رمز USCS").fill("GP");
-    await clearToasts(page);
-    await s.getByRole("button", { name: "إضافة", exact: true }).click();
-    await expectToast(page, "success");
+    await clickAndExpectToast(page, s.getByRole("button", { name: "إضافة", exact: true }), "success");
     // ‏انغلاق النافذة هو الدليل الذي لا يُعار: تنبيهٌ قد يكون تنبيه خطوة سابقة، أما النافذة
     // ‏المفتوحة فتحجب ما بعدها فعلًا — وهي ما أوقف هذه الرحلة أول مرّة نُفِّذت.
     await expect(s).toBeHidden();
@@ -88,17 +70,13 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await s.getByLabel("العمق من (م)").fill("1");
     await s.getByLabel("العمق إلى (م)").fill("4");
     await s.getByLabel("وصف الطبقة").fill("تداخل متعمّد");
-    await clearToasts(page);
-    await s.getByRole("button", { name: "إضافة", exact: true }).click();
-    await expectToast(page, "error", "تتداخل");
+    await clickAndExpectToast(page, s.getByRole("button", { name: "إضافة", exact: true }), "error", "تتداخل");
 
     // تصحيح الحدّ ثم الحفظ
     await s.getByLabel("العمق من (م)").fill("1.5");
     await s.getByLabel("وصف الطبقة").fill("سبخة: طين سلتي رخو مع بلورات ملحية");
     await s.getByLabel("رمز USCS").fill("CL");
-    await clearToasts(page);
-    await s.getByRole("button", { name: "إضافة", exact: true }).click();
-    await expectToast(page, "success");
+    await clickAndExpectToast(page, s.getByRole("button", { name: "إضافة", exact: true }), "success");
 
     const boreholeUrl = page.url();
 
@@ -109,12 +87,10 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await pickOption(page, "نوع الاختبار", "الاختراق القياسي");
 
     // بلا جسّة يُرفض — الاختراق القياسي بلا جسّة سجلٌّ بلا أرض.
-    await t.getByRole("button", { name: "إنشاء" }).click();
-    await expectToast(page, "error", "الجسّة");
+    await clickAndExpectToast(page, t.getByRole("button", { name: "إنشاء" }), "error", "الجسّة");
 
     await pickOption(page, "الجسّة", bhCode);   // ‏هذه الجسّة بعينها، لا أوّل «BH-» في القائمة
-    await t.getByRole("button", { name: "إنشاء" }).click();
-    await expectToast(page, "success");
+    await clickAndExpectToast(page, t.getByRole("button", { name: "إنشاء" }), "success");
     await page.waitForURL(/\/tests\/[0-9a-f-]{36}$/);
 
     // ── ٤. رأس الكشف + الفترات ──
@@ -167,8 +143,7 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     // ⛔ الانحدار الأساسي: فترة الرفض لا تمنع الإكمال.
     const finish = page.getByRole("button", { name: "إكمال الإدخال" });
     await expect(finish, "فترة الرفض عطّلت إكمال الإدخال — عاد العيب").toBeEnabled();
-    await finish.click();
-    await expectToast(page, "success");
+    await clickAndExpectToast(page, finish, "success");
 
     // ── ٦. السجلّ المطبوع ──
     await page.goto(`${boreholeUrl}/log`);

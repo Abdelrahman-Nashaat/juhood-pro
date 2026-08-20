@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 /**
  * منتقي الأدوار محميّ ببوّابتين (src/lib/auth/demo.ts): متغيّر البيئة، **وكعكة معاينة**
@@ -44,6 +44,24 @@ const ROLE_ENV: Record<string, string> = {
 const LANDED = /\/(start|dashboard|requests)/;
 
 /**
+ * ‏يخرج من جلسةٍ قائمة إن وُجدت، ليصير الدخول بدورٍ آخر ممكنًا.
+ *
+ * ⚠️ **العطب الذي أوجب هذا:** زيارة `/login` بجلسةٍ قائمة تُحوَّل إلى لوحة التحكم — سلوكٌ
+ * ‏صحيح — فلا يظهر منتقي الأدوار، فيقرأ `loginAs` ذلك «لا وسيلة دخول» **ويتخطّى الاختبار
+ * ‏بصمت**. رحلة الاعتماد كاملة (فنّي يُدخل ثم مدير يعتمد) ركضت ٢٧ ثانية ثم تبخّرت عند
+ * ‏تبديل الدور، وظهرت في التقرير «متخطّاة» بلا سبب مرئي في مُخرَج القائمة. أي أن أوّل تبديل
+ * ‏دورٍ في المجموعة كان سيُنتج تغطيةً وهمية.
+ *
+ * ‏والخروج بالزرّ نفسه لا بمسح الكعكات: مسحُها يلتفّ على المنتج، والنقر يمرّ على إجراء
+ * ‏الخروج الحقيقي — فيغطّيه بالمجّان.
+ */
+async function signOutIfSignedIn(page: Page) {
+  if (new URL(page.url()).pathname.startsWith("/login")) return;
+  await page.getByRole("button", { name: "تسجيل الخروج" }).click();
+  await page.waitForURL(/\/login/, { timeout: 30_000 });
+}
+
+/**
  * الدخول بدور. يجرّب منتقي الأدوار أولًا (طريقة الدخول التي طلبها المالك)، ثم يسقط
  * إلى البريد وكلمة المرور من البيئة. وإن لم يتوفّر أيّهما **يتخطّى الاختبار بسببه
  * معلنًا** — لأن «أخضر» بلا تسجيل دخول ليس تغطية.
@@ -56,6 +74,7 @@ const LANDED = /\/(start|dashboard|requests)/;
 export async function loginAs(page: Page, role: "مدير" | "مهندس" | "فني" | "محاسب") {
   await grantPreviewAccess(page);
   await page.goto("/login");
+  await signOutIfSignedIn(page);
 
   // ⚠️ زرّ المالك اسمه المتاح «م. حمزة أبو تركي مالك المختبر — مدير النظام» ويسبق أزرار
   // الأدوار في DOM، فمطابقة جزئية على «مدير» كانت تلتقطه هو. المجموعة تبقى خضراء (المالك
@@ -126,6 +145,54 @@ export async function expectToast(page: Page, kind: "success" | "error", contain
 }
 
 /**
+ * ينقر فعلًا **دليلُه تنبيهٌ**، بعد تنظيف الساحة — والاثنان لا ينفصلان.
+ *
+ * ‏تنبيه sonner يبقى ٤ ثوانٍ (الافتراضي، ولا `duration` في `ui/sonner.tsx`). فإن وقع الفعل
+ * ‏التالي قبل انقضائها، رصد `expectToast` تنبيه الخطوة **السابقة** ومضى — والفعل الذي
+ * ‏يُفترض أنه نجح لم يقع بعد.
+ *
+ * ‏وهذا ليس تنظيرًا: رحلة الجسّة أخفقت بهذا بالضبط، والقاعدة أعطت الرقم. الفجوة بين إنشاء
+ * ‏اختبار الاختراق وحفظ فتراته:
+ *
+ *   BH-07 → ٧٫٥ ثانية ⇒ نجحت · BH-08 → ٥٫١ ⇒ نجحت · **BH-09 → ٤٫٢ ⇒ أخفقت**
+ *
+ * ‏فحين هبطت الفجوة دون عمر التنبيه، طابق `expectToast` تنبيهَ الإنشاء القديم، فانتقلت
+ * ‏الرحلة إلى سجلّ الجسّة **قبل** أن تُكتب النتائج، فطبع السجلّ «لا توجد قراءات SPT» —
+ * ‏عرَضٌ يشبه انحدارًا في المنتج تمامًا، والمنتج سليم (قيس بعدها: الصفحة تعرض القراءات).
+ *
+ * ‏فُصِّل الاقتران في دالّة واحدة كي لا يُنسى في موضع: كان في هذا الملفّ أربعة مواضع
+ * ‏محروسة وخامسٌ منسيّ — وهو وحده الذي انكسر.
+ */
+export async function clickAndExpectToast(
+  page: Page,
+  target: Locator,
+  kind: "success" | "error",
+  contains?: string,
+) {
+  await clearToasts(page);
+  await target.click();
+  return expectToast(page, kind, contains);
+}
+
+/**
+ * يفتح منتقي Radix **باسمه المتاح** ويختار خيارًا بنصّه.
+ *
+ * الأسماء تأتي من aria-label على المُشغِّل — لا ترتيب `nth()`، فترتيب المنتقيات يتغيّر
+ * بتغيّر النموذج بينما الاسم هو ما يراه المستخدم ويقرؤه القارئ الشاشي.
+ *
+ * ‏وبلا `optionText` يُختار أوّل خيار متاح — تُستعمل حين تكون **أيّ** قيمة صالحة (أوّل
+ * ‏مشروع، أوّل طلب)، لا حين يهمّ أيّها بعينه.
+ */
+export async function pickOption(page: Page, name: string | Locator, optionText?: string) {
+  const combo = typeof name === "string" ? page.getByRole("combobox", { name }) : name;
+  await combo.click();
+  const opt = optionText
+    ? page.getByRole("option").filter({ hasText: optionText }).first()
+    : page.getByRole("option").first();
+  await opt.click();
+}
+
+/**
  * دخول المالك بحسابه الشخصي — الزرّ الذي يستعمله المهندس حمزة فعليًا.
  *
  * التخطّي معلَّق على وجود الزرّ لا على وجود المفتاح، للسبب نفسه المشروح في `loginAs`.
@@ -133,6 +200,7 @@ export async function expectToast(page: Page, kind: "success" | "error", contain
 export async function loginAsOwner(page: Page) {
   await grantPreviewAccess(page);
   await page.goto("/login");
+  await signOutIfSignedIn(page);
   const owner = page.getByRole("button", { name: /^م\. حمزة/ });
   test.skip(!(await owner.isVisible().catch(() => false)), "منتقي الحسابات غير ظاهر — لا سبيل لدخول المالك");
   await owner.click();

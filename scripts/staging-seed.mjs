@@ -17,6 +17,7 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { loadEnv } from "./_guard.mjs";
+import { STAGING_INSTRUMENTS, LEGACY_CATEGORY_FIXES } from "./staging-instruments.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const API = "https://api.supabase.com/v1";
@@ -57,6 +58,13 @@ async function mgmt(path, init = {}) {
 
 const sql = (query) =>
   mgmt(`/projects/${REF}/database/query`, { method: "POST", body: JSON.stringify({ query }) });
+
+/**
+ * ‏سلسلة نصّية في SQL. واجهة الإدارة تأخذ نصّ الاستعلام لا معاملات مربوطة، فالاقتباس
+ * ‏يدويّ — وتضعيف `'` ليس تجميلًا: اسمٌ عربي فيه فاصلة عليا (مثل «سمكة») يكسر الاستعلام
+ * ‏بلا هذا، والقيم هنا تأتي من ملفّ في المستودع لا من مُدخَل مستخدم.
+ */
+const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
 // ── مفاتيح المشروع: تُقرأ ولا تُطبع ──────────────────────────────────────────────
 const keys = await mgmt(`/projects/${REF}/api-keys`);
@@ -181,6 +189,23 @@ await sql(
 );
 
 /*
+ * ‏طلب خدمة — ليس تكملةً شكلية. لقطة الأطراف على الشهادة تُقرأ من **الطلب** لا من العيّنة
+ * ‏(`certificates.ts → partySnapshot`)، فاختبارٌ بلا طلب يُنتج شهادةً بلا اسم عميل ولا
+ * ‏مشروع: وثيقةٌ سليمةٌ شكلًا وناقصةٌ حيث يهمّ (ISO 17025 §7.8.2.1). ووجوده هنا هو ما
+ * ‏يجعل رحلة «اعتماد ← شهادة» على staging تُشبه ما يقع في الإنتاج بدل أن تمرّ على فرعٍ
+ * ‏فارغ.
+ */
+await sql(
+  `insert into public.service_requests (client_id, project_id, title, request_type, description, priority, status, created_by)
+   select c.id, p.id, 'طلب فحوص بيئة الاختبار', 'soil', 'فحوص تربة ودمك — بيانات صناعية', 'normal', 'in_progress', e.id
+     from public.clients c
+     join public.projects p on p.client_id = c.id and p.name_ar = 'مشروع بيئة الاختبار'
+     cross join public.employees e
+    where c.name_ar = 'عميل بيئة الاختبار' and e.email = 'manager@staging.jpro.sa'
+      and not exists (select 1 from public.service_requests where title = 'طلب فحوص بيئة الاختبار');`,
+);
+
+/*
  * ‏أجهزة وعيّنات: ليستا زينةً في البذرة بل **شرط تشغيل** رحلتَي قبول.
  *
  * ‏رحلة الملصقات تختار عيّنة، ورحلة المعايرة تقرأ شارات الأجهزة على صفحة اختبار. على
@@ -190,20 +215,46 @@ await sql(
  * ‏وجهاز واحد **لا يتطلّب معايرة**: حالة «لا تتطلب معايرة» فرعٌ حقيقي في الشارات، ولو لم
  * ‏يوجد في البذرة لبقي بلا تنفيذ.
  */
+/*
+ * ‏القائمة في `staging-instruments.mjs` لا هنا، لأن اختبار وحدة يقرؤها ويثبت أنها تُشبع
+ * ‏**كل** متطلّب في `REQUIRED_EQUIPMENT`. بلا ذلك تبقى بوّابة إصدار الشهادة مغلقة على
+ * ‏staging إلى الأبد، ويُقرأ ذلك «لا شهادات في هذه البيئة» — نقصَ بياناتٍ لا عيبَ بذرة.
+ */
+const eqValues = STAGING_INSTRUMENTS
+  .map((i) => `(${[i.code, i.nameAr, i.category, i.serial, i.maker, i.model].map(q).join(",")}, ${i.requiresCalibration})`)
+  .join(",\n       ");
 await sql(
   `insert into public.equipment (code, name_ar, category, serial_no, manufacturer, model, status, requires_calibration, created_by)
    select v.code, v.name_ar, v.category, v.serial_no, v.manufacturer, v.model, 'active', v.req, e.id
      from (values
-       ('EQ-ST-01','ميزان حسّاس ٠٫٠١غ','balance','SN-STG-001','ٍSartorius','BSA-2202S', true),
-       ('EQ-ST-02','مطرقة اختراق قياسي آلية','spt','SN-STG-002','ELE','SPT-AUTO', true),
-       ('EQ-ST-03','قوالب دمك قياسية','molds','SN-STG-003','Controls','C-100', false)
+       ${eqValues}
      ) as v(code, name_ar, category, serial_no, manufacturer, model, req)
      cross join public.employees e
     where e.email = 'manager@staging.jpro.sa'
       and not exists (select 1 from public.equipment q where q.code = v.code);`,
 );
 
-// ‏شهادة معايرة سارية للجهازين اللذين يتطلّبانها — وإلّا ظهرت الشارة «منتهية» في كل رحلة.
+/*
+ * ‏تصحيح ما كُتب بفئةٍ خاطئة في تشغيلٍ سابق. حارس `not exists (code)` أعلاه يمنع التكرار
+ * ‏— ويمنع التصحيح معه — فالصفّ الخاطئ يبقى إلى الأبد ما لم يُحدَّث صراحةً. و`from` في
+ * ‏الشرط تجعل التحديث لا يمسّ فئةً صحيحة عُدِّلت يدويًّا بعد ذلك.
+ */
+for (const f of LEGACY_CATEGORY_FIXES) {
+  await sql(
+    `update public.equipment set category = ${q(f.to)}
+      where code = ${q(f.code)} and category = ${q(f.from)};`,
+  );
+}
+
+/*
+ * ‏شهادة معايرة سارية لكل جهاز يتطلّبها — وإلّا ظهرت الشارة «منتهية» في كل رحلة، وأُغلقت
+ * ‏بوّابة الإصدار.
+ *
+ * ‏والنافذة **تُجدَّد** لا تُكتب مرّة: النافذة الأولى كانت `current_date + 300 يومًا`
+ * ‏محسوبةً وقت البذر ومخزَّنة، فبيئةٌ لم تُبذَر منذ عام تنقلب فجأةً إلى «معايرة منتهية»
+ * ‏وتصير كل رحلة اعتمادٍ حمراء لسببٍ ليس في المنتج. التجديد يقع فقط حين تقترب النهاية،
+ * ‏فلا يُعاد كتابة الصفّ في كل تشغيل بلا داعٍ.
+ */
 const calTable = await sql(
   `select count(*)::int as n from information_schema.tables
     where table_schema='public' and table_name='calibrations'`,
@@ -216,7 +267,12 @@ if (calTable[0]?.n) {
        from public.equipment q
        cross join public.employees e
       where q.requires_calibration and e.email = 'manager@staging.jpro.sa'
-        and not exists (select 1 from public.calibrations c where c.equipment_id = q.id);`,
+        and not exists (select 1 from public.calibrations c where c.equipment_id = q.id);
+
+     update public.calibrations set
+       calibrated_at = current_date - interval '30 days',
+       due_at        = current_date + interval '300 days'
+      where certificate_no like 'CAL-STG-%' and due_at < current_date + interval '60 days';`,
   );
 }
 
@@ -266,6 +322,11 @@ const counts = await sql(
      (select count(*) from public.clients) as clients,
      (select count(*) from public.projects) as projects,
      (select count(*) from public.equipment) as equipment,
+     (select count(*) from public.equipment q
+        where q.category not in (select unnest(array['balance','oven','proving_ring','sieve_set','compaction_mold',
+              'load_frame','sand_cone','nuclear_gauge','ph_meter','cbr_apparatus','casagrande','titration',
+              'spt_hammer','split_spoon','other']))) as equipment_bad_category,
+     (select count(*) from public.service_requests) as requests,
      (select count(*) from public.samples) as samples,
      (select count(*) from public.company_settings where phone = '${PHONE}') as phone_ok`,
 );

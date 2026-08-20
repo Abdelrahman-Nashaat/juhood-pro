@@ -32,7 +32,9 @@
  * **مصائد وقعتُ فيها، مكتوبة لئلّا تتكرّر:**
  * - `getBoundingClientRect().width === 0` ليس فحص ظهور: الدرج الجانبي مخفيّ بـ
  *   `visibility: hidden` ويحتفظ بمستطيله كاملًا (٢٥٦px). الفحص الصحيح `checkVisibility`.
- * - حوارات Radix تُركَّب في `body` خارج `<main>` — فالنطاق `main, [role=dialog]`.
+ * - حوارات Radix تُركَّب في `body` خارج `<main>` — فالنطاق يشمل `[role=dialog]`.
+ * - و`main` وحدها ليست الصفحة: الإطار الثابت (ترويسة + تنقّل) ظاهرٌ في **كل** محطة وكان
+ *   خارج كل كنسة. زرّ إنهاء الجلسة بقي بلا اسم متاح على الهاتف لهذا السبب وحده.
  * - الضغط مقصور على أزرار الإنشاء (`… جديد` / `إضافة …`)، ومحظور صراحةً على كل ما
  *   يغيّر حالة (حذف، اعتماد، إصدار، طباعة…). هذه أداة قراءة تعمل على الإنتاج.
  *
@@ -84,7 +86,17 @@ const AUDIT = () => {
   const nameless = [];
   let checked = 0;
 
-  for (const el of document.querySelectorAll(`main :is(${SEL}), [role=dialog] :is(${SEL})`)) {
+  /*
+   * ‏النطاق يشمل **الإطار الثابت** (الترويسة والتنقّل) لا `main` وحدها.
+   *
+   * ‏كان `main, [role=dialog]` فقط، فبقي شريطُ الأعلى خارج كل كنسة — وفيه زرّ إنهاء
+   * ‏الجلسة: كلمتُه «خروج» مخفيّة دون ٦٤٠px (`hidden sm:inline`)، فيصير أيقونةً بلا اسم
+   * ‏متاح على الهاتف بالضبط حيث تعمل هذه الأداة. لم تره لأنه ليس في `main`. الإطار الثابت
+   * ‏يظهر في **كل** صفحة، فاستثناؤه أسوأ من استثناء أي صفحة مفردة.
+   */
+  for (const el of document.querySelectorAll(
+    `header :is(${SEL}), nav :is(${SEL}), main :is(${SEL}), [role=dialog] :is(${SEL})`,
+  )) {
     // ‏الظهور لا يُستدلّ عليه من المستطيل: visibility:hidden يبقي المستطيل كاملًا
     const visible = typeof el.checkVisibility === "function"
       ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })
@@ -99,9 +111,21 @@ const AUDIT = () => {
       .split(/\s+/).filter(Boolean)
       .map((id) => document.getElementById(id)?.textContent?.trim() || "")
       .join(" ").trim();
-    const name = (el.textContent || "").trim()
+    /*
+     * ‏`innerText` لا `textContent` — والفرق هو الفرق بين كنسةٍ تكشف وكنسةٍ تُطمئن كذبًا.
+     *
+     * ‏`textContent` لا يعرف CSS: يعيد نصّ الأبناء المخفيّين بـ`display:none` كأنّهم
+     * ‏ظاهرون. وشجرةُ الوصول لا تراهم. فزرٌّ نصّه `<span class="hidden sm:inline">خروج</span>`
+     * ‏يقرؤه قارئ الشاشة على الهاتف «زر» بلا اسم، وتقرؤه هذه الأداة «خروج» فتمرّ.
+     *
+     * ‏وهذا وقع فعلًا: وُسِّع النطاق ليشمل الترويسة فبقيت الكنسة نظيفة على الإنتاج — بينما
+     * ‏زرّ إنهاء الجلسة هناك بلا اسم متاح فعلًا. نطاقٌ صحيح وحسابُ اسمٍ خاطئ = صمتٌ مطمئن.
+     *
+     * ‏والترتيب ترتيب المواصفة: aria-labelledby ← aria-label ← المحتوى المُصيَّر ← title.
+     */
+    const name = labelledBy
       || el.getAttribute("aria-label")?.trim()
-      || labelledBy
+      || (el.innerText || "").trim()
       || el.getAttribute("title")?.trim()
       || el.querySelector("img[alt]")?.getAttribute("alt")?.trim()
       || "";

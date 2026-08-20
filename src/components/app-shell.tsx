@@ -228,6 +228,10 @@ function SignOutButton() {
       type="submit"
       disabled={pending}
       aria-busy={pending}
+      /* ‏الكلمة «خروج» مخفيّة دون ٦٤٠px (`hidden sm:inline`)، فيبقى الزرّ أيقونةً بلا اسم
+         ‏متاح: قارئ الشاشة على الهاتف يقول «زر» فقط — وهو الزرّ الذي ينهي الجلسة. اسمٌ
+         ‏ثابت لا يعتمد على عرض الشاشة (WCAG 4.1.2). */
+      aria-label="تسجيل الخروج"
       className="flex items-center gap-1.5 rounded-lg border border-navy/15 px-3 py-2 text-sm text-navy transition hover:bg-navy/5 disabled:opacity-60"
     >
       {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}

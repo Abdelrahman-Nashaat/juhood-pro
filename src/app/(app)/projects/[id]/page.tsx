@@ -203,7 +203,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             {boreholes?.map((b) => (
               <TableRow key={b.id}>
                 <TableCell className="font-mono text-xs">
-                  <Link href={`/boreholes/${b.id}`} className="text-navy hover:text-gold-600">{b.code}</Link>
+                  {/*
+                    ‏نفس علاج `/boreholes`: بلا `whitespace-nowrap` يلتفّ «BH-01» في عمودٍ
+                    ‏ضيّق على الهاتف فيصير عرض الرابط ٢٠px — دون ٢٤ في WCAG 2.5.8.
+                    ‏أُصلح هناك وفات هنا، ولم تره الكنسة لأن مشروع الإنتاج بلا جسّات: الصفّ
+                    ‏لا يُصيَّر أصلًا. بيئةٌ مبذورة هي ما أظهره.
+                  */}
+                  <Link href={`/boreholes/${b.id}`} className="inline-block whitespace-nowrap py-1 text-navy hover:text-gold-600">{b.code}</Link>
                 </TableCell>
                 <TableCell className="text-sm">{b.location ?? "—"}</TableCell>
                 <TableCell className="text-sm" dir="ltr">{b.total_depth ?? "—"}</TableCell>

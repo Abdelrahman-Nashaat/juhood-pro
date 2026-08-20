@@ -83,7 +83,12 @@ export default async function BoreholePage({ params }: { params: Promise<{ id: s
       <Card>
         <CardHeader><CardTitle>بيانات الحفر</CardTitle></CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Info label="المشروع" value={borehole.projects ? <Link href={`/projects/${borehole.projects.id}`} className="hover:text-gold-600">{borehole.projects.name_ar}</Link> : "—"} />
+          {/*
+            ‏`-my-1.5 … py-1.5`: سطرُ نصٍّ واحد ارتفاعه ١٩px، ودون ٢٤ في WCAG 2.5.8. الحشوة
+            ‏تكبّر **هدف اللمس** والهامش السالب يلغي أثرها في التخطيط — فلا يتحرّك شيء بصريًّا.
+            ‏(نفس النمط المستعمل في `/samples/[id]` و`/boreholes/[id]/log`.)
+          */}
+          <Info label="المشروع" value={borehole.projects ? <Link href={`/projects/${borehole.projects.id}`} className="-my-1.5 inline-block py-1.5 hover:text-gold-600">{borehole.projects.name_ar}</Link> : "—"} />
           <Info label="الموقع" value={borehole.location} />
           <Info label="العمق الكلي" value={borehole.total_depth != null ? `${borehole.total_depth} م` : null} />
           <Info label="منسوب المياه الجوفية" value={borehole.water_table_depth != null ? `${borehole.water_table_depth} م` : null} />
