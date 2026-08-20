@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { smokeTest as test, describeShowcase } from "./guard";
+import { smokeTest as test, describeShowcase, skipUnlessWritable } from "./guard";
 import { loginAs, openDialog, grantPreviewAccess } from "./fixtures";
 
 /**
@@ -137,7 +137,7 @@ test.describe("ملصقات العينات — من الكيس إلى الشاش
      * بينما مرّ تاليَاه لأن الصفحة كانت قد سُخِّنت. مجموعة خضراء لم تفحص ما تدّعيه.
      */
     await link.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    test.skip((await link.count()) === 0, "لا عيّنات في هذه البيئة — لا شيء لطباعته");
+    skipUnlessWritable((await link.count()) === 0, "لا عيّنات في هذه البيئة — لا شيء لطباعته");
     const href = (await link.getAttribute("href"))!;
     const code = (await link.innerText()).trim();
     return { id: href.split("/").pop()!, code, href };
@@ -355,7 +355,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     // نفس فخّ التوقيت في مجموعة الملصقات: goto يعود قبل وصول الجدول، فيقرأ العدّ صفرًا
     // ويتخطّى الاختبارُ نفسَه بصمت — أي مجموعة خضراء لم تفحص شيئًا.
     await link.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    test.skip((await link.count()) === 0, "لا اختبارات في هذه البيئة");
+    skipUnlessWritable((await link.count()) === 0, "لا اختبارات في هذه البيئة");
     return (await link.getAttribute("href"))!;
   }
 
@@ -434,7 +434,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     const hrefs = (await links.evaluateAll((els) =>
       els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!),
     )).filter((h) => /^\/tests\/[0-9a-f-]{36}$/.test(h)).slice(0, 8);
-    test.skip(hrefs.length === 0, "لا اختبارات في هذه البيئة");
+    skipUnlessWritable(hrefs.length === 0, "لا اختبارات في هذه البيئة");
 
     const main = page.locator("main");
     let approvedSeen = false;
@@ -473,7 +473,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
       // ‏و«مجمَّد بشهادة سارية» — لا يجتمعان في صفحة واحدة، ووقوفٌ عند الأولى يترك الثانية
       // ‏غير مُنفَّذة أبدًا بينما تبدو المجموعة خضراء.
     }
-    test.skip(!approvedSeen, "لا اختبار معتمد في هذه البيئة");
+    skipUnlessWritable(!approvedSeen, "لا اختبار معتمد في هذه البيئة");
   });
 
   /*
@@ -487,7 +487,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     await page.goto("/certificates");
     const row = page.locator('a[href^="/certificates/"]').first();
     await row.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    test.skip((await row.count()) === 0, "لا شهادات في هذه البيئة");
+    skipUnlessWritable((await row.count()) === 0, "لا شهادات في هذه البيئة");
 
     await page.goto((await row.getAttribute("href"))!);
     await expect(page.getByText("تاريخ تنفيذ الاختبار")).toBeVisible();
@@ -505,7 +505,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     await page.goto("/tests");
     const testLink = page.locator('a[href^="/tests/"]').first();
     await testLink.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    test.skip((await testLink.count()) === 0, "لا اختبارات في هذه البيئة");
+    skipUnlessWritable((await testLink.count()) === 0, "لا اختبارات في هذه البيئة");
 
     // ‏كل كشفٍ يحمل رابط تحقّق: لا واحد منها يحمل رقمًا متسلسلًا. المرور على أكثر من
     // ‏اختبار لأن المُشهَّد وحده هو من يطبع الرابط، وأول اختبار قد لا يكون مُشهَّدًا.
@@ -522,7 +522,7 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
       expect(text, "الكشف المطبوع يحمل الرقم المتسلسل — يفتح الحمولة المختصرة").not.toContain("JPR-CERT-");
       expect(text).toMatch(/\/verify\/[0-9a-f]{24,}$/);
     }
-    test.skip(seen === 0, "لا كشف مُشهَّد في هذه البيئة");
+    skipUnlessWritable(seen === 0, "لا كشف مُشهَّد في هذه البيئة");
   });
 });
 
@@ -658,7 +658,7 @@ test.describe("الوصول من الهاتف — زرّ الاعتماد داخ
     const hrefs = (await page.locator('a[href^="/reports/"]').evaluateAll((els) =>
       els.map((e) => (e as HTMLAnchorElement).getAttribute("href") ?? ""),
     )).filter((h) => /^\/reports\/[0-9a-f-]{36}$/.test(h));
-    test.skip(hrefs.length === 0, "لا تقارير على هذه البيئة");
+    skipUnlessWritable(hrefs.length === 0, "لا تقارير على هذه البيئة");
     await page.goto(hrefs[0]);
 
     // ‏«اعتماد» على المسوّدة، و«إصدار شهادة اعتماد»/«الشهادة» على المعتمد — أيّها ظهر يُقاس.

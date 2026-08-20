@@ -57,7 +57,10 @@ const LANDED = /\/(start|dashboard|requests)/;
  */
 async function signOutIfSignedIn(page: Page) {
   if (new URL(page.url()).pathname.startsWith("/login")) return;
-  await page.getByRole("button", { name: "تسجيل الخروج" }).click();
+  // ‏الاسمان معًا: `aria-label="تسجيل الخروج"` أُضيف في هذا الالتزام، وقبله كان الاسم
+  // ‏المتاح هو نصّ الزرّ «خروج». مطابقةٌ على الجديد وحده تعني ٣٠ ثانية انتظارٍ ثم إخفاقًا
+  // ‏على أي بناءٍ أقدم — الإنتاج قبل النشر، أو معاينة من التزام سابق.
+  await page.getByRole("button", { name: /^(تسجيل الخروج|خروج)$/ }).click();
   await page.waitForURL(/\/login/, { timeout: 30_000 });
 }
 
