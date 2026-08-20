@@ -153,5 +153,18 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await expect(card).toContainText("GP ردم حصوي مدكوك");
     await expect(card).toContainText("50/75mm");
     await expect(card).toContainText("ASTM D1586");
+
+    /*
+     * ── ٧. أن يكون الاختبار مُدرَكًا: يُعرَّف بجسّته في القائمة ويُوجَد ببحثها ──
+     *
+     * ‏قبل هذا الحارس كان بحث `/tests` على رمز العيّنة وحده بضمٍّ داخليّ. وفحص الاختراق
+     * ‏القياسي لا عيّنة له بحكم النموذج، فكان **يسقط من النتيجة مهما كُتب في المربّع**،
+     * ‏ويظهر في القائمة شَرطةً `—` لا تفرّقه عن عشرة صفوف مثله. على بيئة الاختبار كان ١١
+     * ‏من ١٧ صفًّا كذلك — أي أكثر من نصف سجلّ المختبر لا يُدرَك بالنظر ولا بالبحث.
+     */
+    await page.goto(`/tests?q=${encodeURIComponent(bhCode)}`);
+    const found = page.getByRole("row").filter({ hasText: bhCode });
+    await expect(found, `الاختبار لم يُوجَد بالبحث عن جسّته ${bhCode}`).toBeVisible();
+    await expect(found, "الصفّ لا يُعرّف نفسه بنوعه").toContainText("الاختراق القياسي");
   });
 });

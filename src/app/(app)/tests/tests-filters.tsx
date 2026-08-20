@@ -42,8 +42,8 @@ export function TestsFilters({ testKeys }: { testKeys: TestKey[] }) {
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="بحث برمز العينة…"
-          aria-label="بحث برمز العينة"
+          placeholder="بحث بالعينة أو الجسّة أو المشروع…"
+          aria-label="بحث بالعينة أو الجسّة أو المشروع أو الطلب"
           className="w-44 pe-8 sm:w-56"
         />
       </form>

@@ -14,6 +14,7 @@ import {
   TEST_KEY_AR, TEST_KEY_EN, TEST_STATUS_AR, TEST_STATUS_TONE, type TestKey, type TestStatus, type SampleType,
 } from "@/lib/types";
 import { BUILT_TEST_KEYS } from "@/lib/tests/registry";
+import { testSubject, type TestSubject, type TestSubjectSource } from "@/lib/tests/test-subject";
 import { formatDate } from "@/lib/utils";
 import { ListPagination } from "@/components/list-pagination";
 import { NewTestDialog } from "./new-test-dialog";
@@ -47,13 +48,72 @@ export default async function TestsPage({
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await createClient();
-  // A sample-code search needs the inner join (tests without a matching sample drop out —
-  // that IS the search semantics); the unfiltered list keeps the left join.
-  let testsQuery = supabase
-    .from("tests")
-    .select(q ? "id, test_key, standard, status, created_at, sample_id, request_id, samples!inner(code)" : "id, test_key, standard, status, created_at, sample_id, request_id, samples(code)", { count: "exact" })
-    .is("deleted_at", null);
-  if (q) testsQuery = testsQuery.ilike("samples.code", `%${q}%`);
+
+  /*
+   * ‏البحث كان `samples!inner(code)` + `ilike` على رمز العيّنة وحده.
+   *
+   * ‏وفحصُ الجسّة (SPT) لا عيّنة له — `sample_id` فيه `null` بحكم النموذج — فالضمّ الداخليّ
+   * ‏كان **يُسقط كل فحوص الجسّات من النتيجة مهما كان المكتوب**. على بيئة الاختبار: ١١ من ١٧
+   * ‏اختبارًا تختفي لحظة الكتابة في المربّع، ولا نصَّ في الدنيا يُظهرها. وهي في الوقت نفسه
+   * ‏الصفوف التي تعرض `—` في عمود العيّنة، فلا تُميَّز بالنظر ولا تُدرَك بالبحث.
+   *
+   * ‏فصار البحث يُحلّ أوّلًا إلى مُعرِّفات (عيّنات · جسّات · طلبات) ثم يُصفّى بها الاختبار
+   * ‏بـ`or` — يمرّ على كل تعليقات الاختبار الثلاثة، ولا يُسقط صفًّا لأنه معلَّق على غير عيّنة.
+   *
+   * ‏والمشروع طبقةٌ فوقهما: من يبحث عن «الكحيلي» يقصد كل اختبارات المشروع، لا صفًّا يحمل
+   * ‏الاسم. فيُحلّ المشروع أوّلًا ثم تُجمع جسّاته وطلباته. و`or` في PostgREST لا يخلط عمودًا
+   * ‏أصليًّا بعمودٍ مضمَّن في شجرة منطق واحدة (`PGRST100`) — ولذلك موجتان لا واحدة.
+   */
+  const LOOKUP_LIMIT = 300; // ‏سقف مُعلَن: بحثٌ يطابق أكثر من ٣٠٠ كيان ليس بحثًا.
+  let orFilter: string | null = null;
+  let matchless = false;
+  if (q) {
+    const like = `%${q}%`;
+    const [sampleHits, boreholeHits, requestHits, projectHits] = await Promise.all([
+      supabase.from("samples").select("id").ilike("code", like).is("deleted_at", null).limit(LOOKUP_LIMIT),
+      supabase.from("boreholes").select("id").or(`code.ilike.${like},location.ilike.${like}`)
+        .is("deleted_at", null).limit(LOOKUP_LIMIT),
+      supabase.from("service_requests").select("id").or(`serial.ilike.${like},title.ilike.${like}`)
+        .is("deleted_at", null).limit(LOOKUP_LIMIT),
+      supabase.from("projects").select("id").or(`name_ar.ilike.${like},name_en.ilike.${like},code.ilike.${like}`)
+        .is("deleted_at", null).limit(LOOKUP_LIMIT),
+    ]);
+
+    const boreholeIds = new Set((boreholeHits.data ?? []).map((r) => r.id));
+    const requestIds = new Set((requestHits.data ?? []).map((r) => r.id));
+    const byProject: { error: unknown }[] = [];
+    if (projectHits.data?.length) {
+      const projectIds = projectHits.data.map((r) => r.id);
+      const [bByP, rByP] = await Promise.all([
+        supabase.from("boreholes").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP_LIMIT),
+        supabase.from("service_requests").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP_LIMIT),
+      ]);
+      for (const r of bByP.data ?? []) boreholeIds.add(r.id);
+      for (const r of rByP.data ?? []) requestIds.add(r.id);
+      byProject.push(bByP, rByP);
+    }
+
+    // ‏بحثٌ يُخفق فيُعيد صفرًا يبدو كإجابة وهو ليس بإجابة. أوّل صياغة لهذا البحث أخفقت
+    // ‏بـ`PGRST100` وطبعت «لا نتائج» بثقة — فلا يُبتلع خطأ استعلامٍ هنا بعد اليوم.
+    for (const r of [sampleHits, boreholeHits, requestHits, projectHits, ...byProject]) {
+      if (r.error) throw new Error("تعذّر تنفيذ البحث — أعد المحاولة.");
+    }
+
+    const clauses: string[] = [];
+    if (sampleHits.data?.length) clauses.push(`sample_id.in.(${sampleHits.data.map((r) => r.id).join(",")})`);
+    if (boreholeIds.size) clauses.push(`borehole_id.in.(${[...boreholeIds].join(",")})`);
+    if (requestIds.size) clauses.push(`request_id.in.(${[...requestIds].join(",")})`);
+    // ‏لا مطابِق ⇒ لا نتائج. بلا هذا الفرع يسقط شرط `or` كلّه فتُعرض القائمة كاملة كأن لا بحث،
+    // ‏وهو أسوأ من صفر نتائج: يقول «هذه نتائجك» عن قائمةٍ لم تُصفَّ.
+    if (!clauses.length) matchless = true;
+    orFilter = clauses.join(",") || null;
+  }
+
+  const SELECT =
+    "id, test_key, standard, status, created_at, sample_id, request_id, borehole_id, " +
+    "samples(id, code), boreholes(id, code, projects(name_ar)), service_requests(id, serial, title)";
+  let testsQuery = supabase.from("tests").select(SELECT, { count: "exact" }).is("deleted_at", null);
+  if (orFilter) testsQuery = testsQuery.or(orFilter);
   if (status) testsQuery = testsQuery.eq("status", status);
   if (type) testsQuery = testsQuery.eq("test_key", type);
   testsQuery = testsQuery.order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
@@ -66,11 +126,11 @@ export default async function TestsPage({
   ]);
   if (testsErr) throw new Error("تعذّر تحميل قائمة الاختبارات — أعد تحميل الصفحة.");
 
-  const tests = (testsRaw ?? []) as unknown as {
+  const rows = (matchless ? [] : (testsRaw ?? [])) as unknown as ({
     id: string; test_key: string; standard: string | null; status: TestStatus; created_at: string;
-    samples: { code: string } | null;
-  }[];
-  const total = count ?? tests.length;
+  } & TestSubjectSource)[];
+  const tests = rows.map((t) => ({ ...t, subject: testSubject(t) }));
+  const total = matchless ? 0 : (count ?? tests.length);
   const built = new Set<string>(BUILT_TEST_KEYS);
   const makeHref = (p: number) => {
     const params = new URLSearchParams();
@@ -117,7 +177,13 @@ export default async function TestsPage({
 
       <Card className="mt-6">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle>سجل الاختبارات</CardTitle>
+          <div>
+            <CardTitle>سجل الاختبارات</CardTitle>
+            {/* ‏بلا هذا السطر لا يعرف الباحث أنّ بحثه نُفِّذ أصلًا — يرى جدولًا ولا يدري أهو نتيجة أم القائمة. */}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {total} اختبار{q ? ` — نتائج البحث عن «${q}»` : ""}
+            </p>
+          </div>
           <TestsFilters testKeys={ALL_KEYS} />
         </CardHeader>
         <CardContent className="p-0">
@@ -125,7 +191,7 @@ export default async function TestsPage({
             <TableHeader>
               <TableRow>
                 <TableHead>النوع</TableHead>
-                <TableHead>العينة</TableHead>
+                <TableHead>المرجع</TableHead>
                 <TableHead>المواصفة</TableHead>
                 <TableHead>الحالة</TableHead>
                 <TableHead>التاريخ</TableHead>
@@ -144,7 +210,7 @@ export default async function TestsPage({
                       {TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}
                     </Link>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{t.samples?.code ?? "—"}</TableCell>
+                  <TableCell><SubjectCell subject={t.subject} /></TableCell>
                   <TableCell className="text-xs" dir="ltr">{t.standard ?? "—"}</TableCell>
                   <TableCell><Badge tone={TEST_STATUS_TONE[t.status]}>{TEST_STATUS_AR[t.status]}</Badge></TableCell>
                   <TableCell className="text-xs">{formatDate(t.created_at)}</TableCell>
@@ -155,6 +221,33 @@ export default async function TestsPage({
           <ListPagination page={page} pageSize={PAGE_SIZE} total={total} makeHref={makeHref} />
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/*
+ * ‏عمود «المرجع»: ما يُعرِّف هذا الاختبار من بين عشرين صفًّا اسمها واحد.
+ *
+ * ‏`whitespace-nowrap` + `py-1` ليس تجميلًا: الرمز يلتفّ في عمودٍ ضيّق فيهبط هدف اللمس
+ * ‏دون ٢٤×٢٤ (WCAG 2.5.8) — وهو العيب نفسه الذي ظهر في `/projects/{id}` و`/boreholes/{id}`.
+ */
+function SubjectCell({ subject }: { subject: TestSubject }) {
+  if (!subject.code) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <div className="leading-tight">
+      {subject.href ? (
+        <Link
+          href={subject.href}
+          className="inline-block whitespace-nowrap py-1 font-mono text-xs text-navy hover:text-gold-600 hover:underline"
+        >
+          {subject.code}
+        </Link>
+      ) : (
+        <span className="font-mono text-xs">{subject.code}</span>
+      )}
+      {subject.context && (
+        <p className="max-w-[14rem] truncate text-[11px] text-muted-foreground">{subject.context}</p>
+      )}
     </div>
   );
 }
