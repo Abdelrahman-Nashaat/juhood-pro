@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { orIlike } from "@/lib/supabase/filters";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,7 +44,7 @@ export default async function AuditPage({
   if (sp.action) query = query.eq("action", sp.action);
   if (sp.q) {
     const q = sp.q.replace(/[,()%]/g, " ").trim();
-    if (q) query = query.or(`entity_id.ilike.%${q}%,summary.ilike.%${q}%`);
+    if (q) query = query.or(orIlike(["entity_id", "summary"], q));
   }
   const { data: rows, count } = await query;
 

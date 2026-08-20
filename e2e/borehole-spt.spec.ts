@@ -46,9 +46,12 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     await dlg.getByLabel("منسوب المياه الجوفية (م)").fill("3.5");
     await clickAndExpectToast(page, dlg.getByRole("button", { name: "إضافة الجسّة" }), "success");
 
-    const code = page.getByRole("row").filter({ hasText: site }).getByRole("link", { name: /^BH-\d+$/ });
+    const bhRow = page.getByRole("row").filter({ hasText: site });
+    const code = bhRow.getByRole("link", { name: /^BH-\d+$/ });
     await expect(code, "الجسّة المُنشأة لم تظهر في القائمة بموقعها").toBeVisible();
     const bhCode = (await code.innerText()).trim();   // يُلتقط قبل النقر — بعده يختفي الصفّ
+    // ‏اسم المشروع (العمود الثاني) — يُستعمل في §٧ لإثبات أن سطر السياق يُصيَّر فعلًا.
+    const projectName = (await bhRow.getByRole("cell").nth(1).innerText()).trim();
     await code.click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("الجسّة");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(bhCode);
@@ -166,5 +169,14 @@ describeWrites("جسّة ← اختراق قياسي ← سجلّ الجسّة",
     const found = page.getByRole("row").filter({ hasText: bhCode });
     await expect(found, `الاختبار لم يُوجَد بالبحث عن جسّته ${bhCode}`).toBeVisible();
     await expect(found, "الصفّ لا يُعرّف نفسه بنوعه").toContainText("الاختراق القياسي");
+    // ‏الرمز وحده لا يكفي: سطر السياق هو ما يفرّق BH-09 في مشروعٍ عن BH-09 في آخر.
+    await expect(found, "سطر سياق المشروع لم يُصيَّر").toContainText(projectName);
+
+    // ‏والبحث باسم المشروع يبلغه أيضًا — لا برمز الجسّة وحده.
+    await page.goto(`/tests?q=${encodeURIComponent(projectName)}`);
+    await expect(
+      page.getByRole("row").filter({ hasText: bhCode }),
+      `البحث باسم المشروع «${projectName}» لم يبلغ اختبار ${bhCode}`,
+    ).toBeVisible();
   });
 });

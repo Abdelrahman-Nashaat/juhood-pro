@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { orIlike } from "@/lib/supabase/filters";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -56,7 +57,7 @@ export default async function SamplesPage({
     .order("created_at", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
   if (term) {
-    query = query.or(`code.ilike.%${term}%,description.ilike.%${term}%,source_location.ilike.%${term}%,station.ilike.%${term}%`);
+    query = query.or(orIlike(["code", "description", "source_location", "station"], term));
   }
   if (type && type in SAMPLE_TYPE_AR) query = query.eq("sample_type", type as SampleType);
 

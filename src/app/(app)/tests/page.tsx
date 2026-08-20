@@ -15,6 +15,8 @@ import {
 } from "@/lib/types";
 import { BUILT_TEST_KEYS } from "@/lib/tests/registry";
 import { testSubject, type TestSubject, type TestSubjectSource } from "@/lib/tests/test-subject";
+import { buildSearchFilter, SEARCH_ID_CAP } from "@/lib/tests/test-search";
+import { orIlike } from "@/lib/supabase/filters";
 import { formatDate } from "@/lib/utils";
 import { ListPagination } from "@/components/list-pagination";
 import { NewTestDialog } from "./new-test-dialog";
@@ -64,32 +66,30 @@ export default async function TestsPage({
    * ‏الاسم. فيُحلّ المشروع أوّلًا ثم تُجمع جسّاته وطلباته. و`or` في PostgREST لا يخلط عمودًا
    * ‏أصليًّا بعمودٍ مضمَّن في شجرة منطق واحدة (`PGRST100`) — ولذلك موجتان لا واحدة.
    */
-  const LOOKUP_LIMIT = 300; // ‏سقف مُعلَن: بحثٌ يطابق أكثر من ٣٠٠ كيان ليس بحثًا.
+  // ‏`+1` كي يُعرف أنّ خلف السقف بقيّة، فيُقال للباحث بدل أن يُقتطع في صمت.
+  const LOOKUP = SEARCH_ID_CAP + 1;
   let orFilter: string | null = null;
   let matchless = false;
+  let truncated = false;
   if (q) {
-    const like = `%${q}%`;
     const [sampleHits, boreholeHits, requestHits, projectHits] = await Promise.all([
-      supabase.from("samples").select("id").ilike("code", like).is("deleted_at", null).limit(LOOKUP_LIMIT),
-      supabase.from("boreholes").select("id").or(`code.ilike.${like},location.ilike.${like}`)
-        .is("deleted_at", null).limit(LOOKUP_LIMIT),
-      supabase.from("service_requests").select("id").or(`serial.ilike.${like},title.ilike.${like}`)
-        .is("deleted_at", null).limit(LOOKUP_LIMIT),
-      supabase.from("projects").select("id").or(`name_ar.ilike.${like},name_en.ilike.${like},code.ilike.${like}`)
-        .is("deleted_at", null).limit(LOOKUP_LIMIT),
+      supabase.from("samples").select("id").or(orIlike(["code"], q)).is("deleted_at", null).limit(LOOKUP),
+      supabase.from("boreholes").select("id").or(orIlike(["code", "location"], q)).is("deleted_at", null).limit(LOOKUP),
+      supabase.from("service_requests").select("id").or(orIlike(["serial", "title"], q)).is("deleted_at", null).limit(LOOKUP),
+      supabase.from("projects").select("id").or(orIlike(["name_ar", "name_en", "code"], q)).is("deleted_at", null).limit(LOOKUP),
     ]);
 
-    const boreholeIds = new Set((boreholeHits.data ?? []).map((r) => r.id));
-    const requestIds = new Set((requestHits.data ?? []).map((r) => r.id));
+    const boreholeIds = (boreholeHits.data ?? []).map((r) => r.id);
+    const requestIds = (requestHits.data ?? []).map((r) => r.id);
     const byProject: { error: unknown }[] = [];
     if (projectHits.data?.length) {
       const projectIds = projectHits.data.map((r) => r.id);
       const [bByP, rByP] = await Promise.all([
-        supabase.from("boreholes").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP_LIMIT),
-        supabase.from("service_requests").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP_LIMIT),
+        supabase.from("boreholes").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP),
+        supabase.from("service_requests").select("id").in("project_id", projectIds).is("deleted_at", null).limit(LOOKUP),
       ]);
-      for (const r of bByP.data ?? []) boreholeIds.add(r.id);
-      for (const r of rByP.data ?? []) requestIds.add(r.id);
+      boreholeIds.push(...(bByP.data ?? []).map((r) => r.id));
+      requestIds.push(...(rByP.data ?? []).map((r) => r.id));
       byProject.push(bByP, rByP);
     }
 
@@ -99,14 +99,14 @@ export default async function TestsPage({
       if (r.error) throw new Error("تعذّر تنفيذ البحث — أعد المحاولة.");
     }
 
-    const clauses: string[] = [];
-    if (sampleHits.data?.length) clauses.push(`sample_id.in.(${sampleHits.data.map((r) => r.id).join(",")})`);
-    if (boreholeIds.size) clauses.push(`borehole_id.in.(${[...boreholeIds].join(",")})`);
-    if (requestIds.size) clauses.push(`request_id.in.(${[...requestIds].join(",")})`);
-    // ‏لا مطابِق ⇒ لا نتائج. بلا هذا الفرع يسقط شرط `or` كلّه فتُعرض القائمة كاملة كأن لا بحث،
-    // ‏وهو أسوأ من صفر نتائج: يقول «هذه نتائجك» عن قائمةٍ لم تُصفَّ.
-    if (!clauses.length) matchless = true;
-    orFilter = clauses.join(",") || null;
+    const built = buildSearchFilter({
+      samples: (sampleHits.data ?? []).map((r) => r.id),
+      boreholes: boreholeIds,
+      requests: requestIds,
+    });
+    // ‏لا مطابِق ⇒ لا نتائج. بلا هذا الفرع يسقط شرط `or` كلّه فتُعرض القائمة كاملة كأن لا
+    // ‏بحث، وهو أسوأ من صفر نتائج: يقول «هذه نتائجك» عن قائمةٍ لم تُصفَّ.
+    ({ filter: orFilter, matchless, truncated } = built);
   }
 
   const SELECT =
@@ -183,6 +183,13 @@ export default async function TestsPage({
             <p className="mt-1 text-xs text-muted-foreground">
               {total} اختبار{q ? ` — نتائج البحث عن «${q}»` : ""}
             </p>
+            {/* ‏سقفٌ صامت يجعل نتيجةً ناقصة تُقرأ كاملة. يُقال، ويُقال معه ما يفعله المستخدم. */}
+            {truncated && (
+              <p className="mt-1 text-xs font-medium text-amber-700">
+                البحث طابق أكثر ممّا يسع عرضه — النتائج غير كاملة. ضيّق البحث (رمز جسّة أو
+                رقم طلب بدل اسم المشروع).
+              </p>
+            )}
           </div>
           <TestsFilters testKeys={ALL_KEYS} />
         </CardHeader>

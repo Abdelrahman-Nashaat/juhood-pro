@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { orIlike } from "@/lib/supabase/filters";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -58,7 +59,7 @@ export default async function SystemErrorsPage({
   if (sp.q) {
     // ‏تُزال محارف بناء تعبير `or` في PostgREST حتى لا يكسر نصُّ البحث الاستعلام.
     const q = sp.q.replace(/[,()%*]/g, " ").trim();
-    if (q) query = query.or(`ref.ilike.%${q}%,digest.ilike.%${q}%,message.ilike.%${q}%,event.ilike.%${q}%`);
+    if (q) query = query.or(orIlike(["ref", "digest", "message", "event"], q));
   }
 
   const since24h = isoHoursAgo(24);

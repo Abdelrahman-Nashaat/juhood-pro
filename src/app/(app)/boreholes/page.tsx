@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { orIlike } from "@/lib/supabase/filters";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
@@ -38,7 +39,7 @@ export default async function BoreholesPage({
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
-  if (term) query = query.or(`code.ilike.%${term}%,location.ilike.%${term}%,drilling_method.ilike.%${term}%`);
+  if (term) query = query.or(orIlike(["code", "location", "drilling_method"], term));
   if (project) query = query.eq("project_id", project);
 
   const [{ data: boreholes, count, error }, { data: projectRows }] = await Promise.all([
