@@ -36,6 +36,22 @@ import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
 import { runTestCalc } from "@/lib/tests/run";
 import { certifiedFields } from "@/lib/tests/trust";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+import { subjectCodeOnly } from "@/lib/tests/test-subject";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("tests")
+    .select("test_key, samples(code), boreholes(code), service_requests(serial)")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  return { title: pageTitle("اختبار", data ? TEST_KEY_AR[data.test_key as TestKey] : null, data ? subjectCodeOnly(data) : null) };
+}
+
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();

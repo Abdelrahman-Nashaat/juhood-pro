@@ -6,6 +6,16 @@ import { activeZatcaEnv } from "@/lib/zatca/env";
 import { zatcaQrDataUrl } from "@/lib/zatca/qr-image";
 import { InvoiceDetail } from "./invoice-detail";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("invoices").select("invoice_number").eq("id", id).maybeSingle();
+  return { title: pageTitle("فاتورة", data?.invoice_number) };
+}
+
 export default async function InvoiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();

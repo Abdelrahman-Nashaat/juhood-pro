@@ -26,7 +26,15 @@ import { formatDate } from "@/lib/utils";
 import { ProjectForm } from "../project-form";
 import { BoreholeForm } from "../../boreholes/borehole-form";
 
-export const metadata = { title: "المشروع | جهود برو" };
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("projects").select("name_ar, code").eq("id", id).maybeSingle();
+  return { title: pageTitle("مشروع", data?.name_ar, data?.code) };
+}
 
 const STATUS_TONE: Record<ProjectStatus, "success" | "neutral" | "warning" | "danger"> = {
   active: "success",

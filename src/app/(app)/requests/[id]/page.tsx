@@ -23,6 +23,16 @@ import { CreateReportButton } from "@/components/reports/create-report-button";
 import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("service_requests").select("serial, title").eq("id", id).maybeSingle();
+  return { title: pageTitle("طلب خدمة", data?.serial, data?.title) };
+}
+
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();

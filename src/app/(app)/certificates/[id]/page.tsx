@@ -10,7 +10,14 @@ import { PrintedHostCard } from "@/components/printed-host-card";
 import { CertificateDocument, type CertDocData } from "./certificate-document";
 import { CertActions } from "./cert-actions";
 
-export const metadata: Metadata = { title: "شهادة اعتماد | جهود برو" };
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("certificates").select("cert_number, subject_serial").eq("id", id).maybeSingle();
+  return { title: pageTitle("شهادة اعتماد", data?.cert_number, data?.subject_serial) };
+}
 
 export default async function CertificateDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -70,3 +70,19 @@ export function testSubject(t: TestSubjectSource): TestSubject {
 
   return NONE;
 }
+
+/**
+ * ‏الرمز وحده، بترتيب `testSubject` نفسه، بلا حاجةٍ إلى المعرّفات.
+ *
+ * ‏عنوانُ التبويب (`generateMetadata`) يحتاج الرمز ولا يحتاج رابطًا، فاستدعاءُ `testSubject`
+ * ‏هناك يفرض جلب ثلاثة `id` لا تُستعمل. والخطر الحقيقي أن ينفصل الترتيبان بمرور الوقت،
+ * ‏فيُعرَّف الاختبار في القائمة بعيّنته وفي التبويب بجسّته. يشدّهما اختبارٌ يقارن الاثنين
+ * ‏على المدخلات الثمانية كلّها — فالانفصال يصير إخفاقًا لا مفاجأة.
+ */
+export function subjectCodeOnly(t: {
+  samples?: { code: string | null } | null;
+  boreholes?: { code: string | null } | null;
+  service_requests?: { serial: string | null } | null;
+}): string | null {
+  return clean(t.samples?.code) ?? clean(t.boreholes?.code) ?? clean(t.service_requests?.serial);
+}

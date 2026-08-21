@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { testSubject } from "./test-subject";
+import { subjectCodeOnly, testSubject } from "./test-subject";
 
 /**
  * ‏الانحدار الذي أنشأ هذا الملف: قائمة الاختبارات كانت تعرض رمز العيّنة وحده، فكل فحص
@@ -64,5 +64,30 @@ describe("testSubject — ما يُعرِّف الاختبار في القائم
       service_requests: { id: "rq-1", serial: "JPR-2026-00001", title: "دراسة جيوتقنية" },
     });
     expect(s.context).toBe("دراسة جيوتقنية");
+  });
+});
+
+describe("subjectCodeOnly — الترتيب نفسه، مشدودًا إلى `testSubject` لا منسوخًا عنه", () => {
+  /*
+   * ‏المدخلات الثمانية كلّها (٢³): حاضرٌ/غائب لكلٍّ من العيّنة والجسّة والطلب. أيّ تغييرٍ
+   * ‏في أولويّة أحدهما دون الآخر يُسقط هذا الاختبار فورًا.
+   */
+  const CASES = [false, true];
+  for (const s of CASES) for (const b of CASES) for (const r of CASES) {
+    it(`عيّنة=${s} جسّة=${b} طلب=${r} ⇒ الرمزان متطابقان`, () => {
+      const source = {
+        samples: s ? { id: "s1", code: "S-1" } : null,
+        boreholes: b ? { id: "b1", code: "BH-1", projects: null } : null,
+        service_requests: r ? { id: "r1", serial: "REQ-1", title: null } : null,
+      };
+      expect(subjectCodeOnly(source)).toBe(testSubject(source).code);
+    });
+  }
+
+  it("رمزٌ فارغٌ أو مسافات لا يُعدّ رمزًا — فيسقط إلى ما بعده", () => {
+    expect(subjectCodeOnly({
+      samples: { code: "   " },
+      boreholes: { code: "BH-9" },
+    })).toBe("BH-9");
   });
 });

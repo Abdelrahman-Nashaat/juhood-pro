@@ -7,7 +7,7 @@ import {
 import { riyadhTodayIso } from "@/lib/utils";
 import { FinanceReports } from "./finance-reports";
 
-export const metadata = { title: "التقارير المالية — جهود برو" };
+export const metadata = { title: "التقارير المالية | جهود برو" };
 
 const PRESETS: PeriodPreset[] = ["this_month", "this_quarter", "last_quarter", "this_year"];
 

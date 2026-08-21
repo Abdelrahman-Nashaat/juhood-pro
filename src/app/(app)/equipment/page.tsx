@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/utils";
 import { EquipmentForm, EQUIPMENT_STATUS_AR, type EquipmentRow } from "./equipment-forms";
 import { EquipmentRowActions } from "./equipment-row-actions";
 
-export const metadata = { title: "الأجهزة والمعايرة — جهود برو" };
+export const metadata = { title: "الأجهزة والمعايرة | جهود برو" };
 
 export default async function EquipmentPage() {
   const ctx = await getEmployeeContext();

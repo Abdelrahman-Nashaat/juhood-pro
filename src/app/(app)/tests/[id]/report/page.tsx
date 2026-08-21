@@ -14,7 +14,22 @@ import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
 import { CompanyStamp } from "@/components/company/company-stamp";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+import { subjectCodeOnly } from "@/lib/tests/test-subject";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("tests")
+    .select("test_key, samples(code), boreholes(code), service_requests(serial)")
+    .eq("id", id)
+    .is("deleted_at", null)
+    .maybeSingle();
+  return { title: pageTitle("كشف اختبار", data ? TEST_KEY_AR[data.test_key as TestKey] : null, data ? subjectCodeOnly(data) : null) };
+}
 
 export default async function TestReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -40,9 +40,26 @@
  *
  * تُشغَّل بعد كل تغيير يمسّ تخطيطًا أو نموذجًا. لا تطبع إلا ما يخالف + سطر تغطية.
  */
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.argv[2] ?? "https://juhood-pro.vercel.app";
+
+/**
+ * ‏عنوان الجذر — **يُقرأ** من `src/app/layout.tsx` ولا يُنسخ هنا. نسخةٌ مثبَّتة تبلى
+ * ‏بصمت عند أوّل تعديلٍ للجذر فيمرّ الفحص وهو أعمى، وهو بالضبط عيب «الأداة النظيفة
+ * ‏تدّعي». وإن تعذّرت القراءة تسقط الأداة بحالة ٢ ولا تُبلِّغ نجاحًا: كاشفٌ لا يعرف خطّ
+ * ‏أساسه لا يشهد بشيء.
+ */
+const ROOT_TITLE = (() => {
+  const src = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
+  const m = src.match(/export const metadata[\s\S]*?title:\s*"([^"]+)"/);
+  if (!m) {
+    console.error("✗ تعذّر استخراج عنوان الجذر من src/app/layout.tsx — لا شهادة لهذا الفحص.");
+    process.exit(2);
+  }
+  return m[1];
+})();
 
 /** كل صفحة ثابتة يفتحها موظّف فعلًا — لا ما كان يسهل تثبيته. */
 const STATIC_ROUTES = [
@@ -50,6 +67,8 @@ const STATIC_ROUTES = [
   "/equipment", "/requests", "/clients", "/projects", "/finance",
   "/finance/reports", "/certificates", "/reports", "/reports/new",
   "/employees", "/settings", "/audit", "/audit/errors", "/archive", "/start",
+  // ‏الصفحة العامّة: أكثرُ سطحٍ يواجه عميلًا في المنتج كلّه، وكانت خارج كل كنسة.
+  "/verify",
 ];
 
 /**
@@ -169,6 +188,8 @@ await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000
 let findings = 0;
 let checked = 0;
 let dialogs = 0;
+/** ‏عنوان كل محطة — يُدقَّق دفعةً واحدة في الآخر، فالتكرار لا يُرى إلا بالمقارنة. */
+const titles = [];
 const report = (where, r) => {
   checked += r.checked;
   if (!r.tiny.length && !r.nameless.length) return;
@@ -199,6 +220,8 @@ async function probeDialog(where) {
 async function visit(route) {
   try {
     await page.goto(BASE + route, { waitUntil: "networkidle", timeout: 45_000 });
+    // ‏المسار **بعد** التحويل: مساران يهبطان على صفحةٍ واحدة تحويلٌ لا تكرارُ عنوان.
+    titles.push({ path: new URL(page.url()).pathname, title: (await page.title()).trim() });
     report(route, await page.evaluate(AUDIT));
     await probeDialog(route);
   } catch (e) {
@@ -221,9 +244,20 @@ for (const src of DETAIL_SOURCES) {
       .filter((l) => l.href !== prefix.replace(/\/$/, "") && l.href.length > prefix.length),
     src.prefix,
   );
+  /*
+   * ‏رابطٌ هو نفسه **مسارٌ ثابت** ليس تفصيلًا. كشفه فحصُ العناوين نفسه لحظةَ إضافته:
+   * `/reports` تُظهر زرّ «تقرير جديد» ← `/reports/new`، فالتُقط معرّفًا، فزار الفحصُ
+   * `/reports/new/edit` — وهي صفحة ٤٠٤ ترث عنوان الجذر. أي أن **`/reports/{id}`
+   * ‏وتحريره لم يُكنسا قطّ**، وكان العدّ يقول ٤٩ محطة فيبدو أنهما فيها. ونفس المصيدة
+   * ‏تنصبها `/samples/labels` تحت `/samples/`.
+   */
+  const detailLinks = links.filter((l) => !STATIC_ROUTES.includes(l.href));
+  if (links.length && !detailLinks.length) {
+    console.log(`\n${src.list}\n  كل الروابط مسارات ثابتة — لا تفصيل يُكنس من هنا.`);
+  }
   const picked = [];
   const labels = new Set();
-  for (const l of links) {
+  for (const l of detailLinks) {
     if (src.perLabel) {
       if (labels.has(l.label)) continue;
       labels.add(l.label);
@@ -239,11 +273,60 @@ for (const src of DETAIL_SOURCES) {
 }
 for (const route of details) await visit(route);
 
+/*
+ * ‏٣. **صفحة نتيجة التحقّق** — ما يفتحه عميلُ حمزة حين يمسح الـQR من الورقة، على هاتفه،
+ * ‏وغالبًا بلا حساب. لم تكن في أي كنسة: ليست في القائمة الجانبية ولا في قائمةٍ يُقرأ منها
+ * ‏معرّف. وأوّل زيارةٍ لها وجدت رابط «تحقّق من رقم آخر» بارتفاع ٢٠px.
+ * ‏والرمز يُلتقط من صفحة الشهادة («صفحة التحقق العامة») فلا يُكتب هنا ولا يُطبع.
+ */
+const certRoute = details.find((d) => /^\/certificates\/[0-9a-f-]{36}$/.test(d));
+if (certRoute) {
+  await page.goto(BASE + certRoute, { waitUntil: "networkidle", timeout: 45_000 });
+  const verifyPath = await page
+    .$eval('a[href*="/verify/"]', (e) => new URL(e.href).pathname)
+    .catch(() => null);
+  if (verifyPath) {
+    details.push(verifyPath);
+    await visit(verifyPath);
+  } else {
+    console.log(`\n${certRoute}\n  لا رابط تحقّق ظاهر — صفحة النتيجة العامّة غير مفحوصة.`);
+  }
+} else {
+  console.log(`\n/certificates\n  لا شهادات — صفحة النتيجة العامّة غير مفحوصة.`);
+}
+
+/*
+ * ‏٤. **عنوان الصفحة.** لا يراه `tsc` ولا `eslint` ولا اختبارُ وحدة، وإخفاقه صامت:
+ * ‏خطأٌ مطبعيّ في `generateMetadata`، أو تصديرُها من مسارٍ فوقه `layout.tsx` — وNext
+ * ‏يسقط إلى عنوان الأب بلا رسالةٍ ولا إخفاق. والأثر يُقاس في مجلّد المهندس: Chrome
+ * ‏يقترح `document.title` اسمًا لملفّ الـPDF، فتقريرا عميلين يُحفظان باسمٍ واحد.
+ *
+ * ‏ثلاث مخالفات: وراثةُ عنوان الجذر · عنوانٌ فارغ · عنوانان متطابقان على مسارين.
+ */
+const byTitle = new Map();
+for (const t of titles) {
+  if (!byTitle.has(t.title)) byTitle.set(t.title, new Set());
+  byTitle.get(t.title).add(t.path);
+}
+const titleFaults = [];
+for (const t of titles) {
+  if (!t.title) titleFaults.push(`${t.path} — بلا عنوان إطلاقًا`);
+  else if (t.title === ROOT_TITLE) titleFaults.push(`${t.path} — يرث عنوان الجذر`);
+}
+for (const [title, paths] of byTitle) {
+  if (paths.size > 1) titleFaults.push(`عنوان واحد لمسارين فأكثر: «${title}» ← ${[...paths].join(" · ")}`);
+}
+if (titleFaults.length) {
+  findings += titleFaults.length;
+  console.log("\nعناوين الصفحات");
+  [...new Set(titleFaults)].forEach((f) => console.log(`  ${f}`));
+}
+
 const stops = STATIC_ROUTES.length + details.length;
 console.log(
   findings === 0
-    ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا مفحوصًا · لا مخالفات.`
-    : `\n✗ ${findings} مخالفة — من ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا.`,
+    ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا · لا مخالفات.`
+    : `\n✗ ${findings} مخالفة — من ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا.`,
 );
 if (crashes.length) console.log("انهيارات:", [...new Set(crashes)].join(" | "));
 await browser.close();

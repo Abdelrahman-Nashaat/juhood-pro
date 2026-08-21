@@ -6,7 +6,7 @@ import { receivablesKpis } from "@/lib/finance/receivables";
 import { riyadhTodayIso } from "@/lib/utils";
 import { FinanceList, type FinanceRow } from "./finance-list";
 
-export const metadata: Metadata = { title: "الفوترة والمحاسبة — جهود برو" };
+export const metadata: Metadata = { title: "الفوترة والمحاسبة | جهود برو" };
 
 export default async function FinancePage() {
   const ctx = await getEmployeeContext();

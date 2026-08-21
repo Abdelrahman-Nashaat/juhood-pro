@@ -699,3 +699,53 @@ test.describe("الوصول من الهاتف — زرّ الاعتماد داخ
   });
 
 });
+
+test.describe("عنوان الصفحة — واسمُ ملفّ الـPDF", () => {
+  /**
+   * ‏Chrome يقترح `document.title` اسمًا للملفّ عند «حفظ بصيغة PDF». وكانت أربعةَ عشر
+   * ‏مسارًا بلا عنوانٍ خاصّ، فتقريرا عميلين مختلفين يُحفظان في مجلّد المهندس باسمٍ واحد.
+   *
+   * ‏وإخفاق هذه الطبقة **صامت**: خطأٌ مطبعيّ في `generateMetadata`، أو تصديرُها من مسارٍ
+   * ‏فوقه `layout.tsx`، وNext يسقط إلى عنوان الأب بلا رسالةٍ ولا إخفاقِ بناء. لا `tsc`
+   * ‏يراه ولا `eslint` ولا اختبارُ وحدةٍ على دالّةٍ نقيّة — لأن ما يُختبَر هنا ليس بناءَ
+   * ‏النصّ بل **وصولُه إلى المتصفّح**.
+   *
+   * ‏وعنوانُ الجذر يُقرأ من `src/app/layout.tsx` لا يُنسخ هنا: نسخةٌ مثبَّتة تبلى بصمت
+   * ‏عند أوّل تعديلٍ للجذر، فيمرّ الفحص وهو أعمى.
+   */
+  test("صفحات التفصيل تحمل عنوانًا يخصّ سجلّها — لا عنوان الجذر ولا عنوان جارتها", async ({ page }) => {
+    const { readFileSync } = await import("node:fs");
+    const layout = readFileSync("src/app/layout.tsx", "utf8");
+    const rootTitle = layout.match(/export const metadata[\s\S]*?title:\s*"([^"]+)"/)?.[1];
+    // ‏تعذّرُ قراءة خطّ الأساس ليس نجاحًا: كاشفٌ لا يعرف ما يقارن به لا يشهد بشيء.
+    expect(rootTitle, "تعذّر استخراج عنوان الجذر من src/app/layout.tsx").toBeTruthy();
+
+    await loginAs(page, "مدير");
+
+    const firstHref = async (list: string, re: RegExp) => {
+      await page.goto(list);
+      const links = page.locator(`a[href^="${list}/"]`);
+      await links.first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
+      return (await links.evaluateAll((els) =>
+        els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!),
+      )).find((h) => re.test(h)) ?? null;
+    };
+
+    const testHref = await firstHref("/tests", /^\/tests\/[0-9a-f-]{36}$/);
+    const reportHref = await firstHref("/reports", /^\/reports\/[0-9a-f-]{36}$/);
+    skipUnlessWritable(!testHref, "لا اختبارات في هذه البيئة");
+
+    // ‏الكشف المطبوع في المسار نفسه — وهو الوثيقة التي تُحفَظ PDF فعلًا.
+    const routes = [testHref!, `${testHref}/report`, ...(reportHref ? [reportHref] : [])];
+    const seen = new Map<string, string>();
+    for (const route of routes) {
+      await page.goto(route);
+      const title = (await page.title()).trim();
+      expect(title, `${route} بلا عنوان`).toBeTruthy();
+      expect(title, `${route} يرث عنوان الجذر`).not.toBe(rootTitle);
+      // ‏تبويبان متطابقا الاسم = ملفّان متطابقا الاسم في مجلّد واحد.
+      expect(seen.get(title) ?? route, `عنوان واحد لمسارين: «${title}»`).toBe(route);
+      seen.set(title, route);
+    }
+  });
+});

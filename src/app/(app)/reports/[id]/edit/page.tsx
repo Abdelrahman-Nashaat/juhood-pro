@@ -7,7 +7,16 @@ import { ReportEditor } from "./report-editor";
 import type { AvailableTest, AvailableBorehole } from "./block-editor";
 import type { AttachmentRow } from "./attachments-panel";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("reports").select("serial, title").eq("id", id).maybeSingle();
+  return { title: pageTitle("تحرير تقرير", data?.serial, data?.title) };
+}
 
 export default async function ReportEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

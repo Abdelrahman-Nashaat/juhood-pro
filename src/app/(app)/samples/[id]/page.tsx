@@ -43,7 +43,14 @@ import {
 import { formatDate } from "@/lib/utils";
 import { SampleHeaderActions } from "./sample-header-actions";
 
-export const metadata: Metadata = { title: "العينة | جهود برو" };
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("samples").select("code").eq("id", id).maybeSingle();
+  return { title: pageTitle("عيّنة", data?.code) };
+}
 
 const STATUS_TONE: Record<SampleStatus, "success" | "neutral" | "warning" | "danger"> = {
   received: "neutral",

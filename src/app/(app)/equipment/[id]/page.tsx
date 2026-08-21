@@ -12,7 +12,16 @@ import { calibrationStatus, CAL_STATUS_AR, CAL_STATUS_TONE } from "@/lib/equipme
 import { formatDate } from "@/lib/utils";
 import { CalibrationForm } from "../equipment-forms";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
 const RESULT_AR: Record<string, string> = { pass: "ناجحة", conditional: "مشروطة", fail: "راسبة" };
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("equipment").select("code, name_ar").eq("id", id).maybeSingle();
+  return { title: pageTitle("جهاز", data?.code, data?.name_ar) };
+}
 
 export default async function EquipmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -22,7 +22,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { NewTestDialog } from "./new-test-dialog";
 import { TestsFilters } from "./tests-filters";
 
-export const metadata = { title: "الاختبارات — جهود برو" };
+export const metadata = { title: "الاختبارات | جهود برو" };
 
 const ALL_KEYS: TestKey[] = [
   "moisture", "proctor", "sieve", "atterberg", "field_density", "cbr", "plate_load", "chemical", "spt",

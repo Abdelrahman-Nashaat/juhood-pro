@@ -5,9 +5,22 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { formatDate } from "@/lib/utils";
 import { performedLabel } from "@/lib/cert/performed-label";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
 // Always run live: a revoked/superseded cert must reflect immediately, and each visit
 // is logged as a scan. Never cache this route.
 export const dynamic = "force-dynamic";
+
+/**
+ * ‏عنوانٌ ثابتٌ عمدًا، لا يحمل رقم الشهادة ولا حالتها — لسببين لا لكسل:
+ * ‏١. قراءةُ الحالة تعني نداءً ثانيًا لـ`verify_certificate`، **والدالّة تسجّل كل نداء
+ *    ‏مسحًا**. فيتضاعف سجلّ المسح على كل زيارة ويصير عدّادًا يكذب.
+ * ‏٢. والرقم المتسلسل لا يدخل عنوانَ تبويبٍ ولا تاريخَ تصفّح: الرمز المبهم هو المقبض
+ *    ‏بتصميمٍ مقصود (انظر تعليق الـQR في `certificates/[id]`)، وعنوانُ التبويب موضعُ
+ *    ‏تسرّبٍ طبيعيّ يُنسى.
+ * ‏ويكفي أن يفارق `/verify` نفسها حتى لا يبقى تبويبان بعنوانٍ واحد.
+ */
+export const metadata: Metadata = { title: pageTitle("نتيجة التحقّق") };
 
 type VerifyResult = {
   found: boolean;
@@ -244,7 +257,7 @@ function ResultShell({
       <div className="flex items-center justify-center">
         <Link
           href="/verify"
-          className="inline-flex items-center gap-1.5 text-sm text-navy transition hover:text-gold-600"
+          className="-my-1 inline-flex items-center gap-1.5 py-1 text-sm text-navy transition hover:text-gold-600"
         >
           تحقّق من رقم آخر <ArrowRight className="h-4 w-4" />
         </Link>

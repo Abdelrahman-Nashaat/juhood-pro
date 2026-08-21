@@ -19,7 +19,15 @@ import type { SptIntervalResult } from "@/lib/tests/spt";
 import { BoreholeForm, type BoreholeRow, type ProjectOption } from "../borehole-form";
 import { StrataEditor, type Stratum } from "./strata-editor";
 
-export const metadata = { title: "سجلّ الجسّة | جهود برو" };
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("boreholes").select("code").eq("id", id).maybeSingle();
+  return { title: pageTitle("جسّة", data?.code) };
+}
 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (

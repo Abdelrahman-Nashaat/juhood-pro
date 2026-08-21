@@ -17,12 +17,21 @@ import { PrintButton } from "@/components/reports/print-button";
 import { ReportApprovalActions } from "./report-approval-actions";
 import { ReportDocument, type EqUsed, type ReportActor, type ReportModel, type TestMeta } from "./report-document";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
 export const dynamic = "force-dynamic";
 
 type EqRow = {
   test_id: string;
   equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null;
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("reports").select("serial, title").eq("id", id).maybeSingle();
+  return { title: pageTitle("تقرير", data?.serial, data?.title) };
+}
 
 export default async function ReportViewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -129,7 +138,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-2 print:hidden">
-        <Link href="/reports" className="inline-flex items-center gap-1.5 text-sm text-navy hover:text-gold-600">
+        <Link href="/reports" className="-my-1 inline-flex items-center gap-1.5 py-1 text-sm text-navy hover:text-gold-600">
           <ArrowRight className="h-4 w-4" /> رجوع للتقارير
         </Link>
         {/* ‏كان هذا الصفّ ٦٢٠px على شاشة ٣٨٠px: «اعتماد» و«رفض» و«طباعة» خارج الشاشة تمامًا —

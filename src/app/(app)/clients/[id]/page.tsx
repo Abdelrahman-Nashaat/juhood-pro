@@ -21,6 +21,16 @@ import { ClientForm } from "../client-form";
 import { ClientFinancials } from "./client-financials";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("clients").select("name_ar, code").eq("id", id).maybeSingle();
+  return { title: pageTitle("عميل", data?.name_ar, data?.code) };
+}
+
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();

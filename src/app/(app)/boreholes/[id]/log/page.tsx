@@ -9,8 +9,15 @@ import { SAMPLE_TYPE_AR, type SampleType, type CompanySettings } from "@/lib/typ
 import type { SptIntervalResult } from "@/lib/tests/spt";
 import { PrintButton } from "../../../tests/[id]/report/print-button";
 
+import { pageTitle } from "@/lib/seo/page-title";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "سجلّ الجسّة | جهود برو" };
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("boreholes").select("code").eq("id", id).maybeSingle();
+  return { title: pageTitle("سجلّ الجسّة", data?.code) };
+}
 
 /** لون تخطيطي لكل مجموعة USCS — تمييز بصري على السجلّ، لا تصنيف. */
 const USCS_FILL: Record<string, string> = {

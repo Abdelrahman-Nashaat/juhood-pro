@@ -5,6 +5,16 @@ import { zatcaQrDataUrl } from "@/lib/zatca/qr-image";
 import { PrintButton } from "@/components/reports/print-button";
 import { TaxInvoiceDocument } from "../tax-invoice-document";
 
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("invoices").select("invoice_number").eq("id", id).maybeSingle();
+  return { title: pageTitle("فاتورة ضريبية", data?.invoice_number) };
+}
+
 export default async function InvoicePrintPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();

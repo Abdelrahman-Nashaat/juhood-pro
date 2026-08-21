@@ -8,6 +8,7 @@ import { TEST_KEY_AR, EQUIPMENT_CATEGORY_AR, type TestKey } from "@/lib/types";
 import { CAL_AT_DATE_AR, calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { exportErrorResponse } from "@/lib/export-error";
 
+import { subjectCodeOnly } from "@/lib/tests/test-subject";
 export const runtime = "nodejs";
 
 const NAVY = "FF01122C";
@@ -26,7 +27,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const supabase = await createClient();
   const { data: test } = await supabase
     .from("tests")
-    .select("*, samples(code, sample_type), service_requests(serial, title)")
+    .select("*, samples(code, sample_type), boreholes(code), service_requests(serial, title)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -114,7 +115,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   flatten(test.raw_inputs as Record<string, unknown>).forEach(([k, v]) => wsRaw.addRow([k, v]));
 
   const buf = await wb.xlsx.writeBuffer();
-  const fileName = `JuhoodPro_${test.test_key}_${sample?.code ?? id.slice(0, 8)}.xlsx`;
+  /*
+   * ‏كان الاسم يُبنى من رمز العيّنة وحده، فاختبارُ جسّة — ولا عيّنة له أصلًا — ينزل باسم
+   * `JuhoodPro_spt_3752b271.xlsx`: شظيّةُ مُعرِّفٍ لا يعرفها إنسان. وهو العيبُ نفسه الذي
+   * ‏أخفى نصفَ سجلّ المختبر عن البحث، في مخرجٍ آخر. الترتيب هو ترتيب `testSubject` نفسه.
+   */
+  const subjectCode = subjectCodeOnly(test as Parameters<typeof subjectCodeOnly>[0]);
+  const fileName = `JuhoodPro_${test.test_key}_${subjectCode ?? id.slice(0, 8)}.xlsx`;
   return new NextResponse(Buffer.from(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
