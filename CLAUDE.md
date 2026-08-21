@@ -67,6 +67,9 @@
 - **الجذع هو `main`** (دُمج `m0-safety` فيه fast-forward يوم 2026-08-19 — ٨٨ التزامًا، بلا
   تعارض). Vercel ينشر من `main`، ورسم مساهمات GitHub لا يحتسب إلا الفرع الافتراضي؛
   فأبقِ `main` حيًّا. `m0-safety` يبقى أرشيفًا ولا يُعمَل عليه.
+- **`allowImportingTsExtensions` في `tsconfig.json` مقصود** (مسموح مع `noEmit`): يتيح
+  ‏لسكربتٍ عاديّ ولاختبارٍ أن يشتركا في **نسخةٍ واحدة** من منطقٍ نقيّ — انظر
+  `src/lib/seo/title-faults.mts`. وJSON لا يحمل تعليقًا، فالسببُ هنا.
 - **البوابات:** `npm run gate:fast` (tsc + eslint + vitest + build) · `npm run e2e` ·
   `node scripts/a11y-sweep.mjs` (يطبع تغطيته: محطات/حوارات/عناصر — انتبه لهبوط العدد).
 
