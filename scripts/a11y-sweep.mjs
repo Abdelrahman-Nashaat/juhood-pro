@@ -42,6 +42,9 @@
  */
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+// ‏المنطقُ النقيّ لتدقيق العناوين يعيش في `src` ويشدّه اختبار وحدة — مصدرٌ واحد لا نسخة.
+// ‏(Node 24 يجرّد الأنواع، و`.mts` تعلن ESM فلا تحذير وحدات.)
+import { titleFaults } from "../src/lib/seo/title-faults.mts";
 
 const BASE = process.argv[2] ?? "https://juhood-pro.vercel.app";
 
@@ -79,7 +82,8 @@ const STATIC_ROUTES = [
 const DETAIL_SOURCES = [
   { list: "/tests", prefix: "/tests/", perLabel: true, then: ["/report"] },
   { list: "/certificates", prefix: "/certificates/" },
-  { list: "/finance", prefix: "/finance/invoices/" },
+  // ‏`/print` هي الوثيقة التي كلّ غرضها أن تُحفَظ PDF — ولم تُفتح في أي تشغيلٍ قبل اليوم.
+  { list: "/finance", prefix: "/finance/invoices/", then: ["/print"] },
   { list: "/reports", prefix: "/reports/", then: ["/edit"] },
   { list: "/samples", prefix: "/samples/" },
   { list: "/boreholes", prefix: "/boreholes/", then: ["/log"] },
@@ -301,25 +305,13 @@ if (certRoute) {
  * ‏يسقط إلى عنوان الأب بلا رسالةٍ ولا إخفاق. والأثر يُقاس في مجلّد المهندس: Chrome
  * ‏يقترح `document.title` اسمًا لملفّ الـPDF، فتقريرا عميلين يُحفظان باسمٍ واحد.
  *
- * ‏ثلاث مخالفات: وراثةُ عنوان الجذر · عنوانٌ فارغ · عنوانان متطابقان على مسارين.
+ * ‏والمخالفات الثلاث وشرطُ «المسارات المتقاربة» موصوفةٌ في `src/lib/seo/title-faults.mts`.
  */
-const byTitle = new Map();
-for (const t of titles) {
-  if (!byTitle.has(t.title)) byTitle.set(t.title, new Set());
-  byTitle.get(t.title).add(t.path);
-}
-const titleFaults = [];
-for (const t of titles) {
-  if (!t.title) titleFaults.push(`${t.path} — بلا عنوان إطلاقًا`);
-  else if (t.title === ROOT_TITLE) titleFaults.push(`${t.path} — يرث عنوان الجذر`);
-}
-for (const [title, paths] of byTitle) {
-  if (paths.size > 1) titleFaults.push(`عنوان واحد لمسارين فأكثر: «${title}» ← ${[...paths].join(" · ")}`);
-}
-if (titleFaults.length) {
-  findings += titleFaults.length;
+const faults = titleFaults(titles, ROOT_TITLE);
+if (faults.length) {
+  findings += faults.length;
   console.log("\nعناوين الصفحات");
-  [...new Set(titleFaults)].forEach((f) => console.log(`  ${f}`));
+  faults.forEach((f) => console.log(`  ${f}`));
 }
 
 const stops = STATIC_ROUTES.length + details.length;

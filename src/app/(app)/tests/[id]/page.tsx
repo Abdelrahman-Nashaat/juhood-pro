@@ -45,11 +45,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const supabase = await createClient();
   const { data } = await supabase
     .from("tests")
-    .select("test_key, samples(code), boreholes(code), service_requests(serial)")
+    .select("test_key, performed_date, samples(code), boreholes(code), service_requests(serial)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
-  return { title: pageTitle("اختبار", data ? TEST_KEY_AR[data.test_key as TestKey] : null, data ? subjectCodeOnly(data) : null) };
+  /*
+   * ‏تاريخُ التنفيذ مُميِّزٌ أخير: اختباران من النوع نفسه على العيّنة نفسها عملٌ مختبريّ
+   * ‏عاديّ (إعادة فحص، عيّنة مكرَّرة)، وبدونه ينزل ملفّاهما باسمٍ واحد — وهو العيبُ الذي
+   * ‏تُصلحه هذه الدالّة أصلًا. ويسقط إن غاب كسائر التفاصيل: لا يُختلق تاريخُ واقعةِ قياس.
+   */
+  return { title: pageTitle("اختبار", data ? TEST_KEY_AR[data.test_key as TestKey] : null, data ? subjectCodeOnly(data) : null, data?.performed_date) };
 }
 
 export default async function TestDetailPage({ params }: { params: Promise<{ id: string }> }) {
