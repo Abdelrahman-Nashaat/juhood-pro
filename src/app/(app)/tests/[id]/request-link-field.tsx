@@ -93,13 +93,15 @@ export function RequestLinkField({ testId, current, requests, readOnly, lockedRe
             /* ‏ليست «—»: غيابه يُنقص الشهادةَ عنصرًا واجبًا، فيُقال حيث يُرى. */
             <span className="text-end text-xs font-medium text-amber-700">{gap}</span>
           )}
-          {!readOnly && !current?.serial && requests.length > 0 && (
+          {/* ‏يظهر ولو كان مربوطًا: ربطٌ **خاطئ** يُنتج شهادةً باسم عميلٍ آخر، وقيمةٌ خاطئة
+              ‏واثقة أسوأ من فراغ. الحدّ هو حدّ أثر القياس نفسه (`readOnly`). */}
+          {!readOnly && requests.length > 0 && (
             <button
               type="button"
               onClick={() => { setChoice(""); setEditing(true); }}
               /* ‏٢٤×٢٤ على الأقل (WCAG 2.5.8) — نفس درس زرّ تاريخ التنفيذ. */
               className="rounded p-2 text-muted-foreground transition hover:bg-muted hover:text-navy"
-              aria-label="ربط الاختبار بطلب خدمة"
+              aria-label={current?.serial ? "تغيير طلب الاختبار" : "ربط الاختبار بطلب خدمة"}
             >
               <Pencil className="h-4 w-4" />
             </button>

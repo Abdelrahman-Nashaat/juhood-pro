@@ -11,6 +11,7 @@ import { getTestDefinition } from "@/lib/tests/registry";
 import { evaluateTestTraceability, combineGateReasons } from "@/lib/tests/traceability";
 import { TEST_KEY_AR, REPORT_TYPE_AR, type TestKey, type ReportType } from "@/lib/types";
 import type { ApprovalSnapshot } from "@/lib/reports/snapshot";
+import { pickReportParty, type PartyCandidate } from "@/lib/reports/party";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -308,7 +309,44 @@ export async function issueCertificateForReportAction(reportId: string): Promise
   }
 
   const typeAr = REPORT_TYPE_AR[report.report_type as ReportType] ?? report.report_type;
-  const party = await partySnapshot(supabase, report.client_id, report.project_id);
+
+  /*
+   * ‏طرف الشهادة: `reports.client_id` يُكتب مرّةً عند الإنشاء (`deriveFromRequest`)، فتقريرٌ
+   * ‏أُنشئ من اختبارٍ لم يكن مربوطًا بطلبٍ بعد يبقى بلا عميل إلى الأبد — ولو رُبط الاختبار
+   * ‏لاحقًا. وهذا ما أنتج `JPR-CERT-2026-00014` على الإنتاج: سارية ولقطتها بلا عميل.
+   *
+   * ‏فيُشتقّ حيًّا من اختبارات التقرير عند الإصدار — مثل بوّابة المعايرة أعلاه بالضبط.
+   */
+  let clientId = report.client_id;
+  let projectId = report.project_id;
+  if (!clientId) {
+    const { data: linked, error: lErr } = await supabase
+      .from("tests")
+      .select("service_requests(client_id, project_id)")
+      .in("id", snap.tests.map((t) => t.test_id))
+      .is("deleted_at", null);
+    if (lErr) return { ok: false, error: `تعذّر تحديد عميل التقرير — ${arDbError(lErr)}` };
+    const picked = pickReportParty(
+      (linked ?? [])
+        .map((r) => (r as { service_requests: PartyCandidate | null }).service_requests)
+        .filter((v): v is PartyCandidate => !!v),
+    );
+    if (!picked.ok) {
+      return {
+        ok: false,
+        error: "اختبارات هذا التقرير تتبع أكثر من عميل — لا تُصدَر شهادة واحدة لعميلين. افصل التقرير أو صحّح ربط الاختبارات بطلباتها.",
+      };
+    }
+    clientId = picked.clientId;
+    projectId = projectId ?? picked.projectId;
+    // ‏يُثبَّت على التقرير كي تتّسق كل السطوح (صفحة التقرير · تصدير DOCX · شهادة لاحقة)،
+    // ‏ولا يُكتب إلا فوق فراغ — لا تُدهَس قيمةٌ اختارها إنسان.
+    if (clientId) {
+      await supabase.from("reports").update({ client_id: clientId, project_id: projectId }).eq("id", reportId).is("client_id", null);
+    }
+  }
+
+  const party = await partySnapshot(supabase, clientId, projectId);
   if (!party.ok) return party;
 
   const snapshot = {

@@ -54,12 +54,12 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const def = getTestDefinition(test.test_key);
   const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;
   const request = (test as typeof test & { service_requests: { id: string; serial: string | null; title: string | null } | null }).service_requests;
-  // ‏قائمة الربط تُحمَّل فقط حين تلزم — أي حين لا طلبَ مربوطًا — فلا استعلام في الحالة الشائعة.
-  const linkableRequests = request?.serial
-    ? []
-    : ((await supabase.from("service_requests").select("id, serial, title").is("deleted_at", null)
-        .order("created_at", { ascending: false }).limit(200)).data ?? [])
-        .map((r) => ({ id: r.id, label: `${r.serial ?? ""} ${r.title ?? ""}`.trim() }));
+  // ‏تُحمَّل دائمًا لا عند الفراغ فقط: ربطٌ خاطئ يجب أن يكون قابلًا للتصحيح كما يكون
+  // ‏الفراغ قابلًا للملء — وشهادةٌ باسم عميلٍ آخر أسوأ من شهادةٍ بلا عميل.
+  const linkableRequests = ((await supabase.from("service_requests")
+    .select("id, serial, title").is("deleted_at", null)
+    .order("created_at", { ascending: false }).limit(200)).data ?? [])
+    .map((r) => ({ id: r.id, label: `${r.serial ?? ""} ${r.title ?? ""}`.trim() }));
 
   const actorIds = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
   const canApprove = ctx?.can("reports.approve") ?? false;
