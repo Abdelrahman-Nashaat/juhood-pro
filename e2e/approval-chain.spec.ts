@@ -176,4 +176,46 @@ describeWrites("الاعتماد ← الشهادة ← التحقّق ← ال�
     )).filter((h) => /^\/reports\/[0-9a-f-]{36}$/.test(h));
     expect(real.length, "لا تقرير في القائمة بعد إنشائه").toBeGreaterThan(0);
   });
+
+  /*
+   * ‏الطرف الذي تصدر له الشهادة — العنصر الذي **لا** تمنعه بوّابة المعايرة ويوجبه
+   * ‏ISO 17025 §7.8.2.1(e).
+   *
+   * ‏اسم العميل يصل إلى لقطة الشهادة عبر `tests.request_id` وحده، ونافذة إنشاء الاختبار
+   * ‏تختار «بدون ربط بطلب» **افتراضًا**. فالمسار الأسهل يُنتج شهادةً بلا عميل: تمرّ
+   * ‏البوّابة، وتحذف صفحةُ التحقّق العامة صفَّ العميل بصمت، فتبدو الوثيقة سليمة وهي ناقصةٌ
+   * ‏عنصرًا واجبًا. قِيس على الإنتاج: `JPR-CERT-2026-00014` سارية ولقطتها بلا عميل.
+   *
+   * ‏و`request_id` كان يُكتب عند الإنشاء وحده — فلا سبيل إلى الإصلاح بعدها. الرفض عند
+   * ‏الإصدار وحده كان سيصنع طريقًا مسدودًا (عطبُ `traceability-edit.ts` نفسه)، فالعلاج:
+   * ‏يُقال النقص حيث يُرى، ومعه وسيلة رفعه.
+   */
+  test("اختبار بلا طلب يُعلن نقص طرف الشهادة — ويُربط من مكانه", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAs(page, "فني");
+
+    const marker = `بلا طلب — ${new Date().toISOString().slice(11, 23)}`;
+    await page.goto("/tests");
+    const dlg = await openDialog(page, "اختبار جديد");
+    await pickOption(page, "نوع الاختبار", "محتوى الرطوبة");
+    // ‏«الطلب» يُترك على قيمته الافتراضية عمدًا — هذا هو المسار الأسهل الذي يسلكه الفنّي.
+    await dlg.getByLabel("وصف العينة").fill(marker);
+    await clickAndExpectToast(page, dlg.getByRole("button", { name: "إنشاء" }), "success");
+    await page.waitForURL(/\/tests\/[0-9a-f-]{36}$/);
+
+    const info = page.getByText("لن تحمل الشهادة اسم العميل");
+    await expect(info, "اختبار بلا طلب لا يقول شيئًا عن نقص طرف الشهادة").toBeVisible();
+    await expect(page.getByText("7.8.2.1"), "النقص لا يُسمّي المعيار الذي يوجبه").toBeVisible();
+
+    // ‏ووسيلة الرفع تعمل فعلًا — نقصٌ يُقال بلا سبيلٍ إلى رفعه شكوى لا إصلاح.
+    await page.getByRole("button", { name: "ربط الاختبار بطلب خدمة" }).click();
+    await pickOption(page, "طلب الخدمة");
+    await clearToasts(page);
+    await page.getByRole("button", { name: "حفظ", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: /^JPR-\d{4}-\d{5}/ }),
+      "الربط لم يظهر في بطاقة معلومات الاختبار",
+    ).toBeVisible();
+    await expect(info, "تحذير نقص الطرف بقي بعد الربط").toBeHidden();
+  });
 });

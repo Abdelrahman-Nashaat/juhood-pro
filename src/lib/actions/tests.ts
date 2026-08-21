@@ -436,3 +436,61 @@ export async function reviewTestAction(
   revalidatePath("/tests");
   return { ok: true, id: testId };
 }
+
+/**
+ * ‏ربط اختبارٍ قائم بطلب خدمة — أي بعميل.
+ *
+ * ‏كان `request_id` يُكتب عند الإنشاء وحده، ونافذة الإنشاء تختار «بدون ربط بطلب» افتراضًا.
+ * ‏فاختبارٌ أُنشئ على عجلٍ في الموقع **لا سبيل بعدها لربطه**، وشهادتُه تصدر بلا اسم عميل —
+ * ‏عنصرٌ يوجبه ISO 17025 §7.8.2.1(e). قِيس على الإنتاج: `JPR-CERT-2026-00014` سارية وبلا عميل.
+ *
+ * ‏والحدّ هنا هو حدّ أثر القياس نفسه (`traceability-edit.ts`): الطرف الذي صدرت له الشهادة
+ * ‏مُجمَّد في لقطتها الموقَّعة، فتغيير الطلب تحت شهادة سارية يجعل السجلّ يكذب. قبل الشهادة
+ * ‏يُصحَّح، وبعد الاعتماد يُقيَّد في سجلّ التدقيق.
+ */
+export async function setTestRequestAction(testId: string, requestId: string): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("tests.enter")) return { ok: false, error: "ليست لديك صلاحية تعديل بيانات الاختبار." };
+
+  const value = (requestId ?? "").trim();
+  if (!value) return { ok: false, error: "اختر طلب الخدمة." };
+
+  const supabase = await createClient();
+  const guard = await guardTraceabilityEdit(supabase, ctx, testId);
+  if (!guard.ok) return guard;
+  const { postApproval } = guard;
+
+  // ‏الطلب موجودٌ وغير محذوف — وإلّا رُبط الاختبار بمعرّفٍ لا يُقرأ منه عميل، فعاد الحقل
+  // ‏فارغًا في اللقطة والمستخدم يظنّ أنه أصلح شيئًا.
+  const { data: req, error: rErr } = await supabase
+    .from("service_requests").select("id, serial, client_id")
+    .eq("id", value).is("deleted_at", null).maybeSingle();
+  if (rErr) return { ok: false, error: arDbError(rErr) };
+  if (!req) return { ok: false, error: "طلب الخدمة غير موجود أو محذوف." };
+
+  // ‏الحارس يقرأ `id, status, performed_date` فقط، فقراءة القيمة السابقة صريحة هنا:
+  // ‏قيدُ تدقيقٍ يقول «كان null» عن حقلٍ لم يُقرأ = واقعة مُختلَقة في السجلّ.
+  let before: string | null = null;
+  if (postApproval) {
+    const { data: prev } = await supabase.from("tests").select("request_id").eq("id", testId).single();
+    before = prev?.request_id ?? null;
+  }
+
+  const { error } = await supabase.from("tests").update({ request_id: value }).eq("id", testId);
+  if (error) return { ok: false, error: arDbError(error) };
+
+  if (postApproval) {
+    await logPostApprovalTraceabilityEdit(
+      ctx.employee.id, "tests", testId,
+      "ربط اختبار معتمد بطلب خدمة (طرف الشهادة)",
+      { request_id: before } as Json,
+      { request_id: value } as Json,
+    );
+  }
+
+  revalidatePath(`/tests/${testId}`);
+  revalidatePath("/tests");
+  revalidatePath(`/requests/${value}`);
+  return { ok: true, id: testId };
+}

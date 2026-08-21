@@ -26,6 +26,7 @@ import { IssueTestCertButton } from "./issue-test-cert-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
 import { TestEquipmentCard, type EquipmentOption } from "./test-equipment-card";
 import { PerformedDateField } from "./performed-date-field";
+import { RequestLinkField } from "./request-link-field";
 import { calibrationAtDate } from "@/lib/equipment";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
 import { evaluateEquipmentGate, type LinkedInstrument } from "@/lib/tests/equipment-requirements";
@@ -44,7 +45,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
   const supabase = await createClient();
   const { data: test } = await supabase
     .from("tests")
-    .select("*, samples(code, sample_type, description), service_requests(serial, title)")
+    .select("*, samples(code, sample_type, description), service_requests(id, serial, title)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -52,7 +53,13 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
 
   const def = getTestDefinition(test.test_key);
   const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;
-  const request = (test as typeof test & { service_requests: { serial: string | null; title: string | null } | null }).service_requests;
+  const request = (test as typeof test & { service_requests: { id: string; serial: string | null; title: string | null } | null }).service_requests;
+  // ‏قائمة الربط تُحمَّل فقط حين تلزم — أي حين لا طلبَ مربوطًا — فلا استعلام في الحالة الشائعة.
+  const linkableRequests = request?.serial
+    ? []
+    : ((await supabase.from("service_requests").select("id, serial, title").is("deleted_at", null)
+        .order("created_at", { ascending: false }).limit(200)).data ?? [])
+        .map((r) => ({ id: r.id, label: `${r.serial ?? ""} ${r.title ?? ""}`.trim() }));
 
   const actorIds = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
   const canApprove = ctx?.can("reports.approve") ?? false;
@@ -193,7 +200,13 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             <Info label="النوع" value={TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key} />
             <Info label="المواصفة" value={test.standard} ltr />
             <Info label="العينة" value={sample ? `${sample.code} — ${SAMPLE_TYPE_AR[sample.sample_type]}` : "—"} />
-            {request?.serial && <Info label="الطلب" value={`${request.serial} ${request.title ?? ""}`.trim()} />}
+            <RequestLinkField
+              testId={test.id}
+              current={request}
+              requests={linkableRequests}
+              readOnly={!traceEdit.editable}
+              lockedReason={traceEdit.reason}
+            />
             <Info label="نفّذ الاختبار" value={nameOf(test.performed_by)} />
             <PerformedDateField
               testId={test.id}

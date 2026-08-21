@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { combineGateReasons, type GateSubject } from "./gate-reasons";
+import { certificatePartyGapReason, combineGateReasons, type GateSubject } from "./gate-reasons";
 import { evaluateEquipmentGate, type LinkedInstrument } from "./equipment-requirements";
 import type { TestKey } from "@/lib/types";
 
@@ -69,5 +69,23 @@ describe("combineGateReasons", () => {
     // The caller must never hand this an empty map for a certificate that has tests;
     // evaluateTestTraceability throws for any requested id it could not resolve.
     expect(combineGateReasons(new Map(), () => "")).toEqual([]);
+  });
+});
+
+describe("certificatePartyGapReason — العنصر الواجب الذي لا تمنعه البوّابة", () => {
+  it("اختبارٌ مربوط بطلب: لا نقص", () => {
+    expect(certificatePartyGapReason(true)).toBeNull();
+  });
+
+  /*
+   * ‏قِيس على الإنتاج: `JPR-CERT-2026-00014` شهادة **سارية** لقطتها `client_name = null`،
+   * ‏وصفحة التحقّق العامة تحذف صفّ العميل بصمت. فالوثيقة تبدو سليمة وهي ناقصةٌ عنصرًا
+   * ‏يوجبه ISO 17025 §7.8.2.1(e) — ولا شيء في المنتج كان يقول ذلك لأحد.
+   */
+  it("اختبارٌ بلا طلب: يُقال النقص ويُسمّى المعيار ووسيلة الرفع", () => {
+    const r = certificatePartyGapReason(false);
+    expect(r).toContain("اسم العميل");
+    expect(r).toContain("7.8.2.1");
+    expect(r).toContain("اربطه بطلب");
   });
 });
