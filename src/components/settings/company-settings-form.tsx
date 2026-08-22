@@ -13,13 +13,14 @@ import { STAMP_ALT_AR } from "@/lib/company/stamp";
 
 type CompanySettings = {
   name_ar: string | null; name_en: string | null; vat_number: string | null; cr_number: string | null;
+  accreditation_no: string | null;
   building_no: string | null; street: string | null; district: string | null; city: string | null;
   postal_code: string | null; additional_no: string | null; zatca_industry: string | null;
   phone: string | null; email: string | null; website: string | null;
   slogan_ar: string | null; report_footer_ar: string | null; logo_url: string | null; stamp_url: string | null;
 };
 
-const FIELDS = ["name_ar","name_en","vat_number","cr_number","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website","slogan_ar","report_footer_ar"] as const;
+const FIELDS = ["name_ar","name_en","vat_number","cr_number","accreditation_no","building_no","street","district","city","postal_code","additional_no","zatca_industry","phone","email","website","slogan_ar","report_footer_ar"] as const;
 type FieldKey = (typeof FIELDS)[number];
 
 export function CompanySettingsForm({ settings }: { settings: CompanySettings | null }) {
@@ -54,6 +55,8 @@ export function CompanySettingsForm({ settings }: { settings: CompanySettings | 
             <Input dir="ltr" value={form.vat_number} onChange={(e) => set("vat_number", e.target.value)} className={form.vat_number && !vatOk ? "border-destructive" : undefined} />
           </Field>
           <Field label="السجل التجاري"><Input dir="ltr" value={form.cr_number} onChange={(e) => set("cr_number", e.target.value)} /></Field>
+          {/* ‏يُطبع على كل وثيقة تخرج للعميل، ويطلبه مراجعُ «بلدي» حين يُرفع تقرير التربة. */}
+          <Field label="رقم ترخيص/اعتماد المختبر"><Input dir="ltr" value={form.accreditation_no} onChange={(e) => set("accreditation_no", e.target.value)} /></Field>
           <Field label="النشاط (Industry)"><Input value={form.zatca_industry} onChange={(e) => set("zatca_industry", e.target.value)} /></Field>
         </Section>
 

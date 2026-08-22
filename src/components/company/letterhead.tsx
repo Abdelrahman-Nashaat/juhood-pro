@@ -97,6 +97,15 @@ export function LetterFooterBand({
               <bdi dir="ltr">{company.website}</bdi>
             </p>
           )}
+          {/* ‏هويّة المختبر الرسمية — يبحث عنها مراجعُ البلدية على الورقة نفسها.
+              ‏وكلٌّ مشروط بوجوده: رقم ترخيصٍ مخترَع أسوأ من غيابه بما لا يُقاس. */}
+          {(company.cr_number || company.accreditation_no) && (
+            <p className="text-[9.5px] text-white/75">
+              {company.cr_number && <>س.ت <bdi dir="ltr">{company.cr_number}</bdi></>}
+              {company.cr_number && company.accreditation_no ? " · " : ""}
+              {company.accreditation_no && <>ترخيص المختبر <bdi dir="ltr">{company.accreditation_no}</bdi></>}
+            </p>
+          )}
         </div>
       </div>
       {/* ‏`right-3` لا `start-3`: موضعه على ورقة المالك ثابتٌ في الطرف المقابل للختم،
