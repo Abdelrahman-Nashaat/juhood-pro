@@ -68,7 +68,7 @@ const ROOT_TITLE = (() => {
 const STATIC_ROUTES = [
   "/dashboard", "/tests", "/samples", "/samples/labels", "/boreholes",
   "/equipment", "/requests", "/clients", "/projects", "/finance",
-  "/finance/reports", "/certificates", "/reports", "/reports/new",
+  "/finance/reports", "/certificates", "/certificates/labels", "/reports", "/reports/new",
   "/employees", "/settings", "/audit", "/audit/errors", "/archive", "/start",
   // ‏الصفحة العامّة: أكثرُ سطحٍ يواجه عميلًا في المنتج كلّه، وكانت خارج كل كنسة.
   "/verify",

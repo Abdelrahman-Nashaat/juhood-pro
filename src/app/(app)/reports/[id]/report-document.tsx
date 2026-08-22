@@ -14,8 +14,7 @@ import type { Block, ReportContent, TiptapDoc } from "@/lib/reports/blocks";
 import { blockTestIds } from "@/lib/reports/blocks";
 import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
-import { CompanyStamp } from "@/components/company/company-stamp";
-import { ContactLine } from "@/components/company/contact-line";
+import { LetterheadBand, LetterFooterBand } from "@/components/company/letterhead";
 
 export type ReportActor = { full_name: string; role: AppRole } | null;
 /** `status` is the calibration verdict AT THE TEST DATE, not as of printing. */
@@ -60,24 +59,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
         <thead>
           <tr>
             <td>
-              <div className="report-header flex items-center justify-between border-b-2 border-navy pb-4">
-                <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={co.logo_url ?? "/logo.png"} alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
-                  <div>
-                    <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
-                    <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
-                    <p className="text-[10px] font-semibold text-gold-600">مختبر اختبارات التربة والمواد</p>
-                  </div>
-                </div>
-                <div className="text-end text-[11px] text-muted-foreground">
-                  {/* ‏بلا بديل مكتوب: البديل القديم كان هاتفًا سابقًا للمختبر.
-                      ‏و`ContactLine` لا `<p>` مجرّدة: الرقم كان يُطبع مقلوبًا — انظر `lib/company/contact-line.ts`. */}
-                  <ContactLine parts={[co.phone]} />
-                  <p dir="ltr">{co.website ?? "jpro.sa"}</p>
-                  <p>{co.address ?? "الدمام، السعودية"}</p>
-                </div>
-              </div>
+              <LetterheadBand company={co} />
             </td>
           </tr>
         </thead>
@@ -119,18 +101,18 @@ export function ReportDocument({ model }: { model: ReportModel }) {
               <div className="report-footer mt-8 flex items-end justify-between border-t border-border pt-4">
                 <div className="text-[11px] text-muted-foreground">
                   <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
-                  {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
                   {cert ? (
                     <p dir="ltr" className="mt-1 font-mono">{printedVerifyUrl(cert.verify_token)}</p>
                   ) : (
                     <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
                   )}
                 </div>
-                {report.serial && <p className="hidden font-mono text-[10px] text-muted-foreground print:block">{report.serial}</p>}
-                {/* ‏آخر عنصر في صفٍّ RTL ⇒ أقصى اليسار، وهو موضع الختم في وثيقة المالك
-                    ‏المُصدَرة فعلًا. و`<tfoot>` يُكرَّر على كل صفحة مطبوعة — كما في قالبه. */}
-                <CompanyStamp stampUrl={co.stamp_url ?? null} endorsed={!isDraft} />
+                {/* ‏نهاية صريحة — ISO 17025 §7.8.2.1(b). ورقم التقرير صار في الشريط نفسه
+                    ‏فيتكرّر على كل صفحة بدل أن يُطبع مرّةً في آخر ورقة. */}
+                <p className="text-[10px] tracking-[0.3em] text-muted-foreground">— نهاية التقرير —</p>
               </div>
+              {/* ‏شريط الورق الرسميّ — يتكرّر على كل صفحة، وفيه الختم أسفل اليسار كقالب المالك. */}
+              <LetterFooterBand company={co} endorsed={!isDraft} docRef={report.serial} />
             </td>
           </tr>
         </tfoot>

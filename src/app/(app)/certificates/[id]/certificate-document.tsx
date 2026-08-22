@@ -5,6 +5,7 @@ import type { CertificateStatus } from "@/lib/types";
 import { CompanyStamp } from "@/components/company/company-stamp";
 import type { StampSource } from "@/lib/company/stamp";
 import { ContactLine } from "@/components/company/contact-line";
+import { LetterheadBand } from "@/components/company/letterhead";
 
 type Snapshot = {
   client_name?: string | null;
@@ -72,22 +73,17 @@ export function CertificateDocument({
           <BadgeCheck className="h-[28rem] w-[28rem] text-navy" />
         </div>
 
-        {/* header */}
-        <div className="relative flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logoUrl ?? "/logo.png"} alt="جهود برو" className="h-14 w-14 rounded-xl border border-gold/40 object-cover" />
-            <div className="leading-tight">
-              <p className="font-display text-lg font-bold text-navy">{company.name_ar ?? "شركة جهود برو المحدودة"}</p>
-              <p className="text-xs text-muted-foreground">{company.name_en ?? "Juhood Pro Company Limited"}</p>
-              {/* ‏لا رقم افتراضيّ: القيمة المكتوبة سابقًا كانت هاتف المختبر القديم، ورقمٌ خاطئ
-                  ‏على شهادة معتمدة أسوأ من غيابه — الشهادة تحمل الرمز والرقم المرجعيّ للتحقّق. */}
-              <ContactLine
-                className="mt-1 text-[11px] text-muted-foreground"
-                parts={[company.phone, company.web ?? "www.jpro.sa", "الدمام"]}
-              />
-            </div>
-          </div>
+        {/* ‏شريط الورق الرسميّ نفسه الذي يعلو كل وثيقة تخرج من المختبر — الشهادة أولاها
+            ‏بذلك، فهي الورقة التي تُمسح وتُعرَض. ولقطة الشهادة مجمَّدة، فما لا تحمله
+            ‏(العنوان وسطر الخدمات) يسقط من الشريط ولا يُستكمل من الإعدادات الحيّة. */}
+        <div className="relative">
+          <LetterheadBand company={{ name_ar: company.name_ar, name_en: company.name_en, logo_url: logoUrl }} bleed="-mx-8 sm:-mx-10" />
+        </div>
+        <div className="relative mt-4 flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
+          <ContactLine
+            className="text-[11px] text-muted-foreground"
+            parts={[company.phone, company.web ?? "www.jpro.sa", "الدمام"]}
+          />
           <div className="text-end">
             <p className="text-[11px] text-muted-foreground">رقم الشهادة</p>
             <p className="font-mono text-sm font-bold text-navy">{cert.cert_number}</p>

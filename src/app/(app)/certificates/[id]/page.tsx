@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sticker } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { qrDataUrl, barcodeDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintedHostCard } from "@/components/printed-host-card";
+import { Button } from "@/components/ui/button";
 import { CertificateDocument, type CertDocData } from "./certificate-document";
 import { CertActions } from "./cert-actions";
 
@@ -68,7 +69,18 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         >
           <ChevronRight className="h-3.5 w-3.5" /> كل الشهادات
         </Link>
-        <CertActions certId={cert.id} status={cert.status} verifyUrl={url} canRevoke={canRevoke} />
+        <div className="flex items-center gap-2">
+          {/* ‏الملصق اللاصق الذي طلبه المالك — يُلصَق على المعاملة. لا يُعرَض على شهادة
+              ‏ملغاة أو مستبدَلة: «معتمد» فوق ملغاة نقيضُ الغرض من النظام كلّه. */}
+          {cert.status === "valid" && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/certificates/labels?ids=${cert.id}`}>
+                <Sticker className="h-4 w-4" /> ملصق «معتمد»
+              </Link>
+            </Button>
+          )}
+          <CertActions certId={cert.id} status={cert.status} verifyUrl={url} canRevoke={canRevoke} />
+        </div>
       </div>
 
       {/*

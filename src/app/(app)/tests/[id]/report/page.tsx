@@ -5,14 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { reportError } from "@/lib/observability/report";
 import { runTestCalc } from "@/lib/tests/run";
 import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
-import { TEST_KEY_AR, TEST_KEY_EN, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
+import { TEST_KEY_AR, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
 import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
 import { qrDataUrl, printedVerifyUrl } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
-import { CompanyStamp } from "@/components/company/company-stamp";
+import { PrintedDocument } from "@/components/company/letterhead";
 
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/seo/page-title";
@@ -122,43 +122,48 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      {/* ‏نفس سبب التمرير المشروح في `reports/[id]/report-document.tsx`: كشفٌ بمقاس A4 لا يتقلّص. */}
-      <div className="overflow-x-auto print:overflow-visible">
-      <div id="test-report" className="mx-auto max-w-[800px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b-2 border-navy pb-4">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={co.logo_url ?? "/logo.png"} alt="جهود برو" className="h-12 w-12 rounded-lg object-cover" />
-            <div>
-              <p className="font-display text-lg font-bold text-navy">{co.name_ar ?? "شركة جهود برو المحدودة"}</p>
-              <p className="text-xs text-muted-foreground" dir="ltr">{co.name_en ?? "Juhood Pro Co. Ltd"}</p>
-            </div>
-          </div>
-          <div className="text-end text-[11px] text-muted-foreground">
-            {/* ‏بلا بديل مكتوب: البديل القديم كان هاتفًا سابقًا للمختبر. */}
-            {co.phone && <p>{co.phone}</p>}
-            <p dir="ltr">{co.website ?? "jpro.sa"}</p>
-            <p>{co.address ?? "الدمام، السعودية"}</p>
-          </div>
-        </div>
-
+      {/* ‏الترويسة والتذييل والتمرير كلها في `PrintedDocument` — سطحٌ واحد لكل وثيقة
+          ‏تخرج للعميل. وهو أيضًا ما يجعل الترويسة تتكرّر على كل صفحة A4 كورق المالك. */}
+      <PrintedDocument
+        id="test-report"
+        company={co}
+        endorsed={test.status === "approved"}
+        docRef={validCert ?? sample?.code ?? req?.serial ?? null}
+      >
         {/* Title */}
-        <div className="mt-5 text-center">
-          <h1 className="font-display text-xl font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
-          <p className="text-xs text-muted-foreground" dir="ltr">{TEST_KEY_EN[test.test_key as TestKey] ?? ""} · {test.standard ?? ""}</p>
-          {test.status !== "approved" && <p className="mt-1 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
+        <div className="mt-3 text-center">
+          <h1 className="font-display text-lg font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
+          {test.status !== "approved" && <p className="mt-0.5 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
         </div>
 
-        {/* Meta grid */}
-        <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-          <Meta label="العميل" value={(client as { name_ar?: string } | null)?.name_ar} />
-          <Meta label="المشروع" value={(project as { name_ar?: string } | null)?.name_ar} />
-          <Meta label="رقم الطلب" value={req?.serial} />
-          <Meta label="رمز العينة" value={sample?.code} />
-          <Meta label="تاريخ التنفيذ" value={test.performed_date ? formatDate(test.performed_date) : null} />
-          <Meta label="المواصفة" value={test.standard} />
-        </dl>
+        {/*
+          ‏سطرٌ واحد لا شبكةَ ستّ خانات — والفرق ورقة كاملة.
+          ‏كانت الصفحة تطبع «المشروع · رمز العينة · تاريخ التنفيذ · المواصفة» في شبكةٍ أعلاه،
+          ‏**ثم يعيدها كشف الفحص نفسه** في ترويسته (PROJECT / SAMPLE / DATE TESTED) وفي سطر
+          ‏المواصفة تحت عنوان الكشف. فالبيانات نفسها مطبوعة مرّتين وثلاثًا، وورقةُ المالك
+          ‏تسع الفحص كلّه في **صفحة واحدة** بينما كنّا نأخذ ثلاثًا.
+          ‏فلم يبقَ هنا إلا ما لا يحمله الكشف: العميل ورقم الطلب. وحين لا كشفَ للفحص تعود
+          ‏الشبكة كاملة — لأن لا شيء عندئذٍ يحمل تلك الحقول.
+        */}
+        {worksheet ? (
+          <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+            {(client as { name_ar?: string } | null)?.name_ar && (
+              <span><span className="text-navy/60">العميل:</span> <span className="font-medium text-navy">{(client as { name_ar?: string }).name_ar}</span></span>
+            )}
+            {req?.serial && (
+              <span dir="ltr"><span className="text-navy/60">‏رقم الطلب:</span> <bdi className="font-mono font-medium text-navy">{req.serial}</bdi></span>
+            )}
+          </p>
+        ) : (
+          <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+            <Meta label="العميل" value={(client as { name_ar?: string } | null)?.name_ar} />
+            <Meta label="المشروع" value={(project as { name_ar?: string } | null)?.name_ar} />
+            <Meta label="رقم الطلب" value={req?.serial} />
+            <Meta label="رمز العينة" value={sample?.code} />
+            <Meta label="تاريخ التنفيذ" value={test.performed_date ? formatDate(test.performed_date) : null} />
+            <Meta label="المواصفة" value={test.standard} />
+          </dl>
+        )}
 
         {/*
           كشف الفحص بنفس بنية ورقة المختبر الصادرة فعليًا. صار لكل فحص كشفه (worksheet-registry)،
@@ -290,12 +295,14 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
               <p className="mt-1 font-mono text-[9px] text-muted-foreground">{validCert}</p>
             </div>
           )}
-          {/* ‏الختم أقصى اليسار — موضعه في كشف المالك المُصدَر فعلًا. ولا يُطبع قبل
-              ‏الاعتماد: الكشف نفسه يقول أعلاه «مسودة — غير معتمد بعد». */}
-          <CompanyStamp stampUrl={co.stamp_url ?? null} endorsed={test.status === "approved"} />
         </div>
-      </div>
-      </div>
+
+        {/* ‏نهاية صريحة — ISO 17025 §7.8.2.1(b). بلا علامةٍ لا يعرف مستلمُ ثلاثِ ورقاتٍ
+            ‏أنّ رابعةً لم تُنزَع منها. */}
+        <p className="mt-6 text-center text-[10px] tracking-[0.3em] text-muted-foreground">
+          — نهاية التقرير · END OF REPORT —
+        </p>
+      </PrintedDocument>
     </div>
   );
 }

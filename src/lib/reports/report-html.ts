@@ -48,10 +48,26 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
 
   for (const b of m.content.blocks) parts.push(renderBlock(b, m));
 
+  /*
+   * ‏ترويسة Word الجارية — **مضمون** ترويسة الورق لا هندستها.
+   *
+   * ‏شريط `PrintedDocument` مرسوم بـ`clip-path`، وWord لا يعرفه: اللسان المتدلّي غير قابل
+   * ‏للنقل إلى `word/header1.xml` أصلًا. فالمنقول هو ما يُقرأ — الاسم عربيًّا ثم إنجليزيًّا
+   * ‏ثم سطر الخدمات — بلوني الهوية، على أرضية كحليّة إن قبِلها المحوّل.
+   *
+   * ‏وقول ذلك هنا أصدق من ادّعاء تطابقٍ لا يوجد: العميل الذي يفتح ملفّ Word يرى ترويسة
+   * ‏أبسط من التي يراها من يطبع من المتصفّح، وهذا فرقٌ معلوم لا عطبٌ مجهول.
+   */
   const header =
-    `<div style="font-size:10px;color:#01122C;border-bottom:1px solid #C9A24B;padding-bottom:4px">` +
-    `<b>${esc(co.name_ar ?? "شركة جهود برو المحدودة")}</b> — مختبر اختبارات التربة والمواد` +
-    `<span style="float:left;font-family:monospace">${esc(m.report.serial ?? "")}</span></div>`;
+    `<div style="background:#01122C;color:#ffffff;padding:6px 8px;text-align:center">` +
+    `<div style="font-size:13px;font-weight:bold">${esc(co.name_ar ?? "شركة جهود برو المحدودة")}</div>` +
+    (co.name_en ? `<div style="font-size:10px;color:#C9A24B">${esc(co.name_en)}</div>` : "") +
+    (co.report_footer_ar ? `<div style="font-size:8px;color:#ffffff">${esc(co.report_footer_ar)}</div>` : "") +
+    `</div>` +
+    `<div style="font-size:9px;color:#01122C;border-bottom:1px solid #C9A24B;padding:2px 0">` +
+    // ‏مُعرّف الوثيقة على كل صفحة — ISO 17025 §7.8.2.1(b)، وهو تذييلٌ جارٍ في Word فعلًا.
+    `<span style="float:left;font-family:monospace">${esc(m.report.serial ?? "")}</span>` +
+    `<span>${esc([co.phone, co.address].filter(Boolean).join(" · "))}</span></div>`;
   // ‏الختم في **التذييل الجاري** لا في المتن: في وثيقة المالك المُصدَرة يتكرر الختم على كل
   // ‏صفحة أسفل يسارها. وهذا النصّ نفسه يذهب إلى `word/footer1.xml` في تصدير DOCX —
   // ‏تحقّقتُ من أن turbodocx يضمّن الصورة هناك فعلًا (<drawing> + word/media) قبل الاعتماد عليه.
