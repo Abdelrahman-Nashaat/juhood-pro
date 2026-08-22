@@ -311,6 +311,8 @@ export function CbrWorksheet({ summary, ctx }: WorksheetProps) {
           { label: "GOVERNING CBR (%)", value: n(summary.cbr) },
           ...(n(summary.swell) != null ? [{ label: "SWELL AFTER SOAKING (%)", value: n(summary.swell) }] : []),
           { label: "PISTON AREA (MM2)", value: n(summary.piston_area_mm2) },
+          // ‏ASTM D1883: حالة العيّنة من عناصر التقرير الواجبة — انظر تعليق `soaked` في `calc.ts`.
+          { label: "SPECIMEN CONDITION", value: typeof summary.soaked === "boolean" ? (summary.soaked ? "SOAKED / مغمورة" : "UNSOAKED / غير مغمورة") : null },
         ]}
       />
       <RemarksBlock

@@ -83,6 +83,13 @@ export function calcCbr(raw: CbrRaw): CalcResult {
     cbr: governing == null ? null : roundTo(governing, 1),
     governing_at_in: governingAt,
     swell: swell == null ? null : roundTo(swell, 2),
+    /*
+     * ‏حالة العيّنة — واقعة تشغيلية توجب ASTM D1883 ذكرها في التقرير، وكانت في `raw`
+     * ‏وحدها فلا يبلغها الكشف. و«CBR = 45%» تُقرأ قراءتين مختلفتين تمامًا: مغمورةً
+     * ‏تعني الأسوأ المتوقَّع بعد التشبّع، وغير مغمورة تعني حالةً جافّة قد لا تتكرّر.
+     * ‏رقمٌ بلا حالته ليس ناقصًا فحسب — بل قابلٌ لأن يُبنى عليه خطأ.
+     */
+    soaked: raw.soaked,
     curve: pts.map((x) => ({ penetration_mm: roundTo(x.p, 3), stress_mpa: roundTo(x.s, 4) })),
     citations: { cbr: CITE_CBR, swell: CITE_SWELL },
   };

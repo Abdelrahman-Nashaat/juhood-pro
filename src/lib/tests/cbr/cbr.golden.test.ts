@@ -24,6 +24,25 @@ describe("CBR (ASTM D1883 / AASHTO T193) — known answers", () => {
   it("reported CBR = 45.0% (0.1 in governs since 0.2 ≤ 0.1)", () => {
     expect(r.summary.cbr).toBeCloseTo(45.0, 1);
   });
+  /*
+   * ‏ASTM D1883 يوجب ذكر حالة العيّنة في التقرير. وكانت في المدخلات الخام وحدها فلا
+   * ‏يبلغها الكشف المطبوع — و«CBR = 45%» بلا حالتها تُقرأ قراءتين متناقضتين.
+   */
+  it("‏حالة العيّنة تصل إلى الملخّص فيطبعها الكشف — لا تبقى في المدخلات الخام", () => {
+    expect(r.summary.soaked).toBe(true);
+    const dry = calcCbr(CbrRawSchema.parse({
+      piston_area_mm2: 1935,
+      points: [
+        { penetration_mm: 0, load_kN: 0 },
+        { penetration_mm: 2.54, load_kN: 6.00361 },
+        { penetration_mm: 5.08, load_kN: 8.00482 },
+      ],
+      soaked: false,
+    }));
+    // ‏`false` لا `undefined`: «غير مغمورة» واقعة تُذكر، لا حقلٌ يسقط بالصمت.
+    expect(dry.summary.soaked).toBe(false);
+  });
+
   it("swell = 2.00% (ΔL=2.33 mm / H₀=116.43 mm)", () => {
     expect(r.summary.swell).toBe(2.0);
   });
