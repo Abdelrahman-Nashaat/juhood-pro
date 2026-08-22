@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { SptIntervalResult } from "./calc";
+import { arLegend } from "@/lib/tests/chart-legend";
 
 type Summary = { intervals?: SptIntervalResult[]; water_table_m?: number | null };
 
@@ -54,7 +55,7 @@ export function sptProfileChartOption(summary: Summary): EChartsOption {
   return {
     grid: { left: 60, right: 20, top: n60Data.length ? 62 : 42, bottom: 26 },
     tooltip: { trigger: "axis" },
-    legend: n60Data.length ? { top: 0 } : undefined,
+    legend: n60Data.length ? arLegend() : undefined,
     xAxis: { type: "value", name: "عدد الضربات N", nameLocation: "middle", nameGap: 26, min: 0, position: "top" },
     yAxis: { type: "value", name: "العمق (م)", inverse: true, min: 0, nameGap: 36 },
     series,

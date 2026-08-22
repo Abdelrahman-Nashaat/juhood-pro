@@ -1,4 +1,5 @@
 import type { EChartsOption } from "echarts";
+import { arLegend } from "@/lib/tests/chart-legend";
 
 type Row = { opening_mm: number; pct_passing: number };
 type SpecPoint = { opening_mm: number; min_passing?: number | null; max_passing?: number | null };
@@ -44,7 +45,7 @@ export function sieveChartOption(summary: SieveChartSummary): EChartsOption {
 
   return {
     grid: { left: 52, right: 18, top: 30, bottom: 50 },
-    legend: { top: 0, textStyle: { fontSize: 11 } },
+    legend: arLegend(),
     tooltip: { trigger: "axis" },
     xAxis: {
       type: "log", inverse: true, name: "قطر الحبيبة (mm)", nameLocation: "middle", nameGap: 28,

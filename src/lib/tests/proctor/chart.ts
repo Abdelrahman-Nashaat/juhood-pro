@@ -1,4 +1,5 @@
 import type { EChartsOption } from "echarts";
+import { arLegend } from "@/lib/tests/chart-legend";
 
 type Pt = { w: number; rd: number; zav: number };
 type CurvePt = { w: number; d: number };
@@ -53,7 +54,7 @@ export function proctorChartOption(summary: ProctorChartSummary): EChartsOption 
 
   return {
     grid: { left: 58, right: 18, top: 38, bottom: 46 },
-    legend: { top: 0, type: "scroll", textStyle: { fontSize: 11 } },
+    legend: arLegend({ type: "scroll" }),
     tooltip: { trigger: "item" },
     xAxis: { type: "value", name: "المحتوى الرطوبي w (%)", nameLocation: "middle", nameGap: 26, scale: true },
     yAxis: { type: "value", name: "الكثافة الجافة ρd (g/cm³)", nameLocation: "middle", nameGap: 42, scale: true },

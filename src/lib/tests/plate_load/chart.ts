@@ -1,4 +1,5 @@
 import type { EChartsOption } from "echarts";
+import { arLegend } from "@/lib/tests/chart-legend";
 
 type Summary = {
   curve?: { q: number; s: number }[];
@@ -30,7 +31,7 @@ export function plateLoadChartOption(summary: Summary): EChartsOption {
     // محور الإجهاد أعلى الرسم والهبوط نازلًا — نفس اتجاه منحنى كشف المختبر المعتمد.
     grid: { left: 54, right: 18, top: unload.length ? 64 : 44, bottom: 24 },
     tooltip: { trigger: "axis" },
-    legend: unload.length ? { top: 0 } : undefined,
+    legend: unload.length ? arLegend() : undefined,
     xAxis: { type: "value", name: "الضغط q (kN/m²)", nameLocation: "middle", nameGap: 28, scale: true, position: "top" },
     yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameGap: 34, scale: true },
     series,
@@ -68,7 +69,7 @@ export function plateLoadTimeChartOption(summary: Summary): EChartsOption {
   return {
     grid: { left: 54, right: 18, top: 34, bottom: 46 },
     tooltip: { trigger: "axis" },
-    legend: { top: 0, type: "scroll" },
+    legend: arLegend({ type: "scroll" }),
     xAxis: { type: "value", name: "الزمن (دقيقة)", nameLocation: "middle", nameGap: 28 },
     yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameGap: 34, scale: true },
     series,

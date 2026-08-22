@@ -1,4 +1,5 @@
 import type { EChartsOption } from "echarts";
+import { arLegend } from "@/lib/tests/chart-legend";
 
 type Summary = {
   ll?: number | string | null;
@@ -15,7 +16,7 @@ export function plasticityChartOption(summary: Summary): EChartsOption {
   const pi = typeof summary.pi === "number" ? summary.pi : null;
   return {
     grid: { left: 48, right: 16, top: 28, bottom: 44 },
-    legend: { top: 0, textStyle: { fontSize: 11 } },
+    legend: arLegend(),
     tooltip: { trigger: "item" },
     xAxis: { type: "value", name: "حد السيولة LL", min: 0, max: 100, nameLocation: "middle", nameGap: 26 },
     yAxis: { type: "value", name: "معامل اللدونة PI", min: 0, max: 60, nameGap: 30 },
@@ -41,7 +42,7 @@ export function flowChartOption(summary: Summary): EChartsOption | null {
   for (let n = lo; n <= hi; n += 1) line.push([n, fit.m * Math.log10(n) + fit.b]);
   return {
     grid: { left: 50, right: 16, top: 28, bottom: 44 },
-    legend: { top: 0, textStyle: { fontSize: 11 } },
+    legend: arLegend(),
     tooltip: { trigger: "item" },
     xAxis: { type: "log", name: "عدد الضربات N", nameLocation: "middle", nameGap: 26 },
     yAxis: { type: "value", name: "المحتوى الرطوبي w (%)", scale: true, nameGap: 32 },

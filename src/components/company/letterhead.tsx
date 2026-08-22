@@ -110,8 +110,11 @@ export function LetterFooterBand({
       {hasStamp && (
         /* ‏١١٨×١٠٤pt في ملفّه ≈ ١٥٧×١٣٩px. واللوح الأبيض تحته ليس زينة: حبر الختم كحليّ،
            ‏وكحليٌّ على كحليٍّ لا يُقرأ — وهكذا هو في قالبه حرفًا بحرف. */
-        <div className="absolute -top-6 left-2 rounded-sm bg-white p-1">
-          <CompanyStamp stampUrl={company.stamp_url ?? null} endorsed={endorsed} className="h-[105px] w-auto object-contain" />
+        /* ‏داخل حدود الشريط لا فوقه. ختمُ المالك يعلو شريطه، وحاكيتُه أوّلًا — فظهرت
+           ‏**شظيّةٌ من الختم في أعلى يسار كل صفحةٍ تالية**: التذييل الجاري يُرسَم على كل
+           ‏صفحة، وما يفيض عنه يُرسَم خارجها. شظيّةٌ في كل صفحة أسوأ من ختمٍ أصغر قليلًا. */
+        <div className="absolute bottom-1 left-2 rounded-sm bg-white p-0.5">
+          <CompanyStamp stampUrl={company.stamp_url ?? null} endorsed={endorsed} className="h-[72px] w-auto object-contain" />
         </div>
       )}
     </div>
@@ -185,8 +188,8 @@ function BleedToPaperEdge({ id }: { id: string }) {
           width: 210mm !important; max-width: 210mm !important;
           margin: 0 !important; padding: 0 !important;
           border-radius: 0 !important; box-sizing: border-box;
-          /* ‏الختم يعلو الشريط كما في قالبه، فلا يجوز أن يقصّه الإطار. */
-          overflow: visible !important;
+          /* ‏لا فيض: كل ما يخرج عن الإطار يُرسَم على الصفحة التالية عند الطباعة. */
+          overflow: hidden !important;
         }
         /*
          * ‏table-layout: fixed لا max-width وحدها: الجدول التلقائيّ يتّسع إلى **حدّ
