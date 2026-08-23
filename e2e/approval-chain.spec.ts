@@ -122,7 +122,10 @@ describeWrites("الاعتماد ← الشهادة ← التحقّق ← ال�
     await clearToasts(page);
     await issue.click();
     await page.waitForURL(/\/certificates\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-    await expect(page.getByText(/JPR-CERT-\d{4}-\d+/), "الشهادة بلا رقم متسلسل").toBeVisible();
+    // ‏`.first()` لأن الرقم صار يُطبع مرّتين على الوثيقة: في خانة «رقم الشهادة»
+    // ‏وفي سطر التحقّق الجديد «أو أدخل الرقم … على <النطاق>». والتوكيد هنا
+    // ‏«للشهادة رقم متسلسل ظاهر» لا «يظهر مرّة واحدة» — والتكرار مقصود.
+    await expect(page.getByText(/JPR-CERT-\d{4}-\d+/).first(), "الشهادة بلا رقم متسلسل").toBeVisible();
     await expect(page.getByText("تاريخ تنفيذ الاختبار"), "الشهادة بلا تاريخ تنفيذ (ISO 17025 §7.8.2.1)").toBeVisible();
 
     // ── ٧. ما يراه العميل: الكشف المطبوع ثم صفحة التحقّق العامة ──
