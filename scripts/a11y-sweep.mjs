@@ -77,7 +77,7 @@ const ROOT_TITLE = (() => {
 /** كل صفحة ثابتة يفتحها موظّف فعلًا — لا ما كان يسهل تثبيته. */
 const STATIC_ROUTES = [
   "/dashboard", "/tests", "/samples", "/samples/labels", "/boreholes",
-  "/equipment", "/requests", "/clients", "/projects", "/finance",
+  "/equipment", "/requests", "/requests/labels", "/clients", "/projects", "/finance",
   "/finance/reports", "/certificates", "/certificates/labels", "/reports", "/reports/new",
   "/employees", "/settings", "/audit", "/audit/errors", "/archive", "/start",
   // ‏الصفحة العامّة: أكثرُ سطحٍ يواجه عميلًا في المنتج كلّه، وكانت خارج كل كنسة.

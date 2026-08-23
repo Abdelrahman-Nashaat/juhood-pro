@@ -140,6 +140,19 @@ export function printedVerifyUrl(token: string): string {
  * carries the scanned destination through instead.
  */
 export function sampleScanUrl(code: string): string {
+  return scanUrl(code);
+}
+
+/**
+ * ‏رابط المسح الداخليّ لأي رقمٍ تسلسليّ يُصدره النظام — طلبٌ أو عيّنة أو تقرير أو مشروع.
+ *
+ * ‏نفس المسار `/s/` الذي كانت تستعمله ملصقات العيّنات وحدها، لأن المسار صار يقرأ البادئة
+ * ‏ويوجّه بنفسه (`classifyScanCode`). وإبقاؤه بالحرف مقصود: ملصقات مطبوعة سلفًا في
+ * ‏المختبر تحمل `/s/JPR-S-…`، وتغييرُ المسار كان سيقتلها — والورق المطبوع لا يُحدَّث.
+ *
+ * ‏و`sampleScanUrl` تبقى اسمًا مرادفًا لمواضع الاستدعاء القائمة.
+ */
+export function scanUrl(code: string): string {
   return `${SITE_URL}/s/${encodeURIComponent(code)}`;
 }
 

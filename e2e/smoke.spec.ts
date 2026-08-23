@@ -212,6 +212,35 @@ test.describe("ملصقات العينات — من الكيس إلى الشاش
   });
 
   /**
+   * ‏«برضة ابغى يكون في باركود **لكل معاملة** ورقم تسلسلي» — م. حمزة، محادثته الأصلية.
+   * ‏وكان المسح يعرف العيّنات وحدها. هذا الفحص يمشي ما يمشيه الموظّف: يفتح معاملة، يأخذ
+   * ‏رقمها التسلسليّ كما هو معروضٌ على الشاشة، ثم يمسحه — فيجب أن يعود إلى المعاملة نفسها.
+   *
+   * ‏والرقم يُقرأ من الصفحة لا يُبنى في الفحص: رقمٌ مُختلَق كان سيثبت أن التوجيه يعمل على
+   * ‏سلسلةٍ لم يُصدرها النظام قطّ.
+   */
+  test("مسح رقم معاملة يفتح المعاملة نفسها — لا العيّنات", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/requests");
+    const link = page.locator('a[href^="/requests/"]').first();
+    skipUnlessWritable((await link.count()) === 0, "لا معاملات في هذه البيئة");
+    const href = await link.getAttribute("href");
+    await page.goto(href!);
+
+    const serial = (await page.getByText(/^JPR-\d{4}-\d+$/).first().textContent())?.trim();
+    expect(serial, "صفحة المعاملة بلا رقم تسلسليّ ظاهر").toBeTruthy();
+
+    await page.goto(`/s/${encodeURIComponent(serial!)}`);
+    await page.waitForURL(/\/requests\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    expect(new URL(page.url()).pathname, "المسح لم يفتح المعاملة").toBe(href);
+
+    // ‏ورقمٌ صحيح الشكل بلا سجلّ يشرح — ولا يُقرَّب إلى أقرب نوع.
+    const miss = await page.goto("/s/JPR-1999-99999");
+    expect(miss?.status(), "رقم معاملة مجهول ردّ بحالة خطأ").toBeLessThan(400);
+    await expect(page.getByRole("heading", { level: 1, name: "لم نجد طلب خدمة بهذا الكود" })).toBeVisible();
+  });
+
+  /**
    * الحالة التي يقف عليها المنتج كلّه: فنّي يمسك هاتفًا غير مسجَّل ويمسح ملصقًا.
    *
    * ⚠️ لا يُستعمل `loginAs` هنا: مساعِد الدخول ينتظر `LANDED` (‏start|dashboard|requests)

@@ -6,7 +6,7 @@ import { ArrowRight, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
-import { certQrPayload, barcodeDataUrl } from "@/lib/cert/qr";
+import { certQrPayload, barcodeDataUrl, scanUrl, urlQrDataUrl } from "@/lib/cert/qr";
 import { Badge } from "@/components/ui/badge";
 import {
   REPORT_STATUS_AR, REPORT_STATUS_TONE,
@@ -106,6 +106,15 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
   // ‏الشرط على **الرمز** لا على الرقم: الوثيقة تحتاج الرمز، و`printedVerifyUrl` ترمي
   // ‏عند غيابه. لو سقط العمود من الـselect يومًا، لَمرَّ شرطُ الرقم وانهارت الصفحة كلّها
   // ‏عند التذييل بدل أن تُسقِط سطر التحقّق وحده.
+  /*
+   * ‏«ابغى اضافة باركود لكل تقرير» — م. حمزة حرفيًّا. وكان التقرير لا يحمل رمزًا إلّا بعد
+   * ‏الاعتماد، فالمسودّة تخرج من المختبر بلا ما يُمسَح.
+   *
+   * ‏وهو **رمز تتبّع لا اعتماد**: يفتح `/s/JPR-RPT-…` خلف تسجيل الدخول، ويُطبع بجواره
+   * ‏نصّ أن التقرير غير معتمد — فلا يُقرأ ختمًا. والقاعدة تبقى: «بلا QR صالح = غير معتمد».
+   */
+  const trackCode = report.serial ? await urlQrDataUrl(scanUrl(report.serial), 132) : null;
+
   const certModel = cert?.cert_number && cert.verify_token
     ? {
         cert_number: cert.cert_number,
@@ -131,7 +140,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
     requestSerial: (request as { serial?: string } | null)?.serial ?? null,
     actors: { performed: actorOf(report.performed_by), reviewed: actorOf(report.reviewed_by), approved: actorOf(report.approved_by) },
-    resolveTest, testMeta, equipmentByTest, signedUrls, cert: certModel,
+    resolveTest, testMeta, equipmentByTest, signedUrls, cert: certModel, trackCode,
   };
 
   const canEdit = ctx?.can("reports.edit") ?? false;

@@ -16,6 +16,42 @@ import type { ActionResult } from "./clients";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * ‏يسجّل طباعة **كشف الاختبار** — الوثيقة التي تصل العميل فعلًا.
+ *
+ * ‏الجدول الذي وافق عليه م. حمزة في محادثته يذكر «سجل كامل لكل من فتح أو **طبع** الوثيقة».
+ * ‏وكان مسجَّلًا للتقرير المُجمَّع وللشهادة، **ولا شيء لكشف الاختبار** — وهو أكثر ما يُطبع
+ * ‏ويُسلَّم. فطباعةٌ تخرج من المختبر بلا أثر.
+ *
+ * ‏ويتحقّق أوّلًا أن المستدعي **يقرأ** هذا الاختبار فعلًا قبل الكتابة بعميل الإدارة الذي
+ * ‏يتخطّى RLS: بلا ذلك يصير سجلّ التدقيق قابلًا لأن يُبذَر بوقائع مُختلَقة.
+ *
+ * ‏ويرمي عند الفشل بدل أن يبتلع — والزرّ يلتقط الرمية ويُبلّغها إلى صندوق الأخطاء، فلا
+ * ‏تُطبع وثيقةٌ ويُقال إنها سُجِّلت وهي لم تُسجَّل.
+ */
+export async function logTestPrintAction(testId: string): Promise<void> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return;
+  if (!UUID.test(testId)) return;
+
+  const supabase = await createClient();
+  const { data: visible } = await supabase.from("tests").select("id").eq("id", testId).maybeSingle();
+  if (!visible) return;
+
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { error } = await createAdminClient().from("audit_log").insert({
+    actor_id: ctx.employee.id,
+    action: "test_print",
+    entity_type: "tests",
+    entity_id: testId,
+    summary: "طباعة / حفظ PDF لكشف الاختبار",
+  });
+  if (error) throw new Error(arDbError(error));
+}
+
+
 /**
  * ‏الحارس المشترك لتعديل أثر القياس (التاريخ + الأجهزة). القاعدة كاملةً في
  * `lib/tests/traceability-edit.ts` — هنا فقط جمع الوقائع التي تُغذّيها.

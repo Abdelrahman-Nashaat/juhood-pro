@@ -60,7 +60,9 @@ if (new URL(page.url()).pathname.startsWith("/login")) {
 
 const results = [];
 for (const id of ids) {
-  const url = `${BASE}/tests/${id}/report`;
+  // ‏المسار والجذر قابلان للتبديل: التقرير المُجمَّع وثيقةٌ مطبوعة أخرى، وتغييرٌ فيها
+  // ‏يحتاج القياس نفسه — لا الشاشةَ وحدها. `SHOT_PATH` يقبل `{id}`.
+  const url = `${BASE}${(process.env.SHOT_PATH ?? "/tests/{id}/report").replace("{id}", id)}`;
   await page.goto(url, { waitUntil: "networkidle", timeout: 60_000 });
   const key2 = await page.evaluate(() => document.title);
   await page.emulateMedia({ media: "print" });
@@ -70,8 +72,8 @@ for (const id of ids) {
    * `scrollWidth` وحده يكذب تحت `overflow: hidden` — فيُقاس أوسع عنصر فعلًا عبر
    * `getBoundingClientRect`، وهو ما يراه المُصيِّر لا ما يعلنه العنصر عن نفسه.
    */
-  const measured = await page.evaluate(() => {
-    const doc = document.getElementById("test-report");
+  const measured = await page.evaluate((root) => {
+    const doc = document.getElementById(root) ?? document.querySelector("[id$=\"-report\"], [id$=\"-document\"]");
     if (!doc) return null;
     const box = doc.getBoundingClientRect();
     let widest = 0, culprit = "";
@@ -80,7 +82,7 @@ for (const id of ids) {
       if (r.width > widest) { widest = r.width; culprit = el.tagName + "." + (el.className || "").toString().slice(0, 40); }
     }
     return { docWidth: Math.round(box.width), widest: Math.round(widest), culprit };
-  });
+  }, process.env.SHOT_ROOT ?? "test-report");
 
   const file = join(out, `${id}.pdf`);
   await page.pdf({ path: file, format: "A4", printBackground: true });

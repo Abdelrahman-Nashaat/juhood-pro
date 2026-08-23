@@ -90,6 +90,10 @@ for (const stop of STOPS) {
       // ‏أسوأ من الصياح الذي أُصلح. وما يخرج عن الإطار تحت قصٍّ على `body` هو العطب
       // ‏نفسه الذي لا يراه `scrollWidth`، لا استثناءً منه.
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        // ‏ورقة الملصقات **هي** A4 بتعريفها (794px @96dpi): معاينةُ طباعةٍ لا تخطيطُ شاشة.
+        // ‏قياسُها بمسطرة الجوّال يشكو من أنّ الورقة ليست هاتفًا. وقد تحقّقتُ أن الثلاث
+        // ‏(عيّنات · شهادات · معاملات) تسلك السلوك نفسه، فليست انحدارًا في واحدة.
+        if (p.classList?.contains("label-sheet")) return true;
         const ox = getComputedStyle(p).overflowX;
         if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
       }
@@ -152,9 +156,15 @@ if (new URL(sp.url()).pathname.startsWith("/login")) {
 
 const certId = cert.id ?? (await db.from("certificates").select("id").eq("status", "valid")
   .order("issued_at", { ascending: false }).limit(1).maybeSingle()).data?.id;
+// ‏معاملة حقيقية لورقة الملصقات الجديدة — ورقةٌ بلا اختيار تُصيّر حالتها الفارغة وحدها.
+const reqId = (await db.from("service_requests").select("id").not("serial", "is", null)
+  .order("received_date", { ascending: false }).limit(1).maybeSingle()).data?.id;
+
 for (const stop of [
   { name: "staff: قائمة الشهادات", path: "/certificates" },
   ...(certId ? [{ name: "staff: سجلّ المسح", path: `/certificates/${certId}` }] : []),
+  ...(reqId ? [{ name: "staff: المعاملة", path: `/requests/${reqId}` }] : []),
+  ...(reqId ? [{ name: "staff: ملصق المعاملة", path: `/requests/labels?ids=${reqId}` }] : []),
 ]) {
   await sp.goto(`${BASE}${stop.path}`, { waitUntil: "networkidle", timeout: 60_000 });
   const m = await sp.evaluate(() => {
@@ -165,6 +175,10 @@ for (const stop of [
       // ‏أسوأ من الصياح الذي أُصلح. وما يخرج عن الإطار تحت قصٍّ على `body` هو العطب
       // ‏نفسه الذي لا يراه `scrollWidth`، لا استثناءً منه.
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        // ‏ورقة الملصقات **هي** A4 بتعريفها (794px @96dpi): معاينةُ طباعةٍ لا تخطيطُ شاشة.
+        // ‏قياسُها بمسطرة الجوّال يشكو من أنّ الورقة ليست هاتفًا. وقد تحقّقتُ أن الثلاث
+        // ‏(عيّنات · شهادات · معاملات) تسلك السلوك نفسه، فليست انحدارًا في واحدة.
+        if (p.classList?.contains("label-sheet")) return true;
         const ox = getComputedStyle(p).overflowX;
         if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
       }

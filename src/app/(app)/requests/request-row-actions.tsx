@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { MoreHorizontal, Eye, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Eye, Pencil, Trash2, Printer } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -55,6 +55,10 @@ export function RequestRowActions({
         <DropdownMenuContent align="end">
           <DropdownMenuItem asChild>
             <Link href={`/requests/${request.id}`}><Eye className="h-4 w-4" /> عرض الطلب</Link>
+          </DropdownMenuItem>
+          {/* ‏من القائمة مباشرةً: كاتبٌ يطبع ملصقات شغل اليوم لا يفتح كل معاملةٍ على حدة. */}
+          <DropdownMenuItem asChild>
+            <Link href={`/requests/labels?ids=${request.id}`}><Printer className="h-4 w-4" /> طباعة ملصق التتبّع</Link>
           </DropdownMenuItem>
           {canEdit && (
             <>

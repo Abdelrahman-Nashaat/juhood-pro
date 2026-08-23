@@ -34,6 +34,8 @@ export type ReportModel = {
   equipmentByTest: Map<string, EqUsed[]>;
   signedUrls: Map<string, string>;         // image storage path → signed URL
   cert: { cert_number: string; verify_token: string; url?: string; qr: string | null; barcode: string | null } | null;
+  /** ‏رمز تتبّع داخليّ للمسودّة — يظهر حين لا شهادة، ولا يدّعي اعتمادًا. */
+  trackCode?: string | null;
 };
 
 const SPECIAL_SOIL_RE = /سبخ|انتفاخ|انهيار|جبس|كبريتات|تآكل|كلوريد|عضوي/;
@@ -566,7 +568,19 @@ function QrSerial({ block, m }: { block: Extract<Block, { type: "qr_serial" }>; 
       <div className="text-xs">
         <p className="font-semibold text-navy">الرقم التسلسلي</p>
         <p className="font-mono text-muted-foreground">{report.serial ?? "— مسودة —"}</p>
-        {!cert && <p className="mt-1 text-[10px] text-orange-600">يظهر ختم QR/الباركود بعد إصدار شهادة الاعتماد.</p>}
+        {!cert && (
+          <div className="mt-1 flex items-center gap-2">
+            {m.trackCode && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={m.trackCode} alt={`رمز تتبّع داخليّ للتقرير ${report.serial ?? ""}`} width={44} height={44} />
+            )}
+            <p className="text-[10px] leading-4 text-orange-600">
+              رمز تتبّع داخليّ — <strong>هذا التقرير غير معتمد بعد</strong>.
+              <br />
+              يظهر ختم التحقّق العام بعد إصدار شهادة الاعتماد.
+            </p>
+          </div>
+        )}
       </div>
       {cert && (
         <div className="flex items-center gap-4">

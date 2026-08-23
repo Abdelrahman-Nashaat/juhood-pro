@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, FlaskConical, BadgeCheck, Receipt, Printer } from "lucide-react";
+import { Pencil, FlaskConical, BadgeCheck, Receipt, Printer, ScanLine } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -17,6 +17,7 @@ import {
   TEST_KEY_AR, type TestKey,
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
+import { scanUrl, urlQrDataUrl } from "@/lib/cert/qr";
 import { RequestForm } from "../request-form";
 import { IssueCertificateButton } from "./issue-certificate-button";
 import { CreateReportButton } from "@/components/reports/create-report-button";
@@ -92,6 +93,17 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   }));
   const alreadyInvoiced = (linkedInvoices ?? []).map((i) => i.invoice_number).filter(Boolean);
 
+  /*
+   * ‏رمز تتبّع المعاملة — طلبٌ صريح من م. حمزة: «برضة ابغى يكون في باركود
+   * ‏لكل معاملة ورقم تسلسلي»، والجدول الذي وافق عليه يفرد للطلبات بندًا: «تتبّع
+   * ‏حالة الطلب من الاستلام للتسليم». وكان المسح يعرف العيّنات وحدها.
+   *
+   * ‏وهو رمز **تتبّع داخلي** لا رمز اعتماد: يفتح مسارًا خلف تسجيل الدخول
+   * ‏(والأرقام متسلسلة فلا تُفتح للعامّة)، ولا يدّعي اعتمادًا. والخلط بينهما
+   * ‏يكسر قاعدة منع التزوير نفسها: «أي تقرير بلا QR صالح = غير معتمد».
+   */
+  const trackQr = request.serial ? await urlQrDataUrl(scanUrl(request.serial), 148) : null;
+
   return (
     <div>
       <PageHeader
@@ -140,6 +152,34 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
             <Info label="تاريخ التسليم" value={formatDate(request.due_date)} />
             <Info label="الموظف المسؤول" value={assignee?.full_name} />
             <div className="sm:col-span-2"><Info label="الوصف / الملاحظات" value={request.description} /></div>
+
+            {trackQr && (
+              <div className="sm:col-span-2 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/40 p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={trackQr}
+                  alt={`رمز تتبّع المعاملة ${request.serial}`}
+                  width={74}
+                  height={74}
+                  className="shrink-0 rounded bg-white p-1"
+                />
+                <div className="min-w-0 flex-1 text-sm leading-6">
+                  <p className="flex items-center gap-1.5 font-semibold text-navy">
+                    <ScanLine className="h-4 w-4 text-gold-600" aria-hidden /> رمز تتبّع المعاملة
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    امسحه بجوال الفنّي ليفتح هذه المعاملة مباشرةً. رمز تتبّع داخليّ —
+                    ‏<span className="font-medium">ليس رمز اعتماد</span>، ولا يفتح إلا لموظّفٍ مسجَّل الدخول.
+                  </p>
+                </div>
+                <Link
+                  href={`/requests/labels?ids=${request.id}`}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-medium text-navy transition hover:bg-navy/5"
+                >
+                  <Printer className="h-3.5 w-3.5" /> طباعة الملصق
+                </Link>
+              </div>
+            )}
           </CardContent>
         </Card>
 

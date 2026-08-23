@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { toBuffer as bwipToBuffer } from "bwip-js/node";
-import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, verifyHomeLabel } from "./site-url";
+import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, scanUrl, verifyHomeLabel } from "./site-url";
 
 /**
  * QR / barcode image generation (server-only).
@@ -10,7 +10,7 @@ import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, verifyHomeLabel }
  * of `server-only` so the permanent, un-readable-back-out-of-a-PNG URL can be unit
  * tested. Re-exported here so existing `@/lib/cert/qr` imports keep working.
  */
-export { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, verifyHomeLabel };
+export { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, scanUrl, verifyHomeLabel };
 
 const BRAND_NAVY = "#01122C";
 

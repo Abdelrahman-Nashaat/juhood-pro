@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/utils";
 import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { SAMPLE_TYPE_AR, type SampleType, type CompanySettings } from "@/lib/types";
 import type { SptIntervalResult } from "@/lib/tests/spt";
-import { PrintButton } from "../../../tests/[id]/report/print-button";
+import { PrintButton } from "@/components/reports/print-button";
 
 import { pageTitle } from "@/lib/seo/page-title";
 export const dynamic = "force-dynamic";

@@ -11,7 +11,9 @@ import { TEST_KEY_AR, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type 
 import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
 import { certQrPayload, verifyHomeLabel } from "@/lib/cert/qr";
-import { PrintButton } from "./print-button";
+// ‏الزرّ المشترك لا نسخةٌ محليّة: كانت هنا نسخة تستدعي `window.print()` وحدها،
+// ‏وهي سبب أن طباعة أكثر الوثائق تسليمًا لم تُسجّل قطّ — مكوّنٌ مكرّر يفقد ما أُضيف إلى أخيه.
+import { PrintButton } from "@/components/reports/print-button";
 import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
 import { PrintedDocument } from "@/components/company/letterhead";
@@ -123,7 +125,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           >
             تصدير Excel
           </a>
-          <PrintButton />
+          {/* ‏كشف الاختبار أكثر ما يُطبع ويُسلّم — وكان يُطبع بلا أثر في سجلّ التدقيق. */}
+          <PrintButton testId={id} />
         </div>
       </div>
 
