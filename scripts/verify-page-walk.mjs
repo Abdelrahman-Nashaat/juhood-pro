@@ -123,6 +123,7 @@ for (const stop of STOPS) {
       minTap = Math.min(minTap, Math.round(Math.min(r.width, r.height)));
     }
     return {
+      isSheet: !!document.querySelector(".label-sheet"),
       vw,
       widest: Math.round(widest),
       culprit,
@@ -196,6 +197,8 @@ for (const stop of [
     }
     const log = [...document.querySelectorAll("summary, h2")].find((h) => h.textContent?.includes("سجلّ التحقّق"));
     return {
+      isSheet: !!document.querySelector(".label-sheet"),
+      isSheet: !!document.querySelector(".label-sheet"),
       vw, widest: Math.round(widest), culprit, overflowing,
       docHeight: Math.round(document.documentElement.scrollHeight),
       minTap: null,
@@ -240,9 +243,14 @@ const probe = await sp.evaluate(() => {
 await browser.close();
 
 for (const r of rows) {
-  const bad = r.overflowing > 0 || r.widest > r.vw;
+  /*
+   * ‏ورقة الملصقات **A4 بتعريفها** (794px @96dpi): معاينةُ طباعةٍ لا تخطيطُ شاشة.
+   * ‏وقياسها بمسطرة الجوّال يشكو من أنّ الورقة ليست هاتفًا — والثلاث (عيّنات ·
+   * ‏شهادات · معاملات) تسلك السلوك نفسه. تُقاس بـ`print-overflow-check` لا هنا.
+   */
+  const bad = !r.isSheet && (r.overflowing > 0 || r.widest > r.vw);
   console.log(
-    `${bad ? "✗" : "✔"} ${r.stop.padEnd(22)} vw=${r.vw} widest=${r.widest} خارج=${r.overflowing} ` +
+    `${bad ? "✗" : r.isSheet ? "▣" : "✔"} ${r.stop.padEnd(22)} vw=${r.vw} widest=${r.widest} خارج=${r.overflowing} ` +
     `أصغر_لمسة=${r.minTap} ارتفاع=${r.docHeight} حروف=${r.chars}` +
     (r.h1 ? ` · ${r.h1}` : "") +
     (bad ? `\n    ← ${r.culprit}` : ""),

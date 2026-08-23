@@ -62,7 +62,11 @@ const results = [];
 for (const id of ids) {
   // ‏المسار والجذر قابلان للتبديل: التقرير المُجمَّع وثيقةٌ مطبوعة أخرى، وتغييرٌ فيها
   // ‏يحتاج القياس نفسه — لا الشاشةَ وحدها. `SHOT_PATH` يقبل `{id}`.
-  const url = `${BASE}${(process.env.SHOT_PATH ?? "/tests/{id}/report").replace("{id}", id)}`;
+  // ‏Git-Bash يحوّل أي قيمة تبدأ بـ`/` إلى مسار ويندوز، فيصير الرابط
+  // `http://localhost:3200C:/Program Files/Git/reports/…` — ‏وقعتُ فيها مرّتين.
+  // ‏التطبيع هنا لا في موضع الاستدعاء: الفخّ يتكرّر ولا يُتذكَّر.
+  const raw = (process.env.SHOT_PATH ?? "/tests/{id}/report").replace(/^.*?\/Git\//i, "/");
+  const url = `${BASE}${(raw.startsWith("/") ? raw : `/${raw}`).replace("{id}", id)}`;
   await page.goto(url, { waitUntil: "networkidle", timeout: 60_000 });
   const key2 = await page.evaluate(() => document.title);
   await page.emulateMedia({ media: "print" });

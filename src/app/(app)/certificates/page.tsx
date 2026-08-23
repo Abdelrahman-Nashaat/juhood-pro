@@ -122,7 +122,13 @@ export default async function CertificatesPage({
                       ‏وهو رقم يُقرأ ويُطابَق بالعين. والجدول داخل `overflow-x-auto`
                       ‏أصلًا، فالبديل تمريرة إصبع لا مُعرّفٌ ممزّق. */}
                   <TableCell className="whitespace-nowrap font-mono text-xs">
-                    <Link href={`/certificates/${c.id}`} className="inline-flex items-center gap-1.5 text-navy hover:text-gold-600">
+                    {/*
+                      ‏`-my-2 py-2` هامشٌ سالب مع حشوٍ موجب: يرفع هدف اللمس إلى 32px بلا أن
+                      ‏يطول الصفّ. ولزومه أثرٌ مباشر لـ`whitespace-nowrap` أعلاه — قبله كان
+                      ‏الرقم ينكسر أربعة أسطر فيصير الرابط 64px طولًا ويمرّ بالصدفة؛ ولمّا
+                      ‏استقام الرقم صار 145×16 وسقط في WCAG 2.5.8. كنسةُ الوصول أمسكت الثمانية.
+                    */}
+                    <Link href={`/certificates/${c.id}`} className="-my-2 inline-flex items-center gap-1.5 py-2 text-navy hover:text-gold-600">
                       <BadgeCheck className="h-3.5 w-3.5 text-gold-600" />
                       {c.cert_number}
                     </Link>
