@@ -4,6 +4,7 @@ import type { FieldDensityRaw, FieldDensityPoint } from "./schema";
 
 const CITE_FD = "Sand cone: V_hole=M_sand_in_hole/ρ_sand; ρt=M_wet/V; ρd=ρt/(1+w/100) — ASTM D1556 (worked example w=9.1%, ρt=2.118, ρd=1.941).";
 const CITE_RC = "Relative compaction RC = ρd,field/MDD ×100 — standard QC / USDA-NRCS ETN-4.";
+const CITE_OMC = "‏رطوبة الدك داخل ±تسامح حول OMC المحددة بـASTM D1557 — SAES-A-114 §6.3.2.7 (إصدار 28/4/2004، ±3%).";
 const CITE_W = "ASTM D2216 §11.1 Eq.(1): w = (M_cws−M_cs)/(M_cs−M_c)×100 — نفس المعادلة المتحقَّق منها في وحدة الرطوبة.";
 
 /** نتيجة نقطة واحدة — تُطبع كعمود في كشف الكثافة الحقلية. */
@@ -31,12 +32,28 @@ export type FieldDensityPointResult = {
   dry_density: number | null;
   rc: number | null;
   passed: boolean | null;
+  /** ‏موضع النقطة — يُطبع على الكشف حين يُملأ (`SAES-A-114 §5.2.1`). */
+  easting: number | null;
+  northing: number | null;
+  elevation_m: number | null;
+  /** ‏انحراف الرطوبة عن المثلى (w − OMC)، بإشارته: الجافّ سالب والرطب موجب. */
+  w_dev: number | null;
+  /** ‏حكمُ الرطوبة وحده. `null` = لم تشترطه المواصفة أو نقص مُدخَل. */
+  w_passed: boolean | null;
 };
 
 export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
   const gates: ValidityGate[] = [];
   const mdd = raw.mdd_ref ?? null;
   const required = raw.required_rc_percent ?? null;
+  const omc = raw.omc_ref ?? null;
+  const wTol = raw.moisture_tolerance_percent ?? null;
+  // ‏الشرط يُقيَّم فقط حين تُذكر المواصفة **و**تُعرف الرطوبة المثلى. وسماحٌ بلا OMC
+  // ‏لا معنى له، فيُقال ذلك بدل أن يُبتلع فيبدو الشرط مطبَّقًا وهو معطَّل.
+  const wCheck = wTol != null && omc != null;
+  if (wTol != null && omc == null) {
+    gates.push({ id: "w_tol_no_omc", labelAr: `اشتُرط سماح رطوبة ±${wTol}% ولا توجد رطوبة مثلى (OMC) مرجعية — اربط اختبار بروكتور أو أدخل OMC، وإلا فالشرط غير مُقيَّم`, severity: "warning", passed: false });
+  }
   const d3 = (v: number | null) => (v == null ? null : roundTo(v, 3));
   const d1 = (v: number | null) => (v == null ? null : roundTo(v, 1));
 
@@ -91,8 +108,22 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
 
     const dry = wet != null && w != null ? wet / (1 + w / 100) : null;
     const rc = dry != null && mdd ? pct(dry, mdd) : null;
-    let pPassed: boolean | null = null;
-    if (rc != null && required) pPassed = roundTo(rc, 1) >= required;
+    let rcPassed: boolean | null = null;
+    if (rc != null && required) rcPassed = roundTo(rc, 1) >= required;
+
+    // ‏المعيار الثاني: رطوبة الدك حول المثلى. كان `omc_ref` يُطبع ولا يُقاس.
+    const wDev = wCheck && w != null ? w - omc! : null;
+    const wPassed = wDev == null ? null : Math.abs(roundTo(wDev, 1)) <= wTol!;
+    if (wPassed === false) {
+      gates.push({
+        id: `p${i + 1}_w_tol`,
+        labelAr: `رطوبة الدك ${roundTo(w!, 1)}%${tag} خارج المدى المسموح ${roundTo(omc! - wTol!, 1)}–${roundTo(omc! + wTol!, 1)}% (OMC ${omc} ±${wTol})`,
+        severity: "error",
+        passed: false,
+      });
+    }
+    const pPassed: boolean | null =
+      rcPassed == null && wPassed == null ? null : rcPassed !== false && wPassed !== false;
     if (rc != null && roundTo(rc, 1) > 110) gates.push({ id: `p${i + 1}_rc_high`, labelAr: `نسبة الدك ${roundTo(rc, 1)}%${tag} تتجاوز الحد الفيزيائي المعتاد (~105–110%) — راجع MDD المرجعية أو قياسات الكثافة`, severity: "warning", passed: false });
 
     return {
@@ -117,6 +148,11 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
       dry_density: d3(dry),
       rc: d1(rc),
       passed: pPassed,
+      easting: p.easting ?? null,
+      northing: p.northing ?? null,
+      elevation_m: p.elevation_m ?? null,
+      w_dev: d1(wDev),
+      w_passed: wPassed,
     };
   });
 
@@ -145,6 +181,9 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     if (rcs.some((r) => r.passed === false)) passed = false;
     else if (rcs.length === results.length && rcs.every((r) => r.passed === true)) passed = true;
   }
+  // ‏ورسوبٌ في الرطوبة يُسقِط الحكم ولو نجحت الكثافة: مادّةٌ دُكّت خارج مدى الرطوبة
+  // ‏قد تبلغ الكثافة المطلوبة لحظتَها ثمّ تهبط لاحقًا — ولذلك اشترطتها المواصفة أصلًا.
+  if (results.some((r) => r.w_passed === false)) passed = false;
   const minRc = rcs.length ? Math.min(...rcs.map((r) => r.rc!)) : null;
 
   const multi = results.length > 1;
@@ -154,6 +193,13 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     fields.push({ key: `p${i + 1}_wet_density`, labelAr: `الكثافة الرطبة ρt${tag}`, value: r.wet_density, unit: "g/cm³", trust: "A", citation: CITE_FD });
     fields.push({ key: `p${i + 1}_w`, labelAr: `نسبة الرطوبة w${tag}`, value: r.w_percent, unit: "%", trust: "A", citation: r.w_source === "cans" ? CITE_W : CITE_FD });
     fields.push({ key: `p${i + 1}_dry_density`, labelAr: `الكثافة الجافة الميدانية ρd${tag}`, value: r.dry_density, unit: "g/cm³", trust: "A", citation: CITE_FD, certified: true });
+    if (r.w_dev != null) {
+      fields.push({
+        key: `p${i + 1}_w_dev`, labelAr: `انحراف الرطوبة عن المثلى${tag}`, value: r.w_dev, unit: "%",
+        trust: "A", citation: CITE_OMC, certified: true,
+        note: r.w_passed == null ? undefined : r.w_passed ? `داخل ±${wTol}%` : `خارج ±${wTol}%`,
+      });
+    }
     if (r.rc != null) fields.push({ key: `p${i + 1}_rc`, labelAr: `نسبة الدك النسبية (RC)${tag}`, value: r.rc, unit: "%", trust: "A", citation: CITE_RC, certified: true, note: r.passed == null ? undefined : r.passed ? "مطابق" : "غير مطابق للحد المطلوب" });
   });
   if (multi && minRc != null && rcs.length === results.length) {
@@ -172,9 +218,11 @@ export function calcFieldDensity(raw: FieldDensityRaw): CalcResult {
     /** يُطبع على الكشف: هل MDD مربوطة باختبار معتمد أم مكتوبة يدويًا؟ */
     mdd_manual: mddManual,
     required_rc: required,
+    moisture_tolerance: wTol,
+    moisture_window: wCheck ? [roundTo(omc! - wTol!, 1), roundTo(omc! + wTol!, 1)] : null,
     layer_thickness_cm: raw.layer_thickness_cm ?? null,
     min_rc: minRc == null ? null : roundTo(minRc, 1),
-    citations: { density: CITE_FD, rc: CITE_RC, moisture: CITE_W },
+    citations: { density: CITE_FD, rc: CITE_RC, moisture: CITE_W, omc_window: CITE_OMC },
   };
 
   return { fields, summary, gates, passed };

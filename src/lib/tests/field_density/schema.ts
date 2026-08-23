@@ -23,6 +23,20 @@ export const FieldDensityPointSchema = z.object({
   dry_soil_can_g: z.number().nonnegative().nullable().optional(),    // DRY SOIL + CAN
   can_g: z.number().nonnegative().nullable().optional(),             // CAN WEIGHT
   w_percent: z.number().min(0, "نسبة الرطوبة لا تكون سالبة").nullable().optional(),
+  /*
+   * ‏موضع نقطة الفحص — إحداثيّاتٍ ومنسوبًا.
+   *
+   * ‏لماذا على النقطة لا على الجسّة: نقطةُ دكٍّ ليست جسّة، وموقعُها يتغيّر كل مترين.
+   * ‏وورقةُ المالك تكتب «الموقع» نصًّا («رقم القطعة 184، مخطط 4A») — وهو يكفي لبلدية،
+   * ‏ولا يكفي لأرامكو: `SAES-A-114 §5.2.1` يوجب أن تحمل سجلّاتُ الكثافة والرطوبة
+   * ‏«location by coordinates and elevation». فبلا هذه الحقول لا يستطيع المختبر تسليم
+   * ‏تقريرٍ مقبولٍ في مشروع أرامكو مهما صحّت حساباته.
+   *
+   * ‏وكلّها اختيارية: مشروعُ فيلّا سكنية لا يحتاجها، وفرضُها يعطّل العمل اليوميّ.
+   */
+  easting: z.number().nullable().optional(),
+  northing: z.number().nullable().optional(),
+  elevation_m: z.number().nullable().optional(),
 });
 
 export type FieldDensityPoint = z.infer<typeof FieldDensityPointSchema>;
@@ -45,6 +59,21 @@ const FieldDensityObjectSchema = z
     mdd_source_test_id: z.string().nullable().optional(),
     required_rc_percent: z.number().positive().nullable().optional(),
     layer_thickness_cm: z.number().positive().nullable().optional(),
+    /*
+     * ‏سماحُ الرطوبة حول الرطوبة المثلى (±%).
+     *
+     * ‏**العيب الذي يسدّه:** `omc_ref` مخزَّنٌ ومطبوعٌ على الكشف منذ البداية — **ولا
+     * ‏يدخل أيّ حكم**. أي أن الورقة تعرض معيارًا لا تقيسه. و`SAES-A-114 §6.3.2.7`
+     * ‏يشترط أن تكون رطوبةُ المادة المدكوكة «within 3%, plus or minus, of the optimum
+     * ‏moisture content as determined by ASTM D1557».
+     *
+     * ‏**ولماذا لا يُفرض ٣ افتراضًا:** هذا شرطُ مواصفةٍ لا قانونَ طبيعة. مواصفاتٌ أخرى
+     * ‏تسمح بـ±٢ أو تقيّد الجانب الجافّ وحده أو لا تشترط شيئًا. فتركُه فارغًا يعني
+     * ‏«لم تشترطه المواصفة» — لا «مرّ». وحين يُملأ يُطبع الشرطُ وحكمُه معًا.
+     *
+     * ‏وأثرُه على السجلّات المحفوظة: **صفر**. الفارغ لا يُقيَّم، فلا ينقلب حكمٌ قديم.
+     */
+    moisture_tolerance_percent: z.number().positive().max(20).nullable().optional(),
   })
   .superRefine((v, ctx) => {
     // رطوبة كل نقطة إلزامية (أوزان علبة كاملة أو w مباشرة) — الرطوبة الصفرية الصامتة تجعل

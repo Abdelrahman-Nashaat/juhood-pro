@@ -33,6 +33,8 @@ type PointForm = {
   wet_density_g_cm3: string;
   can_no: string; wet_soil_can_g: string; dry_soil_can_g: string; can_g: string;
   w_percent: string;
+  /** ‏موضع نقطة الفحص — `SAES-A-114 §5.2.1` يوجبه على سجلّات الكثافة في مشاريع أرامكو. */
+  easting: string; northing: string; elevation_m: string;
 };
 
 const emptyPoint = (n: number): PointForm => ({
@@ -42,6 +44,7 @@ const emptyPoint = (n: number): PointForm => ({
   wet_density_g_cm3: "",
   can_no: "", wet_soil_can_g: "", dry_soil_can_g: "", can_g: "",
   w_percent: "",
+  easting: "", northing: "", elevation_m: "",
 });
 
 /** يقرأ الشكل الجديد (points[]) أو القديم (حقول مسطّحة) من raw_inputs المحفوظة. */
@@ -57,6 +60,7 @@ function initPoints(init: Record<string, unknown>): PointForm[] {
       can_no: txtStr(p.can_no), wet_soil_can_g: numStr(p.wet_soil_can_g),
       dry_soil_can_g: numStr(p.dry_soil_can_g), can_g: numStr(p.can_g),
       w_percent: numStr(p.w_percent),
+      easting: numStr(p.easting), northing: numStr(p.northing), elevation_m: numStr(p.elevation_m),
     }));
   }
   // الشكل القديم — نقطة مفردة بأسماء الحقول السابقة
@@ -89,7 +93,13 @@ export function FieldDensityCalculator({
     proctor_method: txtStr(init.proctor_method) || "MODIFIED PROCTOR (ASTM D1557, METHOD D)",
     required_rc_percent: numStr(init.required_rc_percent) || "95",
     layer_thickness_cm: numStr(init.layer_thickness_cm),
+    moisture_tolerance_percent: numStr(init.moisture_tolerance_percent),
   });
+  // ‏صفوف الموضع مطويّة افتراضًا ما لم تكن مملوءة: أكثر الأعمال لا تحتاجها، وإظهارها
+  // ‏دائمًا يطيل شاشة إدخالٍ يستعملها الفنّي على جهازٍ محمول في الموقع.
+  const [showCoords, setShowCoords] = React.useState(
+    () => (init.points as Record<string, unknown>[] | undefined)?.some((p) => p.easting != null || p.northing != null || p.elevation_m != null) ?? false,
+  );
   const [proctorId, setProctorId] = React.useState<string>((init.mdd_source_test_id as string) ?? "");
   const [pending, start] = React.useTransition();
   const setS = (k: string, v: string) => setShared((p) => ({ ...p, [k]: v }));
@@ -120,6 +130,9 @@ export function FieldDensityCalculator({
       can_g: num(p.can_g) ?? null,
       // فارغة تبقى undefined كي تُطلق رسالة المخطط العربية — الصفر الصامت يجعل ρd = ρt
       w_percent: num(p.w_percent),
+      easting: num(p.easting) ?? null,
+      northing: num(p.northing) ?? null,
+      elevation_m: num(p.elevation_m) ?? null,
     })),
     mdd_ref: mddRef,
     omc_ref: omcRef,
@@ -127,6 +140,7 @@ export function FieldDensityCalculator({
     mdd_source_test_id: chosenRef?.id ?? null,
     required_rc_percent: num(shared.required_rc_percent) ?? null,
     layer_thickness_cm: num(shared.layer_thickness_cm) ?? null,
+    moisture_tolerance_percent: num(shared.moisture_tolerance_percent) ?? null,
   };
 
   const run = runTestCalc("field_density", raw);
@@ -150,7 +164,7 @@ export function FieldDensityCalculator({
   const fmt = (v: number | null | undefined, dp = 3) => (v == null ? "—" : v.toFixed(dp).replace(/\.?0+$/, (m) => (m.startsWith(".") ? "" : m)));
 
   /** صف إدخال رقمي في جدول الكشف: خلية لكل نقطة. */
-  const numRow = (labelAr: string, labelEn: string, key: keyof PointForm) => (
+  const numRow = (labelAr: string, labelEn: string, key: keyof PointForm, signed = false) => (
     <tr className="border-b border-border/60">
       <th scope="row" className="bg-muted/40 p-2 text-start align-middle">
         <span className="block text-xs font-semibold text-navy">{labelAr}</span>
@@ -159,7 +173,7 @@ export function FieldDensityCalculator({
       {points.map((p, i) => (
         <td key={i} className="p-1.5">
           <Input
-            type="number" dir="ltr" min={0} step="any" inputMode="decimal"
+            type="number" dir="ltr" min={signed ? undefined : 0} step="any" inputMode="decimal"
             aria-label={`${labelAr} — نقطة ${p.point_no || i + 1}`}
             value={p[key]} onChange={(e) => setP(i, key, e.target.value)} disabled={readOnly}
           />
@@ -267,16 +281,39 @@ export function FieldDensityCalculator({
                 {numRow("وزن العلبة (جم)", "CAN WEIGHT (GM)", "can_g")}
                 {calcRow("نسبة الرطوبة (%)", "WATER CONTENT (%)", (r) => (r?.w_source === "cans" ? fmt(r?.w_percent, 1) : "—"))}
                 {numRow("أو: نسبة الرطوبة مباشرة (%)", "MOISTURE (DIRECT ENTRY)", "w_percent")}
+                {showCoords && (
+                  <>
+                    {numRow("الإحداثي الشرقي", "EASTING (E)", "easting", true)}
+                    {numRow("الإحداثي الشمالي", "NORTHING (N)", "northing", true)}
+                    {numRow("المنسوب (م)", "ELEVATION (M)", "elevation_m", true)}
+                  </>
+                )}
                 {calcRow("الكثافة الجافة (جم/سم³)", "FILL DRY DENSITY", (r) => fmt(r?.dry_density, 3), true)}
+                {/* ‏الانحراف يظهر فقط حين تشترطه المواصفة — وحكمُه بجانب رقمه لا في مكانٍ آخر. */}
+                {shared.moisture_tolerance_percent.trim() !== "" &&
+                  calcRow("انحراف الرطوبة عن المثلى (%)", "MOISTURE vs OPTIMUM", (r) =>
+                    r?.w_dev == null ? "—" : `${r.w_dev > 0 ? "+" : ""}${fmt(r.w_dev, 1)}${r.w_passed == null ? "" : r.w_passed ? " ✓" : " ✗"}`)}
                 {calcRow("نسبة الدك (%)", "PERCENT COMPACTION", (r) => (r?.rc == null ? "—" : `${fmt(r.rc, 1)}${r.passed == null ? "" : r.passed ? " ✓" : " ✗"}`), true)}
               </tbody>
             </table>
           </div>
-          {!readOnly && points.length < 12 && (
-            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPoints((ps) => [...ps, emptyPoint(ps.length + 1)])}>
-              <Plus className="h-4 w-4" /> إضافة نقطة اختبار
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {!readOnly && points.length < 12 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setPoints((ps) => [...ps, emptyPoint(ps.length + 1)])}>
+                <Plus className="h-4 w-4" /> إضافة نقطة اختبار
+              </Button>
+            )}
+            {!readOnly && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowCoords((v) => !v)}>
+                {showCoords ? "إخفاء" : "إظهار"} إحداثيّات النقاط والمنسوب
+              </Button>
+            )}
+            {!showCoords && (
+              <span className="text-[11px] text-muted-foreground">
+                مشاريع أرامكو تشترطها على كل سجلّ كثافة — SAES-A-114 §5.2.1
+              </span>
+            )}
+          </div>
 
           {/* مرجع بروكتور + متطلبات المواصفة */}
           <div className="rounded-lg border border-border p-3">
@@ -300,7 +337,39 @@ export function FieldDensityCalculator({
               <NumField label="OMC المثلى (%)" value={chosenRef && chosenRef.omc != null ? String(chosenRef.omc) : shared.omc_manual} onChange={(v) => setS("omc_manual", v)} readOnly={readOnly || (!!chosenRef && chosenRef.omc != null)} />
               <NumField label="نسبة الدك المطلوبة (%)" value={shared.required_rc_percent} onChange={(v) => setS("required_rc_percent", v)} readOnly={readOnly} />
               <NumField label="سماكة الطبقة المحددة (سم)" value={shared.layer_thickness_cm} onChange={(v) => setS("layer_thickness_cm", v)} readOnly={readOnly} />
+              {/* ‏المعيار الثاني الذي كان غائبًا: `omc_ref` كان يُطبع ولا يُقاس. فارغٌ =
+                  ‏لم تشترطه المواصفة، لا «مرّ» — ولذلك لا قيمة افتراضية له. */}
+              <NumField
+                label="سماح الرطوبة حول المثلى (±%)"
+                value={shared.moisture_tolerance_percent}
+                onChange={(v) => setS("moisture_tolerance_percent", v)}
+                readOnly={readOnly}
+              />
             </div>
+
+            {/* ‏سوابقُ القبول من `SAES-A-114 §6.3.2.5 / §6.3.2.7` — بدل أن يُكتب الحدّ
+                ‏من الذاكرة في كل كشف. والزرّان يضبطان الحدّين معًا لأن المواصفة تذكرهما معًا. */}
+            {!readOnly && (
+              <div className="mt-3 rounded-md border border-border/70 bg-muted/30 p-2.5">
+                <p className="text-[11px] font-semibold text-navy">سوابق أرامكو — SAES-A-114 (إصدار 28/4/2004)</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setS("required_rc_percent", "90"); setS("moisture_tolerance_percent", "3"); }}>
+                    ٩٠٪ — تحت القواعد والمباني ومناطق العمليات
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setS("required_rc_percent", "95"); setS("moisture_tolerance_percent", "3"); }}>
+                    ٩٥٪ — أحمال &gt;320 kPa · معدّات اهتزازية · طبقات أساس الرصف
+                  </Button>
+                </div>
+                {/* ‏وحدُّ التربة غير المتماسكة ليس زرًّا هنا **عمدًا**: §6.3.2.5 يشترط لها
+                    ‏كثافةً نسبية (70٪/85٪) تُحسب بـD4253/D4254 — وهي وحدةٌ غير مبنيّة عندنا.
+                    ‏زرٌّ يضع «70» في خانة نسبة الدك يُنتج رقمًا صحيح الشكل خاطئ المعنى. */}
+                <p className="mt-1.5 text-[10px] leading-5 text-muted-foreground">
+                  للتربة غير المتماسكة سريعة التصريف يشترط §6.3.2.5 <span className="font-semibold">كثافة نسبية</span> ٧٠٪
+                  (أو ٨٥٪ للحالة الثانية) بـASTM D4253/D4254 — وهي طريقةٌ مختلفة لا تُحسب في هذه الوحدة،
+                  فلا تضع رقمها في خانة نسبة الدك.
+                </p>
+              </div>
+            )}
           </div>
 
           {!readOnly && (

@@ -35,6 +35,8 @@ type FieldDensitySummary = {
   required_rc?: number | null;
   layer_thickness_cm?: number | null;
   min_rc?: number | null;
+  moisture_tolerance?: number | null;
+  moisture_window?: number[] | null;
 };
 
 export function FieldDensityWorksheet({
@@ -51,6 +53,10 @@ export function FieldDensityWorksheet({
   if (!points.length) return null;
   const sandCone = (summary.method ?? "sand_cone") === "sand_cone";
   const anyCans = points.some((p) => p.w_source === "cans");
+  // ‏صفوف الموضع تُطبع حين تُملأ فقط: ورقة فيلّا سكنية لا تحمل إحداثيّات،
+  // ‏وصفٌّ فارغ على كل كشف ضجيج يُعلّم قارئَه تجاهل الجدول.
+  const anyCoords = points.some((p) => p.easting != null || p.northing != null || p.elevation_m != null);
+  const wWindow = summary.moisture_window ?? null;
 
   const row = (en: string, ar: string, pick: (p: FieldDensityPointResult) => number | string | null | undefined, opts?: { bold?: boolean }) => (
     <tr>
@@ -104,6 +110,15 @@ export function FieldDensityWorksheet({
           <tbody>
             {row("LAYER NO.", "رقم الطبقة", (p) => p.layer_no)}
             {row("MATERIAL", "المادة", (p) => p.material)}
+            {/* SAES-A-114 §5.2.1 — ‏«test logs indicating location by coordinates and elevation».
+                ‏وهي ما يطلبه مفتّش أرامكو ولا تحمله الورقة الحالية (الموقع نصٌّ وحده). */}
+            {anyCoords && (
+              <>
+                {row("EASTING (E)", "الإحداثي الشرقي", (p) => p.easting)}
+                {row("NORTHING (N)", "الإحداثي الشمالي", (p) => p.northing)}
+                {row("ELEVATION (M)", "المنسوب", (p) => p.elevation_m)}
+              </>
+            )}
             {sandCone ? (
               <>
                 {row("WET SOIL WT. (GM)", "وزن التربة الرطبة", (p) => p.wet_soil_g)}
@@ -130,6 +145,19 @@ export function FieldDensityWorksheet({
             {row("WATER CONTENT (%)", "نسبة الرطوبة", (p) => p.w_percent)}
             {row("FILL DRY DENSITY (GM/CM3)", "الكثافة الجافة", (p) => p.dry_density, { bold: true })}
             {row("MAX. DRY DENSITY (GM/CM3)", "الكثافة الجافة القصوى", () => summary.mdd_ref ?? null)}
+            {wWindow && (
+              <tr>
+                <th scope="row" className={th}>
+                  <RowLabel en={`MOISTURE vs OPTIMUM (±${summary.moisture_tolerance}%)`} ar="انحراف الرطوبة عن المثلى" />
+                </th>
+                {points.map((p, i) => (
+                  <td key={i} className={`${td} font-semibold ${p.w_passed == null ? "text-navy" : p.w_passed ? "text-green-700" : "text-red-700"}`} dir="ltr">
+                    {p.w_dev == null ? "—" : `${p.w_dev > 0 ? "+" : ""}${fmtN(p.w_dev)}`}
+                    {p.w_passed == null ? "" : p.w_passed ? " ✓" : " ✗"}
+                  </td>
+                ))}
+              </tr>
+            )}
             <tr>
               <th scope="row" className={th}><RowLabel en="PERCENT COMPACTION (%)" ar="نسبة الدك" /></th>
               {points.map((p, i) => (
@@ -152,6 +180,14 @@ export function FieldDensityWorksheet({
             <p dir="ltr"><span className="font-semibold">MAXIMUM DRY DENSITY (GM/CM3)</span> = {fmtN(summary.mdd_ref)}</p>
             <p dir="ltr"><span className="font-semibold">MOISTURE CONTENT AT OPTIMUM (%)</span> = {fmtN(summary.omc_ref)}</p>
           </div>
+          {/* ‏المدى المسموح مطبوعًا لا مضمرًا: §7.8.6.2 يوجب ذكر المواصفة التي استُوفيت. */}
+          {wWindow && (
+            <div className="mt-1">
+              <p dir="ltr" className="text-[10px] text-navy">
+                <span className="font-semibold">SPECIFIED MOISTURE RANGE</span> = {fmtN(wWindow[0])}–{fmtN(wWindow[1])} % (OMC ±{summary.moisture_tolerance}%) — SAES-A-114 §6.3.2.7
+              </p>
+            </div>
+          )}
           {summary.mdd_ref != null && (
             <p className={`mt-1 text-[10px] ${summary.mdd_manual ? "font-semibold text-orange-700" : "text-muted-foreground"}`}>
               {summary.mdd_manual
