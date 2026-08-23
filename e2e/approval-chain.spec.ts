@@ -127,13 +127,17 @@ describeWrites("الاعتماد ← الشهادة ← التحقّق ← ال�
 
     // ── ٧. ما يراه العميل: الكشف المطبوع ثم صفحة التحقّق العامة ──
     await page.goto(`${testUrl}/report`);
-    const verifyLine = page.getByText(/\/verify\//).first();
-    await expect(verifyLine, "الكشف المُشهَّد بلا رابط تحقّق").toBeVisible();
-    const printed = (await verifyLine.innerText()).trim();
+    // ‏الرمز يُقرأ من العنصر الحامل له لا من سطرٍ مطبوع: `data-verify-url` هي عين
+    // ‏السلسلة التي شُفِّرت في الصورة (`certQrPayload`)، والورقة صارت تحمل تعليمةً
+    // ‏للإنسان بدل أربعين خانةً سداسية.
+    const qrImg = page.locator("img[data-verify-url]").first();
+    await expect(qrImg, "الكشف المُشهَّد بلا رمز تحقّق").toBeVisible();
+    await expect(page.getByText("امسح للتحقّق").first(), "الرمز المطبوع بلا تسمية تقول ما هو").toBeVisible();
+    const printed = (await qrImg.getAttribute("data-verify-url")) ?? "";
     // ‏الرقم المتسلسل على الورقة = سطح تعداد؛ الرمز المبهم هو الصحيح.
     expect(printed, "الكشف المطبوع يحمل الرقم المتسلسل لا الرمز المبهم").not.toContain("JPR-CERT-");
     const token = printed.match(/\/verify\/([0-9a-f]{24,})/)?.[1];
-    expect(token, `تعذّر استخراج رمز التحقّق من «${printed}»`).toBeTruthy();
+    expect(token, "تعذّر استخراج رمز التحقّق من الرمز المطبوع").toBeTruthy();
 
     /*
      * ‏صفحة التحقّق تُفتح في **سياق بلا جلسة**: هذا ما يراه العميل الماسح للـQR فعلًا،

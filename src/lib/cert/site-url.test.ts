@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSiteUrl, FALLBACK_SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, SITE_URL } from "./site-url";
+import { resolveSiteUrl, FALLBACK_SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, SITE_URL, verifyHomeLabel } from "./site-url";
 
 /**
  * Regression suite for a defect that shipped silently and stayed shipped.
@@ -106,5 +106,19 @@ describe("printedVerifyUrl — ما يُطبع على وثيقةٍ تخرج لل
 
   it("‏و`verifyUrl` تبقى مزدوجة الغرض عمدًا: صفحة التحقّق نفسها تقبل الرقم", () => {
     expect(verifyUrl("JPR-CERT-2026-00012")).toBe(`${SITE_URL}/verify/JPR-CERT-2026-00012`);
+  });
+});
+
+describe("verifyHomeLabel", () => {
+  it("‏يُسقط البروتوكول ويبقى قصيرًا كفايةً ليُكتب بيد", () => {
+    const label = verifyHomeLabel();
+    expect(label).not.toMatch(/^https?:/i);
+    expect(label.endsWith("/verify")).toBe(true);
+    // ‏سطرٌ يُطبع على ورقة رسمية: طوله محكوم، وأربعون خانةً سداسية عشرية هي ما استُبدل به.
+    expect(label.length).toBeLessThan(48);
+  });
+
+  it("‏لا يحمل رمزًا مبهمًا — النطاق وحده، والرمز يبقى داخل الـQR", () => {
+    expect(verifyHomeLabel()).not.toMatch(/[0-9a-f]{24,}/i);
   });
 });

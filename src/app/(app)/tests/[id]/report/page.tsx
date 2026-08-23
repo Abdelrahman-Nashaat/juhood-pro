@@ -8,7 +8,7 @@ import { TIER_B_LABEL_AR, reportFields, tierBFields } from "@/lib/tests/trust";
 import { TEST_KEY_AR, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type AppRole, type SampleType, type CompanySettings } from "@/lib/types";
 import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
-import { qrDataUrl, printedVerifyUrl } from "@/lib/cert/qr";
+import { certQrPayload, verifyHomeLabel } from "@/lib/cert/qr";
 import { PrintButton } from "./print-button";
 import { TestReportChart } from "./report-chart";
 import { TestWorksheet, hasWorksheet } from "./worksheet-registry";
@@ -93,7 +93,10 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   // ‏يردّ الحمولة المختصرة التي تطلب منه أن يمسح الـQR — وهو ما فعله للتوّ.
   const validCert = cert?.cert_number ?? null;
   const certToken = cert?.verify_token ?? null;
-  const qr = certToken ? await qrDataUrl(certToken, 132) : null;
+  // ‏الرابط والصورة من نداءٍ واحد: الصورة تُطبع، والرابط يُصرَّح به على العنصر نفسه
+  // ‏ليبقى «ما يشفّره هذا المربّع» مقروءًا لفحصٍ آليّ بعد أن كفّت الورقة عن طباعته.
+  const certQr = certToken ? await certQrPayload(certToken, 132) : null;
+  const qr = certQr?.qr ?? null;
 
   const sig = (uid: string | null, fallbackRole: string) => {
     const a = actor(uid);
@@ -282,8 +285,13 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           <div className="text-[11px] text-muted-foreground">
             <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
             {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
+            {/* ‏سطرُ التحقّق موجَّهٌ لإنسان: كان يطبع الرابط الكامل بالرمز المبهم — أربعين
+                ‏خانةً سداسية لا تُكتب بيد ولا تُقرأ بعين. المسح للكاميرا، والرقم لمن يكتب. */}
             {certToken ? (
-              <p dir="ltr" className="mt-1 font-mono">{printedVerifyUrl(certToken)}</p>
+              <p className="mt-1 leading-5">
+                للتحقّق من أصالة هذا التقرير: امسح الرمز، أو أدخل رقم الشهادة على{" "}
+                <bdi dir="ltr" className="font-mono">{verifyHomeLabel()}</bdi>
+              </p>
             ) : (
               <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
             )}
@@ -291,8 +299,11 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           {qr && (
             <div className="text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qr} alt="QR" width={96} height={96} />
-              <p className="mt-1 font-mono text-[9px] text-muted-foreground">{validCert}</p>
+              <img src={qr} data-verify-url={certQr?.url} alt={`رمز QR للتحقّق من الشهادة ${validCert}`} width={96} height={96} />
+              {/* ‏تسميةٌ تحت الرمز: مربّعٌ أسود بلا كلمة لا يقول لمستلم الورقة ما هو.
+                  ‏صفحةُ الشهادة كانت تحملها، والكشفُ المطبوع — وهو ما يصل العميل — لا. */}
+              <p className="mt-1 text-[9px] font-semibold text-navy">امسح للتحقّق</p>
+              <p className="font-mono text-[9px] text-muted-foreground">{validCert}</p>
             </div>
           )}
         </div>

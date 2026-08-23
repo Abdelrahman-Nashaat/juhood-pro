@@ -121,7 +121,7 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
       {/* Footer */}
       <div className="mt-6 border-t border-border pt-3 text-center text-[10px] text-muted-foreground">
         {/* ‏عرضٌ فقط — لا يمسّ حقول الفاتورة الضريبية. والبديل المكتوب سابقًا كان الهاتف القديم. */}
-        <ContactLine parts={[seller?.phone, seller?.website ?? "jpro.sa", seller?.email]} />
+        <ContactLine parts={[seller?.phone, seller?.website, seller?.email]} />
         <p>{seller?.address ?? "الدمام، المملكة العربية السعودية"}</p>
       </div>
     </div>

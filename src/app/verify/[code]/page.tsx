@@ -44,6 +44,8 @@ type VerifyResult = {
   content_hash?: string;
   revoked_at?: string | null;
   revoke_reason?: string | null;
+  /** ‏الشهادة التي حلّت محلّ هذه — رقمها وتاريخها فقط، بلا رمزها المبهم (0028). */
+  replacement?: { cert_number: string | null; issued_at: string | null; status: string | null } | null;
   test_type?: string | null;
   standard?: string | null;
   sample_code?: string | null;
@@ -127,6 +129,30 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
             ? "تم إلغاء اعتماد هذه الشهادة ولا يُعتد بها."
             : "هذه الشهادة استُبدلت بإصدار أحدث؛ يُعتمد الإصدار الأحدث."}
       </p>
+
+      {/*
+        ‏المُستبدَلة كانت تقف عند «صدرت نسخة أحدث» بلا أن تقول أيّها. القارئ يمسك ورقةً
+        ‏قيل له للتوّ ألّا يعتمدها، ولا يملك ما يطلبه بدلها — والمؤشّر كان في الصفّ
+        ‏(`superseded_by`) ولا يُعاد. ويُعرض الرقم والتاريخ فقط: الرمز المبهم لا ينتقل،
+        ‏فلا تصير ورقةٌ قديمة مفتاحًا لسجلٍّ أحدث.
+      */}
+      {result.replacement?.cert_number && (
+        <div className="mt-4 rounded-lg border border-navy/15 bg-muted p-3 text-start text-sm leading-7 text-navy">
+          <span className="font-semibold">
+            {result.replacement.status === "valid" ? "الإصدار المعتمد الآن:" : "الإصدار اللاحق:"}
+          </span>{" "}
+          <bdi dir="ltr" className="font-mono font-semibold">{result.replacement.cert_number}</bdi>
+          {result.replacement.issued_at && <> — صدر في {formatDate(result.replacement.issued_at)}</>}
+          {result.replacement.status && result.replacement.status !== "valid" && (
+            <span className="ms-2 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] text-orange-800">
+              {result.replacement.status === "revoked" ? "ملغى" : "مُستبدَل هو الآخر"}
+            </span>
+          )}
+          <span className="mt-1 block text-xs text-muted-foreground">
+            اطلب هذا الإصدار من المختبر، وامسح الرمز المطبوع عليه لرؤية تفاصيله.
+          </span>
+        </div>
+      )}
 
       {result.status === "revoked" && result.revoke_reason && (
         <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

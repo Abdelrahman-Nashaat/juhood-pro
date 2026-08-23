@@ -82,7 +82,7 @@ export function CertificateDocument({
         <div className="relative mt-4 flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
           <ContactLine
             className="text-[11px] text-muted-foreground"
-            parts={[company.phone, company.web ?? "www.jpro.sa", "الدمام"]}
+            parts={[company.phone, company.web, "الدمام"]}
           />
           <div className="text-end">
             <p className="text-[11px] text-muted-foreground">رقم الشهادة</p>

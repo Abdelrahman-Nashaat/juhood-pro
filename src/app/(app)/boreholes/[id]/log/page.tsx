@@ -118,7 +118,7 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
           </div>
           <div className="text-end text-[11px] text-muted-foreground">
             {co.phone && <p dir="ltr">{co.phone}</p>}
-            <p dir="ltr">{co.website ?? "jpro.sa"}</p>
+            {co.website && <p dir="ltr">{co.website}</p>}
             <p>{co.address ?? "الدمام، السعودية"}</p>
           </div>
         </div>

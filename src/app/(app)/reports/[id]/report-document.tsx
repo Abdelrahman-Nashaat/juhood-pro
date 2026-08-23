@@ -6,7 +6,7 @@ import {
 } from "@/lib/types";
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
-import { printedVerifyUrl } from "@/lib/cert/qr";
+import { verifyHomeLabel } from "@/lib/cert/qr";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "@/lib/reports/sanitize";
 import { equationsFor } from "@/lib/reports/equations";
 import { selectFields, type ResolvedTest } from "@/lib/reports/resolve";
@@ -33,7 +33,7 @@ export type ReportModel = {
   testMeta: Map<string, TestMeta>;
   equipmentByTest: Map<string, EqUsed[]>;
   signedUrls: Map<string, string>;         // image storage path → signed URL
-  cert: { cert_number: string; verify_token: string; qr: string | null; barcode: string | null } | null;
+  cert: { cert_number: string; verify_token: string; url?: string; qr: string | null; barcode: string | null } | null;
 };
 
 const SPECIAL_SOIL_RE = /سبخ|انتفاخ|انهيار|جبس|كبريتات|تآكل|كلوريد|عضوي/;
@@ -101,8 +101,14 @@ export function ReportDocument({ model }: { model: ReportModel }) {
               <div className="report-footer mt-8 flex items-end justify-between border-t border-border pt-4">
                 <div className="text-[11px] text-muted-foreground">
                   <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
+                  {/* ‏هذا التذييل في `<tfoot>` أي **يتكرّر على كل صفحة** — فالرابط الكامل
+                      ‏بالرمز المبهم كان يُطبع أربعين خانةً سداسية على كل ورقة من التقرير. */}
                   {cert ? (
-                    <p dir="ltr" className="mt-1 font-mono">{printedVerifyUrl(cert.verify_token)}</p>
+                    <p className="mt-1 leading-5">
+                      للتحقّق: امسح الرمز، أو أدخل{" "}
+                      <bdi dir="ltr" className="font-mono">{cert.cert_number}</bdi> على{" "}
+                      <bdi dir="ltr" className="font-mono">{verifyHomeLabel()}</bdi>
+                    </p>
                   ) : (
                     <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
                   )}
@@ -571,8 +577,9 @@ function QrSerial({ block, m }: { block: Extract<Block, { type: "qr_serial" }>; 
           {cert.qr && (
             <div className="text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cert.qr} alt="QR" width={92} height={92} />
-              <p className="mt-0.5 font-mono text-[9px] text-muted-foreground">{cert.cert_number}</p>
+              <img src={cert.qr} data-verify-url={cert.url} alt={`رمز QR للتحقّق من الشهادة ${cert.cert_number}`} width={92} height={92} />
+              <p className="mt-0.5 text-[9px] font-semibold text-navy">امسح للتحقّق</p>
+              <p className="font-mono text-[9px] text-muted-foreground">{cert.cert_number}</p>
             </div>
           )}
         </div>

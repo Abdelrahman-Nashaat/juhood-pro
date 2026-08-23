@@ -515,12 +515,17 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
     let seen = 0;
     for (const href of hrefs) {
       await page.goto(`${href}/report`);
-      const url = page.getByText(/\/verify\//).first();
-      if ((await url.count()) === 0) continue;
-      const text = (await url.textContent())?.trim() ?? "";
+      // ‏المصدر صار العنصر نفسه لا سطرًا مجاورًا: الورقة كفّت عن طباعة الرابط نصًّا
+      // ‏(أربعون خانةً سداسية لا تُقرأ بعين)، و`data-verify-url` هو **نفس السلسلة**
+      // ‏التي بُنيت منها الصورة — `certQrPayload` تُعيدهما من نداءٍ واحد.
+      const qrImg = page.locator("img[data-verify-url]").first();
+      if ((await qrImg.count()) === 0) continue;
+      const encoded = (await qrImg.getAttribute("data-verify-url")) ?? "";
       seen++;
-      expect(text, "الكشف المطبوع يحمل الرقم المتسلسل — يفتح الحمولة المختصرة").not.toContain("JPR-CERT-");
-      expect(text).toMatch(/\/verify\/[0-9a-f]{24,}$/);
+      expect(encoded, "الكشف المطبوع يحمل الرقم المتسلسل — يفتح الحمولة المختصرة").not.toContain("JPR-CERT-");
+      expect(encoded).toMatch(/\/verify\/[0-9a-f]{24,}$/);
+      // ‏وما يراه الإنسان على الورقة: تسميةٌ تحت المربّع وسطرُ تعليمات — لا رابط خام.
+      await expect(page.getByText("امسح للتحقّق").first(), "الرمز المطبوع بلا تسمية تقول ما هو").toBeVisible();
     }
     skipUnlessWritable(seen === 0, "لا كشف مُشهَّد في هذه البيئة");
   });

@@ -1,7 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { verifyHomeLabel } from "@/lib/cert/qr";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import { VerificationActivity } from "./verification-activity";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +36,11 @@ export default async function CertificatesPage({
   const page = Math.max(1, Number(pageParam) || 1);
   const from = (page - 1) * PAGE_SIZE;
 
+  const ctx = await getEmployeeContext();
+  // ‏نفس شرط سياسة `cert_scans_select`: لولا البوّابة لرأى غيرُ المخوَّل «صفر فتحة»
+  // ‏لأن RLS تُصفّي الصفوف بصمت — رقمٌ خاطئ لا رفضُ صلاحية.
+  const canSeeScans = ctx?.employee.role === "manager" || (ctx?.can("audit.view") ?? false);
+
   const supabase = await createClient();
   let query = supabase
     .from("certificates")
@@ -58,8 +67,17 @@ export default async function CertificatesPage({
     <div>
       <PageHeader
         title="الشهادات المعتمدة"
-        description="شهادات «معتمد» الصادرة بختم وباركود قابل للتحقق العام. امسح الـ QR أو افتح jpro.sa/verify للتأكد من الأصالة."
+        /* ‏`jpro.sa/verify` كان مكتوبًا هنا حرفيًّا — وهو موقع الشركة التعريفيّ لا هذا
+           ‏النظام، ويردّ ٤٠٤. نفس العطب الذي شُحن على الشهادات شهورًا، بقي في السطر
+           ‏الذي يقرأه موظّف المختبر ليدلّ به عميلًا. النطاق يُقرأ الآن من مصدره. */
+        description={`شهادات «معتمد» الصادرة بختم وباركود قابل للتحقق العام. امسح الـ QR أو افتح ${verifyHomeLabel()} للتأكد من الأصالة.`}
       />
+
+      {canSeeScans && (
+        <Suspense fallback={null}>
+          <VerificationActivity />
+        </Suspense>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-2">
         {STATUS_FILTERS.map((f) => (

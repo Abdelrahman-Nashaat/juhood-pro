@@ -1,7 +1,7 @@
 import "server-only";
 import QRCode from "qrcode";
 import { toBuffer as bwipToBuffer } from "bwip-js/node";
-import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl } from "./site-url";
+import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, verifyHomeLabel } from "./site-url";
 
 /**
  * QR / barcode image generation (server-only).
@@ -10,7 +10,7 @@ import { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl } from "./site-url
  * of `server-only` so the permanent, un-readable-back-out-of-a-PNG URL can be unit
  * tested. Re-exported here so existing `@/lib/cert/qr` imports keep working.
  */
-export { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl };
+export { SITE_URL, verifyUrl, printedVerifyUrl, sampleScanUrl, verifyHomeLabel };
 
 const BRAND_NAVY = "#01122C";
 
@@ -19,14 +19,28 @@ const BRAND_NAVY = "#01122C";
  *
  * ‏يأخذ `certificates.verify_token` — **لا** رقم الشهادة. الرقم المتسلسل يفتح الحمولة
  * ‏المختصرة وحدها، فيصير الـQR بابًا يردّ القارئ إلى الـQR نفسه. انظر `printedVerifyUrl`.
+ *
+ * `certQrPayload` ‏تُعيد **الرابط والصورة معًا من نداءٍ واحد**. والسبب أن الوثيقة لم
+ * ‏تعد تطبع الرابط نصًّا (أربعون خانةً سداسية لا يقرؤها إنسان)، فبقي سؤال «ماذا يشفّر
+ * ‏هذا المربّع؟» بلا جواب يمكن لفحصٍ أن يقرأه. فلمّا صارت الوثيقة تُصرّح به في
+ * `data-verify-url`، ‏كان لا بدّ أن يكون **نفس السلسلة** لا سلسلةً مشتقّةً بموازاته —
+ * ‏وإلّا انحرف التصريح عن الصورة بلا أن يكسر شيء.
  */
+export async function certQrPayload(verifyToken: string, size = 240): Promise<{ url: string; qr: string }> {
+  const url = printedVerifyUrl(verifyToken);
+  return {
+    url,
+    qr: await QRCode.toDataURL(url, {
+      width: size,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: BRAND_NAVY, light: "#FFFFFF" },
+    }),
+  };
+}
+
 export async function qrDataUrl(verifyToken: string, size = 240): Promise<string> {
-  return QRCode.toDataURL(printedVerifyUrl(verifyToken), {
-    width: size,
-    margin: 1,
-    errorCorrectionLevel: "M",
-    color: { dark: BRAND_NAVY, light: "#FFFFFF" },
-  });
+  return (await certQrPayload(verifyToken, size)).qr;
 }
 
 /**

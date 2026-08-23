@@ -4,7 +4,7 @@ import { ArrowRight, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
-import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
+import { certQrPayload, barcodeDataUrl } from "@/lib/cert/qr";
 import { Badge } from "@/components/ui/badge";
 import {
   REPORT_STATUS_AR, REPORT_STATUS_TONE,
@@ -108,7 +108,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     ? {
         cert_number: cert.cert_number,
         verify_token: cert.verify_token,
-        qr: await qrDataUrl(cert.verify_token, 132),
+        ...(await certQrPayload(cert.verify_token, 132)),
         // ‏الباركود يبقى الرقم المتسلسل: هو معرّف الأرشفة الذي يُقرأ بماسحٍ مكتبي، لا بوابة تحقّق.
         barcode: await barcodeDataUrl(cert.cert_number),
       }

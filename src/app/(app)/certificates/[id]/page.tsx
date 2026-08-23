@@ -9,6 +9,7 @@ import { qrDataUrl, barcodeDataUrl, verifyUrl } from "@/lib/cert/qr";
 import { PrintedHostCard } from "@/components/printed-host-card";
 import { Button } from "@/components/ui/button";
 import { CertificateDocument, type CertDocData } from "./certificate-document";
+import { CertificateScanLog } from "./scan-log";
 import { CertActions } from "./cert-actions";
 
 import { pageTitle } from "@/lib/seo/page-title";
@@ -24,6 +25,10 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const { id } = await params;
   const ctx = await getEmployeeContext();
   const canRevoke = ctx?.can("reports.approve") ?? false;
+  // ‏يطابق حرفيًّا شرطَ سياسة `cert_scans_select` في القاعدة: `is_manager() OR audit.view`.
+  // ‏ولولا هذه البوّابة لرأى مَن لا يملك الصلاحية قائمةً فارغة — لأن RLS تُصفّي الصفوف
+  // ‏ولا تُخطئ — فيقرأ «لم تُفتح قطّ»، وهو جوابٌ خاطئ لا رفضُ صلاحية.
+  const canSeeScans = ctx?.employee.role === "manager" || (ctx?.can("audit.view") ?? false);
 
   const supabase = await createClient();
   const [{ data: cert }, { data: co }] = await Promise.all([
@@ -108,6 +113,13 @@ export default async function CertificateDetailPage({ params }: { params: Promis
            ‏لافتة إلغائها. ختمُ الشركة على وثيقةٍ سحبتها الشركة هو اتجاه الخطأ الأسوأ. */
         endorsed={docData.status === "valid"}
       />
+
+      {/* ‏النصف الآخر من دورة الـQR: مَن فتح هذه الشهادة ومتى. */}
+      {canSeeScans && (
+        <Suspense fallback={null}>
+          <CertificateScanLog certId={cert.id} />
+        </Suspense>
+      )}
     </div>
   );
 }
