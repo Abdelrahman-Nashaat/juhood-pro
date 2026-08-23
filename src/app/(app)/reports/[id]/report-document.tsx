@@ -6,7 +6,7 @@ import {
 } from "@/lib/types";
 import { CAL_AT_DATE_AR, type CalAtDate } from "@/lib/equipment";
 import { formatDate, formatHijri } from "@/lib/utils";
-import { verifyHomeLabel } from "@/lib/cert/qr";
+import { verifyHomeLabel } from "@/lib/cert/site-url";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "@/lib/reports/sanitize";
 import { equationsFor } from "@/lib/reports/equations";
 import { selectFields, type ResolvedTest } from "@/lib/reports/resolve";
@@ -106,8 +106,8 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                   {cert ? (
                     <p className="mt-1 leading-5">
                       للتحقّق: امسح الرمز، أو أدخل{" "}
-                      <bdi dir="ltr" className="font-mono">{cert.cert_number}</bdi> على{" "}
-                      <bdi dir="ltr" className="font-mono">{verifyHomeLabel()}</bdi>
+                      <bdi dir="ltr" className="whitespace-nowrap font-mono">{cert.cert_number}</bdi> على{" "}
+                      <bdi dir="ltr" className="whitespace-nowrap font-mono">{verifyHomeLabel()}</bdi>
                     </p>
                   ) : (
                     <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>

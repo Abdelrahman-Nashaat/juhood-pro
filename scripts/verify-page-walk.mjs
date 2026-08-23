@@ -43,7 +43,7 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
 
 const { data: cert, error } = await db
   .from("certificates")
-  .select("verify_token, cert_number")
+  .select("id, verify_token, cert_number")
   .eq("status", "valid")
   .is("deleted_at", null)
   .order("issued_at", { ascending: false })
@@ -78,12 +78,37 @@ for (const stop of STOPS) {
 
   const m = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
+    /*
+     * ‏عنصرٌ داخل حاويةٍ تقصّ أو تُمرّر أفقيًّا **ليس خروجًا**: هي تصميم مقصود (جدولٌ
+     * ‏يُمرَّر بإصبع، ودرجٌ جانبيّ يقف خارج الشاشة حتى يُفتح). عدُّها خروجًا يجعل الأداة
+     * ‏تصيح ذئبًا فيتعلّم قارئُها تجاهلها — وهو أسوأ من ألّا تقيس. أوّل تشغيل أعطى
+     * ‏١٤٤ «خارجًا» على قائمة الشهادات، وكلّها جدولٌ داخل `overflow-x-auto`.
+     */
+    const clipped = (el) => {
+      // ‏`body` **لا** يُعدّ حاويةً قاصّة: التطبيق يضع عليه `overflow-x: hidden`، فإدخاله
+      // ‏في السلسلة يجعل كل عنصرٍ «مقصوصًا» فيُصفّى الجميع ويُبلَّغ صفرٌ نظيف — وهو
+      // ‏أسوأ من الصياح الذي أُصلح. وما يخرج عن الإطار تحت قصٍّ على `body` هو العطب
+      // ‏نفسه الذي لا يراه `scrollWidth`، لا استثناءً منه.
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
+      }
+      return false;
+    };
     let widest = 0, culprit = "", overflowing = 0;
     for (const el of document.body.querySelectorAll("*")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
+      if (clipped(el)) continue;
       // ‏الخروج من **أي** جانب: في RTL يخرج المحتوى يسارًا، وقياسُ اليمين وحده يفوّته.
-      if (r.right > vw + 1 || r.left < -1) overflowing++;
+      /*
+       * ‏العنصر الواقع **كلّه** خارج الشاشة (درجٌ جانبيّ مُزاح بـ`translate`) ليس
+       * ‏خروجًا بل إخفاءٌ مقصود. العطبُ هو ما **يتخطّى الحافّة وهو ظاهر**: نصفه
+       * ‏يُقرأ ونصفه مقطوع. فالشرط تجاوزٌ مع بقاء جزءٍ داخل الإطار.
+       */
+      const straddlesEnd = r.right > vw + 1 && r.left < vw;
+      const straddlesStart = r.left < -1 && r.right > 0;
+      if (straddlesEnd || straddlesStart) overflowing++;
       if (r.width > widest) { widest = r.width; culprit = el.tagName + "." + String(el.className || "").slice(0, 34); }
     }
     // ‏أصغر هدف لمسٍ على الصفحة — WCAG 2.5.8 يطلب 24px، وApple توصي 44.
@@ -105,10 +130,99 @@ for (const stop of STOPS) {
     };
   });
 
-  const shot = join(out, `${stop.name.replace(/[^a-z_]+/gi, "-")}.png`);
+  const shot = join(out, `${String(rows.length + 1).padStart(2, "0")}-${stop.name.replace(/[^a-z_]+/gi, "-") || "stop"}.png`);
   await page.screenshot({ path: shot, fullPage: true });
   rows.push({ stop: stop.name, ...m, shot });
 }
+// ── ‏الوجه الآخر: ما يراه **المختبر** عن الرمز، وعلى نفس عرض الجوّال ──
+// ‏الاعتماد يقع من الهاتف، ولوحةُ سجلّ المسح تُقرأ حيث يُقرأ كل شيء آخر.
+const staff = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: "ar-SA",
+});
+const sp = await staff.newPage();
+await sp.goto(`${BASE}/login`, { waitUntil: "networkidle", timeout: 60_000 });
+if (new URL(sp.url()).pathname.startsWith("/login")) {
+  const btn = sp.getByRole("button", { name: /^مدير/ }).first();
+  if (await btn.count()) {
+    await btn.click();
+    await sp.waitForURL((x) => !x.pathname.startsWith("/login"), { timeout: 60_000 }).catch(() => {});
+  }
+}
+
+const certId = cert.id ?? (await db.from("certificates").select("id").eq("status", "valid")
+  .order("issued_at", { ascending: false }).limit(1).maybeSingle()).data?.id;
+for (const stop of [
+  { name: "staff: قائمة الشهادات", path: "/certificates" },
+  ...(certId ? [{ name: "staff: سجلّ المسح", path: `/certificates/${certId}` }] : []),
+]) {
+  await sp.goto(`${BASE}${stop.path}`, { waitUntil: "networkidle", timeout: 60_000 });
+  const m = await sp.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const clipped = (el) => {
+      // ‏`body` **لا** يُعدّ حاويةً قاصّة: التطبيق يضع عليه `overflow-x: hidden`، فإدخاله
+      // ‏في السلسلة يجعل كل عنصرٍ «مقصوصًا» فيُصفّى الجميع ويُبلَّغ صفرٌ نظيف — وهو
+      // ‏أسوأ من الصياح الذي أُصلح. وما يخرج عن الإطار تحت قصٍّ على `body` هو العطب
+      // ‏نفسه الذي لا يراه `scrollWidth`، لا استثناءً منه.
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
+      }
+      return false;
+    };
+    let widest = 0, culprit = "", overflowing = 0;
+    for (const el of document.body.querySelectorAll("*")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (clipped(el)) continue;
+      const straddlesEnd = r.right > vw + 1 && r.left < vw;
+      const straddlesStart = r.left < -1 && r.right > 0;
+      if (straddlesEnd || straddlesStart) overflowing++;
+      if (r.width > widest) { widest = r.width; culprit = el.tagName + "." + String(el.className || "").slice(0, 34); }
+    }
+    const log = [...document.querySelectorAll("summary, h2")].find((h) => h.textContent?.includes("سجلّ التحقّق"));
+    return {
+      vw, widest: Math.round(widest), culprit, overflowing,
+      docHeight: Math.round(document.documentElement.scrollHeight),
+      minTap: null,
+      // ‏كم بعُد سجلّ المسح عن أعلى الصفحة: لوحةٌ تحت وثيقة A4 كاملة قد لا تُرى أبدًا.
+      h1: log ? `سجلّ المسح على بُعد ${Math.round(log.getBoundingClientRect().top + window.scrollY)}px` : "لا سجلّ مسح",
+      chars: document.body.innerText.replace(/\s+/g, " ").trim().length,
+    };
+  });
+  const shot = join(out, `${String(rows.length + 1).padStart(2, "0")}-${stop.name.replace(/[^a-z_]+/gi, "-") || "stop"}.png`);
+  await sp.screenshot({ path: shot, fullPage: true });
+  rows.push({ stop: stop.name, ...m, shot });
+}
+
+/*
+ * ‏**إثبات أن الكاشف ما يزال يكشف.** مرّ هذا المقياس بحالتين خاطئتين في جلسة واحدة:
+ * ‏صاح ذئبًا (١٤٤ «خروجًا» كلّها جدولٌ يُمرَّر بإصبع)، ثم سكت سكوتًا تامًّا (صفرٌ نظيف
+ * ‏على كل شيء، لأن `body` عليه `overflow-x: hidden` فصُفِّي الجميع). والثانية أخطر:
+ * ‏تُقرأ نجاحًا. فلا يُوثَق بستّ علامات خضراء قبل أن يُحقَن عطبٌ معلوم ويُرى أنه التُقط.
+ */
+const probe = await sp.evaluate(() => {
+  const vw = document.documentElement.clientWidth;
+  const bomb = document.createElement("div");
+  bomb.style.cssText = "width:700px;height:24px;background:red";
+  document.body.appendChild(bomb);
+  const clipped = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
+    }
+    return false;
+  };
+  let caught = 0;
+  for (const el of document.body.querySelectorAll("*")) {
+    const r = el.getBoundingClientRect();
+    if ((r.width === 0 && r.height === 0) || clipped(el)) continue;
+    if ((r.right > vw + 1 && r.left < vw) || (r.left < -1 && r.right > 0)) caught++;
+  }
+  bomb.remove();
+  return caught;
+});
+
 await browser.close();
 
 for (const r of rows) {
@@ -116,7 +230,15 @@ for (const r of rows) {
   console.log(
     `${bad ? "✗" : "✔"} ${r.stop.padEnd(22)} vw=${r.vw} widest=${r.widest} خارج=${r.overflowing} ` +
     `أصغر_لمسة=${r.minTap} ارتفاع=${r.docHeight} حروف=${r.chars}` +
+    (r.h1 ? ` · ${r.h1}` : "") +
     (bad ? `\n    ← ${r.culprit}` : ""),
   );
 }
+console.log("");
+console.log(
+  probe > 0
+    ? "‏✔ الكاشف حيّ: عنصرٌ عرضه 700px حُقن على 390px فالتُقط."
+    : "‏✗ **الكاشف أعمى**: حُقن عنصر 700px ولم يُلتقط — العلامات الخضراء أعلاه بلا قيمة.",
+);
+if (probe === 0) process.exitCode = 1;
 console.log(`\n‏اللقطات: ${out}`);

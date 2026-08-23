@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { PrintedHostCard } from "@/components/printed-host-card";
 import { notFound } from "next/navigation";
 import { ArrowRight, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -156,6 +158,15 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
           <PrintButton reportId={id} />
         </div>
       </div>
+
+      {/* ‏تحذير النطاق الميّت كان على صفحة الشهادة والإعدادات وحدهما — وهذه وثيقةٌ
+          ‏تُطبع وتُسلّم وعليها رمز. والعطب الذي شُحن شهورًا كان بالضبط: ورقةٌ
+          ‏خرجت برمزٍ يفتح ـ٤٠٤. داخل Suspense إلزامًا: البطاقة تطلب الشبكة. */}
+      <Suspense fallback={null}>
+        <div className="print:hidden">
+          <PrintedHostCard onlyWhenBroken />
+        </div>
+      </Suspense>
 
       <ReportDocument model={model} />
     </div>

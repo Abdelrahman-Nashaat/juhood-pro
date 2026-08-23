@@ -61,7 +61,7 @@ export async function CertificateScanLog({ certId }: { certId: string }) {
   // ‏لأنها جوابٌ واثقٌ خاطئ عن سؤالٍ يُبنى عليه قرار.
   if (recent.error) {
     return (
-      <Shell>
+      <Shell summary="تعذّرت القراءة">
         <p className="flex items-center gap-2 text-sm text-red-700">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           ‏تعذّرت قراءة سجلّ التحقّق. أعد تحميل الصفحة.
@@ -75,7 +75,7 @@ export async function CertificateScanLog({ certId }: { certId: string }) {
 
   if (total === 0) {
     return (
-      <Shell>
+      <Shell summary="لم تُفتح بعد">
         <p className="text-sm leading-7 text-muted-foreground">
           ‏لم يفتح أحدٌ صفحة التحقّق لهذه الشهادة بعد. امسح رمز الـQR المطبوع عليها بكاميرا
           الجوال، وستظهر العملية هنا فورًا.
@@ -85,7 +85,14 @@ export async function CertificateScanLog({ certId }: { certId: string }) {
   }
 
   return (
-    <Shell>
+    <Shell
+      summary={
+        <>
+          فُتحت <span className="font-semibold text-navy">{total}</span> مرّة · آخرها{" "}
+          <bdi dir="ltr" className="font-mono">{formatDateTime(rows[0]?.created_at)}</bdi>
+        </>
+      }
+    >
       <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
         <Stat label="مرّات الفتح" value={String(total)} />
         <Stat label="آخر فتحة" value={formatDateTime(rows[0]?.created_at)} ltr />
@@ -127,15 +134,22 @@ export async function CertificateScanLog({ certId }: { certId: string }) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/**
+ * ‏مطويّة لا لوحة مفتوحة — والسبب قياس: المشي على المسار بعرض 390px وضع اللوحة على
+ * ‏بُعد **1758px** من أعلى صفحةٍ ارتفاعها 1961px، أي تحت وثيقة A4 كاملة. لوحةٌ عند
+ * ‏٩٠٪ من الصفحة ليست «موجودة» عمليًّا. فالسطر الملخَّص يبقى فوق الوثيقة ظاهرًا،
+ * ‏والتفصيل خلف نقرة — والوثيقة تبقى هي صدر الصفحة، فهي سبب فتحها.
+ */
+function Shell({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-border bg-white p-4 print:hidden sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-navy">
-        <ScanLine className="h-4 w-4 text-gold-600" aria-hidden />
-        سجلّ التحقّق العلني
-      </h2>
-      {children}
-    </section>
+    <details className="rounded-xl border border-border bg-white print:hidden">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm text-navy marker:text-muted-foreground">
+        <ScanLine className="h-4 w-4 shrink-0 text-gold-600" aria-hidden />
+        <span className="font-display font-bold">سجلّ التحقّق العلني</span>
+        <span className="text-xs text-muted-foreground">{summary}</span>
+      </summary>
+      <div className="border-t border-border p-4 sm:p-5">{children}</div>
+    </details>
   );
 }
 

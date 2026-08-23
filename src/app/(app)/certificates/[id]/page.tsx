@@ -102,6 +102,13 @@ export default async function CertificateDetailPage({ params }: { params: Promis
         </div>
       </Suspense>
 
+      {/* ‏فوق الوثيقة لا تحتها: القياس بعرض الجوّال وضعها على بُعد 1758px تحتها. */}
+      {canSeeScans && (
+        <Suspense fallback={null}>
+          <CertificateScanLog certId={cert.id} />
+        </Suspense>
+      )}
+
       <CertificateDocument
         cert={docData}
         qr={qr}
@@ -113,13 +120,6 @@ export default async function CertificateDetailPage({ params }: { params: Promis
            ‏لافتة إلغائها. ختمُ الشركة على وثيقةٍ سحبتها الشركة هو اتجاه الخطأ الأسوأ. */
         endorsed={docData.status === "valid"}
       />
-
-      {/* ‏النصف الآخر من دورة الـQR: مَن فتح هذه الشهادة ومتى. */}
-      {canSeeScans && (
-        <Suspense fallback={null}>
-          <CertificateScanLog certId={cert.id} />
-        </Suspense>
-      )}
     </div>
   );
 }

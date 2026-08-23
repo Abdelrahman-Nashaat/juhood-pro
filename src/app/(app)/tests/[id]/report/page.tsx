@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { PrintedHostCard } from "@/components/printed-host-card";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -124,6 +126,15 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           <PrintButton />
         </div>
       </div>
+
+      {/* ‏تحذير النطاق الميّت كان على صفحة الشهادة والإعدادات وحدهما — وهذه وثيقةٌ
+          ‏تُطبع وتُسلّم وعليها رمز. والعطب الذي شُحن شهورًا كان بالضبط: ورقةٌ
+          ‏خرجت برمزٍ يفتح ـ٤٠٤. داخل Suspense إلزامًا: البطاقة تطلب الشبكة. */}
+      <Suspense fallback={null}>
+        <div className="print:hidden">
+          <PrintedHostCard onlyWhenBroken />
+        </div>
+      </Suspense>
 
       {/* ‏الترويسة والتذييل والتمرير كلها في `PrintedDocument` — سطحٌ واحد لكل وثيقة
           ‏تخرج للعميل. وهو أيضًا ما يجعل الترويسة تتكرّر على كل صفحة A4 كورق المالك. */}
@@ -290,7 +301,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
             {certToken ? (
               <p className="mt-1 leading-5">
                 للتحقّق من أصالة هذا التقرير: امسح الرمز، أو أدخل رقم الشهادة على{" "}
-                <bdi dir="ltr" className="font-mono">{verifyHomeLabel()}</bdi>
+                <bdi dir="ltr" className="whitespace-nowrap font-mono">{verifyHomeLabel()}</bdi>
               </p>
             ) : (
               <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>

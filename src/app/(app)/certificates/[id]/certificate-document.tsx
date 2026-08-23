@@ -1,4 +1,5 @@
 import { BadgeCheck, ShieldX, RefreshCw } from "lucide-react";
+import { verifyHomeLabel } from "@/lib/cert/site-url";
 import { formatDate } from "@/lib/utils";
 import { performedLabel } from "@/lib/cert/performed-label";
 import type { CertificateStatus } from "@/lib/types";
@@ -156,9 +157,13 @@ export function CertificateDocument({
           {/* QR */}
           <div className="flex flex-col items-center justify-start gap-2 sm:w-44">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={qr} alt="QR للتحقق" className="h-40 w-40 rounded-lg border border-navy/10 p-1" />
+            <img
+              src={qr}
+              data-verify-url={verifyUrl}
+              alt={`رمز QR للتحقّق من الشهادة ${cert.cert_number}`}
+              className="h-40 w-40 rounded-lg border border-navy/10 p-1"
+            />
             <p className="text-center text-[11px] font-medium text-navy">امسح للتحقق من الأصالة</p>
-            <p dir="ltr" className="text-center font-mono text-[10px] text-muted-foreground break-all">{verifyUrl}</p>
           </div>
         </div>
 
@@ -197,9 +202,16 @@ export function CertificateDocument({
           <p className="font-display text-sm font-semibold text-gold-600">
             {company.slogan ?? "جودة نختبرها.. وثقة نبني عليها"}
           </p>
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            للتحقق من صحة هذه الشهادة امسح رمز QR أو ادخل رقمها على{" "}
-            <span dir="ltr" className="font-mono">{verifyUrl}</span>
+          {/*
+            ‏كان هنا: «ادخل رقمها على <الرابط الكامل بالرمز المبهم>» — طلبٌ ينقض نفسه،
+            ‏لأن الرابط يحمل الرمز فلا رقم يُدخَل. وأربعون خانةً سداسية في فقرة عربية
+            ‏تتشظّى ثنائيّةَ الاتجاه أيضًا: ظهرت على الورقة «‎.vercel.app/verify/…‎»
+            ‏وصدرُها في السطر الذي فوقه. الآن: رقمٌ يُكتب، ونطاقٌ قصير، وكلاهما معزول.
+          */}
+          <p className="mt-2 text-[10px] leading-5 text-muted-foreground">
+            للتحقق من صحة هذه الشهادة امسح رمز QR، أو أدخل الرقم{" "}
+            <bdi dir="ltr" className="whitespace-nowrap font-mono font-semibold">{cert.cert_number}</bdi> على{" "}
+            <bdi dir="ltr" className="whitespace-nowrap font-mono">{verifyHomeLabel()}</bdi>
           </p>
           <p dir="ltr" className="mt-1 break-all font-mono text-[9px] text-muted-foreground/70">
             SHA-256: {cert.content_hash}
