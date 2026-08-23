@@ -111,7 +111,9 @@ select {
   #report,
   #report *,
   #invoice,
-  #invoice * {
+  #invoice *,
+  #compaction-summary,
+  #compaction-summary * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

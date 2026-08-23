@@ -104,6 +104,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         description={`${project.code ?? ""}${project.name_en ? ` · ${project.name_en}` : ""}`}
         backHref="/projects"
       >
+        {/* ‏سجلّ الدكّ المجمَّع — `SAES-A-114 §5.2.1` يطلبه كل أسبوعين، وكان يُجمَّع
+            ‏يدويًّا في إكسل. ويُعرض لكل مشروع لأن الحاجة إليه تُعرف من نوع العمل لا
+            ‏من صلاحية المستخدم. */}
+        <Button asChild variant="outline">
+          <Link href={`/projects/${project.id}/compaction`}>سجلّ الدكّ المجمَّع</Link>
+        </Button>
         {canManage && (
           <ProjectForm
             mode="edit"
