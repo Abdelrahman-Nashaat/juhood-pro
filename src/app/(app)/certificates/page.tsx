@@ -117,13 +117,17 @@ export default async function CertificatesPage({
               const client = (c as typeof c & { clients: { name_ar: string } | null }).clients;
               return (
                 <TableRow key={c.id}>
-                  <TableCell className="font-mono text-xs">
+                  {/* ‏`whitespace-nowrap` على المُعرّفات وحدها: بدونه ينكمش الجدول
+                      ‏ليتسع لشاشة 390px فيُقطّع `JPR-CERT-2026-00014` إلى **أربعة أسطر** —
+                      ‏وهو رقم يُقرأ ويُطابَق بالعين. والجدول داخل `overflow-x-auto`
+                      ‏أصلًا، فالبديل تمريرة إصبع لا مُعرّفٌ ممزّق. */}
+                  <TableCell className="whitespace-nowrap font-mono text-xs">
                     <Link href={`/certificates/${c.id}`} className="inline-flex items-center gap-1.5 text-navy hover:text-gold-600">
                       <BadgeCheck className="h-3.5 w-3.5 text-gold-600" />
                       {c.cert_number}
                     </Link>
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">{c.subject_serial ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">{c.subject_serial ?? "—"}</TableCell>
                   <TableCell className="text-sm font-medium">{client?.name_ar ?? "—"}</TableCell>
                   <TableCell>
                     <Badge tone={CERTIFICATE_STATUS_TONE[c.status]}>{CERTIFICATE_STATUS_AR[c.status]}</Badge>
