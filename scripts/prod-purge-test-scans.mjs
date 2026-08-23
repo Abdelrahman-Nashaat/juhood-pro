@@ -40,7 +40,10 @@ if (!rows?.length) { console.log("‏السجلّ فارغ أصلًا — لا �
 // ‏الأرشيف خارج git: الصفوف تحمل عناوين IP.
 mkdirSync("_review/comparison", { recursive: true });
 const stamp = rows[rows.length - 1].created_at;
-const file = `_review/comparison/certificate-scans-archive.json`;
+// ‏اسمٌ موسوم بالوقت: كان الاسم ثابتًا، فدهس التشغيلُ الثاني أرشيفَ الأوّل (٥٦ صفًّا).
+// ‏أرشيفٌ يدهس نفسه ليس أرشيفًا — والحذف لا يكون آمنًا إلا إذا كان ما قبله محفوظًا.
+const stampSafe = new Date().toISOString().replace(/[:.]/g, "-");
+const file = `_review/comparison/certificate-scans-archive-${stampSafe}.json`;
 writeFileSync(file, JSON.stringify({ archived_through: stamp, count: rows.length, rows }, null, 1), "utf8");
 console.log(`‏أُرشف ${rows.length} صفًّا إلى ${file} (خارج git).`);
 

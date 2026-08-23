@@ -51,6 +51,7 @@
  * تُشغَّل بعد كل تغيير يمسّ تخطيطًا أو نموذجًا. لا تطبع إلا ما يخالف + سطر تغطية.
  */
 import { readFileSync } from "node:fs";
+import { LAB_TOOLING_UA } from "../src/lib/cert/scan-agents.mts";
 import { chromium } from "playwright";
 // ‏المنطقُ النقيّ لتدقيق العناوين يعيش في `src` ويشدّه اختبار وحدة — مصدرٌ واحد لا نسخة.
 // ‏(Node 24 يجرّد الأنواع، و`.mts` تعلن ESM فلا تحذير وحدات.)
@@ -193,8 +194,15 @@ const AUDIT = () => {
 };
 
 const browser = await chromium.launch();
+/*
+ * ‏ترويسةٌ تُعرّف الكنسة بنفسها. سببها أن هذه الأداة تفتح `/verify/<token>` عمدًا لتفحص
+ * ‏صفحة النتيجة، و**كل فتحةٍ تُسجَّل مسحًا** في `certificate_scans` — فعادت سبعة صفوف
+ * ‏إلى سجلٍّ فُرّغ للتوّ، وكانت ستتراكم في كل تشغيل. الصفوف تبقى محفوظة، وتُستثنى عند
+ * ‏العرض وحده (`isLabTooling`) — فلا يقرأ صاحب المختبر مرورَ أدواتي عملًا لعملائه.
+ */
 const ctx = await browser.newContext({
   viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ar-SA",
+  userAgent: `${LAB_TOOLING_UA} (a11y sweep)`,
 });
 const page = await ctx.newPage();
 const crashes = [];

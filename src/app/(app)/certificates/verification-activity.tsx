@@ -24,10 +24,23 @@ export async function VerificationActivity() {
   const supabase = await createClient();
   const since = isoHoursAgo(WINDOW_HOURS);
 
+  /*
+   * ‏استثناء حركة أدوات المختبر الآلية — كنسة الوصول تفتح `/verify/<token>` في كل تشغيل،
+   * ‏وكل فتحةٍ تُسجَّل مسحًا، فكانت ستُراكم مرورًا يُقرأ عملًا لعملاء.
+   *
+   * ‏و`or` لا `not.ilike` وحده: في SQL تكون قيمة `null NOT ILIKE '…'` هي `null` لا `true`،
+   * ‏فترشيحٌ ساذج كان **يُسقط كل صفٍّ بلا ترويسة** — وهي نداءات الـRPC المباشرة، أي صفوف
+   * ‏حقيقية. وحذفٌ صامت لبيانات صحيحة أسوأ من الضجيج الذي جاء الترشيح ليزيله.
+   */
+  const NOT_TOOLING = "user_agent.is.null,user_agent.not.ilike.*jpro-lab-tooling*";
+
   const [total, missing, last] = await Promise.all([
-    supabase.from("certificate_scans").select("*", { count: "exact", head: true }).gte("created_at", since),
-    supabase.from("certificate_scans").select("*", { count: "exact", head: true }).gte("created_at", since).eq("result", "not_found"),
-    supabase.from("certificate_scans").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("certificate_scans").select("*", { count: "exact", head: true })
+      .gte("created_at", since).or(NOT_TOOLING),
+    supabase.from("certificate_scans").select("*", { count: "exact", head: true })
+      .gte("created_at", since).eq("result", "not_found").or(NOT_TOOLING),
+    supabase.from("certificate_scans").select("created_at")
+      .or(NOT_TOOLING).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   // ‏لا صمت على عطب: شريطٌ غائب يُقرأ «الميزة غير موجودة»، وصفرٌ يُقرأ «لم تُستعمل».

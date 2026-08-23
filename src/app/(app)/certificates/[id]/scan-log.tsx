@@ -2,6 +2,7 @@ import { ScanLine, Smartphone, Monitor, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime } from "@/lib/utils";
 import { scanDevice, isHandheld } from "@/lib/cert/scan-device";
+import { isLabTooling } from "@/lib/cert/scan-agents.mts";
 
 /**
  * ‏سجلّ فتح صفحة التحقّق لهذه الشهادة — النصف الغائب من دورة الـQR.
@@ -70,8 +71,11 @@ export async function CertificateScanLog({ certId }: { certId: string }) {
     );
   }
 
-  const rows = recent.data ?? [];
-  const total = recent.count ?? rows.length;
+  // ‏حركة أدوات المختبر الآلية تُستثنى عند العرض لا عند الكتابة: السجلّ يبقى كاملًا
+  // ‏لمن يدقّق، والعدّاد الذي يقرؤه إنسان لا يخلط مرورَ كنسةٍ بمسحةِ عميل.
+  const rows = (recent.data ?? []).filter((r) => !isLabTooling(r.user_agent));
+  const hidden = (recent.data ?? []).length - rows.length;
+  const total = Math.max(0, (recent.count ?? rows.length) - hidden);
 
   if (total === 0) {
     return (
