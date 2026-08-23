@@ -15,6 +15,7 @@ import {
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
 import type { ReportTestSource } from "@/lib/reports/resolve";
 import { makeTestResolver } from "@/lib/reports/resolve";
+import { accreditationClaim } from "@/lib/company/accreditation";
 import { PrintButton } from "@/components/reports/print-button";
 import { ReportApprovalActions } from "./report-approval-actions";
 import { ReportDocument, type EqUsed, type ReportActor, type ReportModel, type TestMeta } from "./report-document";
@@ -69,6 +70,9 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     return { id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard, sample_code: s?.code ?? null };
   });
   const resolveTest = makeTestResolver(sources);
+  // ‏نطاق الاعتماد — يُقرأ مرّةً ويُحكم به لكلّ فحصٍ **بتاريخ إجرائه**: دراسةٌ تمتدّ أسابيع
+  // ‏وقد يقع بعض فحوصها داخل مدّة الاعتماد وبعضها خارجها.
+  const { data: scopeRows } = await supabase.from("accredited_scope").select("test_key, standard, valid_from, valid_to");
   const testMeta = new Map<string, TestMeta>(
     sources.map((s) => [s.id, { test_key: s.test_key, standard: s.standard ?? null, sample_code: s.sample_code ?? null }]),
   );
@@ -141,6 +145,12 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     requestSerial: (request as { serial?: string } | null)?.serial ?? null,
     actors: { performed: actorOf(report.performed_by), reviewed: actorOf(report.reviewed_by), approved: actorOf(report.approved_by) },
     resolveTest, testMeta, equipmentByTest, signedUrls, cert: certModel, trackCode,
+    claim: accreditationClaim(
+      (company ?? {}) as Partial<CompanySettings>,
+      scopeRows ?? [],
+      (tests ?? []).map((t) => ({ testKey: t.test_key as string, atDate: t.performed_date as string | null })),
+      report.approved_at ?? report.created_at,
+    ),
   };
 
   const canEdit = ctx?.can("reports.edit") ?? false;

@@ -15,6 +15,9 @@ import { blockTestIds } from "@/lib/reports/blocks";
 import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
 import { LetterheadBand, LetterFooterBand } from "@/components/company/letterhead";
+import { AccreditationBlock, DecisionRuleNote } from "@/components/company/document-endorsements";
+import { needsDecisionRule } from "@/lib/reports/decision-rule";
+import type { AccreditationClaim } from "@/lib/company/accreditation";
 
 export type ReportActor = { full_name: string; role: AppRole } | null;
 /** `status` is the calibration verdict AT THE TEST DATE, not as of printing. */
@@ -36,6 +39,11 @@ export type ReportModel = {
   cert: { cert_number: string; verify_token: string; url?: string; qr: string | null; barcode: string | null } | null;
   /** ‏رمز تتبّع داخليّ للمسودّة — يظهر حين لا شهادة، ولا يدّعي اعتمادًا. */
   trackCode?: string | null;
+  /**
+   * ‏قرار ادّعاء الاعتماد لهذه الوثيقة — يُحسب في الصفحة لا هنا، فالمكوّن يعرض ولا يقرّر.
+   * ‏اختياريّ لأن مسار تصدير DOCX يبني نموذجه بنفسه؛ وغيابُه يعني **لا ادّعاء**.
+   */
+  claim?: AccreditationClaim;
 };
 
 const SPECIAL_SOIL_RE = /سبخ|انتفاخ|انهيار|جبس|كبريتات|تآكل|كلوريد|عضوي/;
@@ -93,6 +101,14 @@ export function ReportDocument({ model }: { model: ReportModel }) {
                     {renderBlock(b, model)}
                   </div>
                 ))}
+              </div>
+
+              {/* ‏الإسنادان مرّةً واحدة في نهاية المتن — لا في `<tfoot>`: ذاك يتكرّر على
+                  ‏كل صفحة، ونصُّ الاعتماد المنصوص عليه مطبوعًا خمس مرّات يصير ضجيجًا
+                  ‏يُعلِّم القارئ تخطّيه، وهو عكس الغرض منه. */}
+              <div className="block-avoid-break">
+                {needsDecisionRule(...anyVerdicts(model)) && <DecisionRuleNote />}
+                {model.claim && <AccreditationBlock claim={model.claim} />}
               </div>
             </td>
           </tr>
@@ -621,4 +637,19 @@ function headlineOf(result: CalcResult): string {
   const f = result.fields.find((x) => x.certified && x.trust === "A") ?? result.fields[0];
   if (!f) return "—";
   return `${f.labelAr}: ${fmt(f.value)}${f.value != null && f.unit ? ` ${f.unit}` : ""}`;
+}
+
+/**
+ * ‏أحكامُ المطابقة الواردة في هذه الوثيقة — تُجمع لتقرير ما إذا كان سطر قاعدة القرار
+ * ‏لازمًا. و`§7.8.6` يعلّق الشرط على **وجود حكم**، فوثيقةٌ عرضٌ محضٌ لا تحمل السطر.
+ */
+function anyVerdicts(model: ReportModel): (boolean | null | undefined)[] {
+  const out: (boolean | null | undefined)[] = [];
+  for (const b of model.content.blocks) {
+    for (const id of blockTestIds(b)) {
+      const r = model.resolveTest(id);
+      if (r.ok) out.push(r.result.passed);
+    }
+  }
+  return out;
 }

@@ -11,6 +11,9 @@ import { TEST_KEY_AR, ROLE_LABELS_AR, EQUIPMENT_CATEGORY_AR, type TestKey, type 
 import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib/equipment";
 import { formatDate } from "@/lib/utils";
 import { certQrPayload, verifyHomeLabel } from "@/lib/cert/qr";
+import { accreditationClaim } from "@/lib/company/accreditation";
+import { AccreditationBlock, DecisionRuleNote } from "@/components/company/document-endorsements";
+import { needsDecisionRule } from "@/lib/reports/decision-rule";
 // ‏الزرّ المشترك لا نسخةٌ محليّة: كانت هنا نسخة تستدعي `window.print()` وحدها،
 // ‏وهي سبب أن طباعة أكثر الوثائق تسليمًا لم تُسجّل قطّ — مكوّنٌ مكرّر يفقد ما أُضيف إلى أخيه.
 import { PrintButton } from "@/components/reports/print-button";
@@ -70,6 +73,9 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
     supabase.from("certificates").select("cert_number, verify_token, status").eq("subject_type", "test").eq("subject_id", id).eq("status", "valid").order("issued_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
+  // ‏نطاق الاعتماد — طريقةً طريقة. صفٌّ غائب يعني «خارج النطاق» وهو التخلّف الآمن.
+  const { data: scopeRows } = await supabase.from("accredited_scope").select("test_key, standard, valid_from, valid_to");
+
   const { data: eqLinks } = await supabase
     .from("test_equipment")
     .select("equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))")
@@ -92,6 +98,10 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   const run = runTestCalc(test.test_key, test.raw_inputs);
   const result = run.ok ? run.result : null;
   const worksheet = hasWorksheet(test.test_key);
+
+  // ‏الحكم عند **تاريخ إجراء الفحص** لا عند اليوم — بنفس ما استقرّ عليه حكمُ معايرة
+  // ‏الجهاز أعلاه. وإعادةُ طباعة ورقةٍ بعد سنة لا تنزع عنها صفةً كانت لها يوم العمل.
+  const claim = accreditationClaim(co, scopeRows ?? [], [test.test_key], test.performed_date);
 
   // ‏الرقم يُطبع ليُقرأ ويُؤرشَف؛ والرمز المبهم هو ما يُمسح. خلطُهما يجعل مسح العميل
   // ‏يردّ الحمولة المختصرة التي تطلب منه أن يمسح الـQR — وهو ما فعله للتوّ.
@@ -244,6 +254,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
             {result.passed ? "مطابق للمواصفة المطلوبة ✓" : "غير مطابق للمواصفة المطلوبة ✗"}
           </p>
         )}
+        {/* ‏القاعدة تلي الحكم مباشرة: من قرأ «مطابق» يجد تحته فورًا كيف بُلِغ. */}
+        {needsDecisionRule(result?.passed) && <DecisionRuleNote />}
 
         {/* Chart */}
         {result && (
@@ -321,6 +333,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
             </div>
           )}
         </div>
+
+        <AccreditationBlock claim={claim} />
 
         {/* ‏نهاية صريحة — ISO 17025 §7.8.2.1(b). بلا علامةٍ لا يعرف مستلمُ ثلاثِ ورقاتٍ
             ‏أنّ رابعةً لم تُنزَع منها. */}

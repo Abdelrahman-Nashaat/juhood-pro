@@ -77,4 +77,8 @@ export type LetterheadCompany = {
    * ‏موضعٍ يطبعه**. عمودٌ في مخطَّط لا يقرؤه أحد ليس ميزة.
    */
   accreditation_no?: string | null;
+  /** ‏رقم رخصة المزاولة — هو ما يُطبع فعلًا منذ 0030 (والقديم بقي للتوافق لا للطباعة). */
+  lab_license_no?: string | null;
+  /** ‏رقم اعتماد المختبر لدى أرامكو — `SAES-A-114 §5.1.2` يشترط جهةً معتمدةً لديها. */
+  aramco_vendor_no?: string | null;
 };

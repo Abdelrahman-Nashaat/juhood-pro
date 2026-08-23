@@ -14,6 +14,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      accredited_scope: {
+        Row: {
+          note: string | null
+          standard: string | null
+          test_key: string
+          updated_at: string
+          updated_by: string | null
+          valid_from: string | null
+          valid_to: string | null
+        }
+        Insert: {
+          note?: string | null
+          standard?: string | null
+          test_key: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Update: {
+          note?: string | null
+          standard?: string | null
+          test_key?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accredited_scope_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_errors: {
         Row: {
           acknowledged_at: string | null
@@ -630,9 +668,19 @@ export type Database = {
       }
       company_settings: {
         Row: {
+          accreditation_body: string | null
+          accreditation_cert_no: string | null
+          accreditation_location: string | null
+          accreditation_name: string | null
           accreditation_no: string | null
+          accreditation_scope_url: string | null
+          accreditation_standard: string | null
+          accreditation_symbol_url: string | null
+          accreditation_valid_from: string | null
+          accreditation_valid_to: string | null
           additional_no: string | null
           address: string | null
+          aramco_vendor_no: string | null
           building_no: string | null
           city: string | null
           country: string | null
@@ -640,6 +688,8 @@ export type Database = {
           district: string | null
           email: string | null
           id: boolean
+          lab_license_authority: string | null
+          lab_license_no: string | null
           logo_url: string | null
           name_ar: string
           name_en: string | null
@@ -656,9 +706,19 @@ export type Database = {
           zatca_industry: string | null
         }
         Insert: {
+          accreditation_body?: string | null
+          accreditation_cert_no?: string | null
+          accreditation_location?: string | null
+          accreditation_name?: string | null
           accreditation_no?: string | null
+          accreditation_scope_url?: string | null
+          accreditation_standard?: string | null
+          accreditation_symbol_url?: string | null
+          accreditation_valid_from?: string | null
+          accreditation_valid_to?: string | null
           additional_no?: string | null
           address?: string | null
+          aramco_vendor_no?: string | null
           building_no?: string | null
           city?: string | null
           country?: string | null
@@ -666,6 +726,8 @@ export type Database = {
           district?: string | null
           email?: string | null
           id?: boolean
+          lab_license_authority?: string | null
+          lab_license_no?: string | null
           logo_url?: string | null
           name_ar?: string
           name_en?: string | null
@@ -682,9 +744,19 @@ export type Database = {
           zatca_industry?: string | null
         }
         Update: {
+          accreditation_body?: string | null
+          accreditation_cert_no?: string | null
+          accreditation_location?: string | null
+          accreditation_name?: string | null
           accreditation_no?: string | null
+          accreditation_scope_url?: string | null
+          accreditation_standard?: string | null
+          accreditation_symbol_url?: string | null
+          accreditation_valid_from?: string | null
+          accreditation_valid_to?: string | null
           additional_no?: string | null
           address?: string | null
+          aramco_vendor_no?: string | null
           building_no?: string | null
           city?: string | null
           country?: string | null
@@ -692,6 +764,8 @@ export type Database = {
           district?: string | null
           email?: string | null
           id?: boolean
+          lab_license_authority?: string | null
+          lab_license_no?: string | null
           logo_url?: string | null
           name_ar?: string
           name_en?: string | null
@@ -2313,6 +2387,7 @@ export type Database = {
         Args: { p_entity: string; p_id: string }
         Returns: undefined
       }
+      audit_redact: { Args: { p: Json }; Returns: Json }
       current_employee_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]

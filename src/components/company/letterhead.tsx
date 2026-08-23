@@ -1,3 +1,4 @@
+import * as React from "react";
 import { bandClipPath, servicesLine, type LetterheadCompany } from "@/lib/company/letterhead-band";
 import { CompanyStamp } from "@/components/company/company-stamp";
 
@@ -99,13 +100,23 @@ export function LetterFooterBand({
           )}
           {/* ‏هويّة المختبر الرسمية — يبحث عنها مراجعُ البلدية على الورقة نفسها.
               ‏وكلٌّ مشروط بوجوده: رقم ترخيصٍ مخترَع أسوأ من غيابه بما لا يُقاس. */}
-          {(company.cr_number || company.accreditation_no) && (
-            <p className="text-[9.5px] text-white/75">
-              {company.cr_number && <>س.ت <bdi dir="ltr">{company.cr_number}</bdi></>}
-              {company.cr_number && company.accreditation_no ? " · " : ""}
-              {company.accreditation_no && <>ترخيص المختبر <bdi dir="ltr">{company.accreditation_no}</bdi></>}
-            </p>
-          )}
+          {/* ‏كلٌّ مشروط بوجوده، والفواصل تُحسب من الموجود فعلًا — وإلّا طُبع «·» معلّقٌ
+              ‏يدلّ على حقلٍ يُفترض أنّه هناك وليس. و`lab_license_no` لا `accreditation_no`:
+              ‏الثاني مهجور منذ 0030 لأنّه كان يخلط رخصة المزاولة بشهادة الاعتماد. */}
+          {(() => {
+            const parts: React.ReactNode[] = [];
+            if (company.cr_number) parts.push(<>س.ت <bdi dir="ltr">{company.cr_number}</bdi></>);
+            if (company.lab_license_no) parts.push(<>ترخيص المختبر <bdi dir="ltr">{company.lab_license_no}</bdi></>);
+            if (company.aramco_vendor_no) parts.push(<>أرامكو <bdi dir="ltr">{company.aramco_vendor_no}</bdi></>);
+            if (parts.length === 0) return null;
+            return (
+              <p className="text-[9.5px] text-white/75">
+                {parts.map((n, i) => (
+                  <span key={i}>{i > 0 ? " · " : ""}{n}</span>
+                ))}
+              </p>
+            );
+          })()}
         </div>
       </div>
       {/* ‏`right-3` لا `start-3`: موضعه على ورقة المالك ثابتٌ في الطرف المقابل للختم،
