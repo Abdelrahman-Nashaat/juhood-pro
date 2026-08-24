@@ -83,6 +83,10 @@ const STATIC_ROUTES = [
   "/employees", "/settings", "/audit", "/audit/errors", "/archive", "/start",
   // ‏الصفحة العامّة: أكثرُ سطحٍ يواجه عميلًا في المنتج كلّه، وكانت خارج كل كنسة.
   "/verify",
+  // ‏صفحة الترخيص والاعتماد: أكثفُ نموذجٍ في التطبيق (حقول + مربّعات اختيار + رفع ملفّ
+  // ‏+ معاينة). وأُضيفت هنا لأن عدّ المحطّات بقي 54 بعد بنائها — وعددٌ لا يتحرّك بعد
+  // ‏إضافة سطحٍ يعني تغطيةً لم تتّسع، لا سطحًا سليمًا.
+  "/settings/accreditation",
 ];
 
 /**
@@ -99,7 +103,8 @@ const DETAIL_SOURCES = [
   { list: "/samples", prefix: "/samples/" },
   { list: "/boreholes", prefix: "/boreholes/", then: ["/log"] },
   { list: "/clients", prefix: "/clients/" },
-  { list: "/projects", prefix: "/projects/" },
+  // ‏وسجلُّ الدكّ المجمَّع: وثيقةٌ تُطبع وتُسلَّم، فيها جدولٌ بأربعة عشر عمودًا.
+  { list: "/projects", prefix: "/projects/", then: ["/compaction"] },
   { list: "/requests", prefix: "/requests/" },
   { list: "/equipment", prefix: "/equipment/" },
 ];
