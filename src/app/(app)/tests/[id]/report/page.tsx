@@ -12,7 +12,8 @@ import { calibrationAtDate, CAL_AT_DATE_AR, type CalibrationRecord } from "@/lib
 import { formatDate } from "@/lib/utils";
 import { certQrPayload, verifyHomeLabel } from "@/lib/cert/qr";
 import { accreditationClaim } from "@/lib/company/accreditation";
-import { AccreditationBlock, DecisionRuleNote } from "@/components/company/document-endorsements";
+import { AccreditationBlock, DecisionRuleNote, ReportScopeNotes } from "@/components/company/document-endorsements";
+import { performanceLocationAr } from "@/lib/reports/iso-report-contents";
 import { needsDecisionRule } from "@/lib/reports/decision-rule";
 // ‏الزرّ المشترك لا نسخةٌ محليّة: كانت هنا نسخة تستدعي `window.print()` وحدها،
 // ‏وهي سبب أن طباعة أكثر الوثائق تسليمًا لم تُسجّل قطّ — مكوّنٌ مكرّر يفقد ما أُضيف إلى أخيه.
@@ -49,7 +50,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
 
   const { data: test, error: tErr } = await supabase
     .from("tests")
-    .select("*, samples(code, sample_type, description), service_requests(serial, title, client_id, project_id)")
+    .select("*, samples(code, sample_type, description, condition, received_date), service_requests(serial, title, client_id, project_id)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -58,12 +59,12 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   if (tErr) await reportError({ source: "request", event: "tests.report_query_failed", error: tErr, route: "/tests/[id]/report", context: { test_id: id } });
   if (!test) notFound();
 
-  const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null } | null }).samples;
+  const sample = (test as typeof test & { samples: { code: string; sample_type: SampleType; description: string | null; condition: string | null; received_date: string | null } | null }).samples;
   const req = (test as typeof test & { service_requests: { serial: string | null; title: string | null; client_id: string; project_id: string | null } | null }).service_requests;
 
   const [{ data: company }, { data: client }, { data: project }, { data: actors }, { data: cert }] = await Promise.all([
     supabase.from("company_settings").select("*").maybeSingle(),
-    req?.client_id ? supabase.from("clients").select("name_ar, name_en").eq("id", req.client_id).maybeSingle() : Promise.resolve({ data: null }),
+    req?.client_id ? supabase.from("clients").select("name_ar, name_en, phone, email, contact_person").eq("id", req.client_id).maybeSingle() : Promise.resolve({ data: null }),
     req?.project_id ? supabase.from("projects").select("name_ar").eq("id", req.project_id).maybeSingle() : Promise.resolve({ data: null }),
     (() => {
       const ids = [test.performed_by, test.reviewed_by, test.approved_by].filter(Boolean) as string[];
@@ -94,6 +95,9 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   }).filter((x): x is NonNullable<typeof x> => x !== null);
 
   const co = (company ?? {}) as Partial<CompanySettings>;
+  // ‏نوعٌ واحد للعميل: كانت الصفحة تكرّر `as { name_ar?: string }` في أربعة مواضع،
+  // ‏فإضافةُ حقلٍ تعني تعديل أربعة قوالب — وواحدٌ يُنسى.
+  const clientRow = (client ?? null) as { name_ar?: string | null; phone?: string | null; email?: string | null; contact_person?: string | null } | null;
   const actor = (uid: string | null) => actors?.find((a) => a.id === uid) ?? null;
   const run = runTestCalc(test.test_key, test.raw_inputs);
   const result = run.ok ? run.result : null;
@@ -174,8 +178,8 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         */}
         {worksheet ? (
           <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
-            {(client as { name_ar?: string } | null)?.name_ar && (
-              <span><span className="text-navy/60">العميل:</span> <span className="font-medium text-navy">{(client as { name_ar?: string }).name_ar}</span></span>
+            {clientRow?.name_ar && (
+              <span><span className="text-navy/60">العميل:</span> <span className="font-medium text-navy">{clientRow?.name_ar}</span></span>
             )}
             {req?.serial && (
               <span dir="ltr"><span className="text-navy/60">‏رقم الطلب:</span> <bdi className="font-mono font-medium text-navy">{req.serial}</bdi></span>
@@ -183,7 +187,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           </p>
         ) : (
           <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-            <Meta label="العميل" value={(client as { name_ar?: string } | null)?.name_ar} />
+            <Meta label="العميل" value={clientRow?.name_ar} />
             <Meta label="المشروع" value={(project as { name_ar?: string } | null)?.name_ar} />
             <Meta label="رقم الطلب" value={req?.serial} />
             <Meta label="رمز العينة" value={sample?.code} />
@@ -203,7 +207,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
             summary={result.summary as Record<string, unknown>}
             raw={(test.raw_inputs ?? null) as Record<string, unknown> | null}
             ctx={{
-              clientName: (client as { name_ar?: string } | null)?.name_ar ?? null,
+              clientName: clientRow?.name_ar ?? null,
               projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
               location: (result.summary as { location?: string | null }).location ?? null,
               description: (result.summary as { description?: string | null }).description ?? sample?.description ?? null,
@@ -295,11 +299,45 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           </>
         )}
 
-        {/* Signatures */}
-        <div className="mt-8 grid grid-cols-3 gap-4">
+        {/*
+          ‏شريط البيانات الإدارية — `ISO/IEC 17025 §7.8.2.1`.
+          ‏**ولماذا هنا لا في أعلى الورقة:** أعلى الوثيقة يجب أن يبقى مطابقًا لكشف م. حمزة
+          ‏حرفًا بحرف (وهو الشرط الذي بُني عليه كل عمل الجولة السابقة). فالبنود التي
+          ‏يشترطها المعيار ولا يحملها كشفُه تُجمع في شريطٍ واحد أسفل النتائج: يقرؤه
+          ‏المدقّق حين يبحث عنه، ولا يزاحم الشكل الذي اعتاده العميل.
+          ‏والبنود: (c) موضع الإجراء · (e) تواصل العميل · (g) حالة العيّنة ·
+          ‏(h) تاريخ الاستلام · (j) تاريخ الإصدار.
+        */}
+        <div className="mt-5 rounded border border-border/70 bg-muted/30 px-3 py-1.5">
+          <p className="text-[10px] font-semibold text-navy">بيانات التقرير</p>
+          <dl className="mt-1 grid grid-cols-2 gap-x-6 gap-y-0.5 text-[10px] sm:grid-cols-3">
+            <IsoMeta label="موقع إجراء الفحص" value={performanceLocationAr(test.test_key, (result?.summary as { location?: string | null } | undefined)?.location ?? null)} />
+            <IsoMeta label="تاريخ التنفيذ" value={test.performed_date ? formatDate(test.performed_date) : null} />
+            {/* §7.8.2.1(j) — ‏«حتى لو تطابق تاريخا التنفيذ والإصدار، يجب أن يظهرا معًا». */}
+            <IsoMeta label="تاريخ الإصدار" value={formatDate(test.approved_at ?? test.updated_at ?? test.created_at)} />
+            <IsoMeta label="تاريخ استلام العيّنة" value={sample?.received_date ? formatDate(sample.received_date) : null} />
+            <IsoMeta label="حالة العيّنة" value={sample?.condition} />
+            <IsoMeta label="المواصفة" value={test.standard} />
+            <IsoMeta label="تواصل العميل" value={[clientRow?.contact_person, clientRow?.phone, clientRow?.email].filter(Boolean).join(" · ") || null} />
+            <IsoMeta label="رمز العيّنة" value={sample?.code} />
+            <IsoMeta label="رقم الطلب" value={req?.serial} />
+          </dl>
+        </div>
+
+        {/* ‏الحواشي والاعتماد **قبل** التواقيع: حين تنكسر الصفحة تنتهي الوثيقة بصفحةِ
+            ‏توقيعٍ ورمزٍ تبدو مقصودة، لا بيتيمِ سطورٍ دقيقة وحدها على ورقةٍ فارغة. */}
+        <div className="break-inside-avoid">
+          <ReportScopeNotes />
+          <AccreditationBlock claim={claim} />
+        </div>
+
+        {/* Signatures — ‏`break-inside-avoid` لأن الكتلة انشطرت فعلًا عند القياس: خطوط
+            ‏التوقيع المنقّطة بقيت في صفحة والأسماء تحتها انتقلت إلى التالية. وخطُّ توقيعٍ
+            ‏بلا اسمٍ تحته لا يُوقَّع عليه. */}
+        <div className="mt-6 grid grid-cols-3 gap-4 break-inside-avoid">
           {signatories.map((s) => (
             <div key={s.title} className="text-center">
-              <div className="mb-1 h-10 border-b border-dashed border-navy/40" />
+              <div className="mb-1 h-8 border-b border-dashed border-navy/40" />
               <p className="text-xs font-semibold text-navy">{s.name}</p>
               <p className="text-[10px] text-muted-foreground">{s.title}</p>
             </div>
@@ -334,8 +372,6 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           )}
         </div>
 
-        <AccreditationBlock claim={claim} />
-
         {/* ‏نهاية صريحة — ISO 17025 §7.8.2.1(b). بلا علامةٍ لا يعرف مستلمُ ثلاثِ ورقاتٍ
             ‏أنّ رابعةً لم تُنزَع منها. */}
         <p className="mt-6 text-center text-[10px] tracking-[0.3em] text-muted-foreground">
@@ -351,6 +387,17 @@ function Meta({ label, value }: { label: string; value?: string | null }) {
     <div className="flex justify-between border-b border-border/40 pb-1">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="font-medium text-navy">{value ?? "—"}</dd>
+    </div>
+  );
+}
+
+/** ‏خليّة في شريط البيانات الإدارية — تُحذف كلّها إن كان الحقل فارغًا. */
+function IsoMeta({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="flex gap-1.5">
+      <dt className="shrink-0 text-muted-foreground">{label}:</dt>
+      <dd className="min-w-0 font-medium text-navy">{value}</dd>
     </div>
   );
 }

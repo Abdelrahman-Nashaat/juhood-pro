@@ -20,7 +20,7 @@
  *   node scripts/verify-accreditation-print.mjs
  */
 import { chromium } from "playwright";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { loadEnv } from "./_guard.mjs";
 
 const A4_PX = 794;
@@ -62,6 +62,7 @@ const before = await sql(`select accreditation_body, accreditation_cert_no, accr
   from public.company_settings where id = true`);
 const prev = before[0] ?? {};
 
+const pageCounts = [];
 let failures = 0;
 let crashed = null;
 const fail = (m) => { failures++; console.log(`  ✗ ${m}`); };
@@ -133,6 +134,13 @@ try {
       const acc = /ATL-TEST-0001/.test(text);
       const out = /خارج نطاق الاعتماد/.test(text);
       // ‏تصادم الختم: الختم أسفل يسار كل صفحة. نقيس أدنى كتلة الاعتماد مقابل أعلى الختم.
+      // ISO/IEC 17025 §7.8.2.1 — ‏بنودٌ إلزامية كانت غائبة عن كل وثائقنا.
+      const iso = {
+        itemsOnly: /تنطبق النتائج الواردة/.test(text),      // (l)
+        noPartial: /لا يُستنسخ هذا التقرير/.test(text),      // ‏ملاحظة البند الختامية
+        whereDone: /موقع إجراء الفحص/.test(text),            // (c)
+        issueDate: /تاريخ الإصدار/.test(text),               // (j)
+      };
       const stamp = root.querySelector("img[alt*='ختم']");
       const stampSeen = !!stamp;
       const block = [...root.querySelectorAll("div")].find((d) => /معتمد من/.test(d.textContent || ""));
@@ -143,7 +151,7 @@ try {
       }
       return {
         docWidth: Math.round(root.getBoundingClientRect().width),
-        widest: Math.round(widest), widestTag, rule, verdict, acc, out, overlap, stampSeen,
+        widest: Math.round(widest), widestTag, rule, verdict, acc, out, overlap, stampSeen, iso,
       };
     });
 
@@ -158,6 +166,17 @@ try {
     // ‏تكافؤٌ في الاتجاهين: غيابُها مع حكمٍ مخالفةُ §7.8.6.2، ووجودُها بلا حكم ضجيجٌ
     // ‏يُعلِّم القارئ تخطّي السطر — وأوّل صياغةٍ لهذا التأكيد صاحت ذئبًا على ثلاث وثائق
     // ‏بلا حكم أصلًا.
+    // §7.8.2.1 — ‏هذه ليست اختيارية: «كل تقرير يجب أن يحمل على الأقلّ…».
+    for (const [k, label] of [
+      ["itemsOnly", "(l) عبارةُ «النتائج تخصّ المفحوص وحده»"],
+      ["noPartial", "ملاحظةُ «لا يُستنسخ إلا كاملًا»"],
+      ["whereDone", "(c) موقع إجراء الفحص"],
+      ["issueDate", "(j) تاريخ الإصدار"],
+    ]) {
+      if (!m.iso[k]) fail(`ISO 17025 §7.8.2.1 — ${label} غائب`);
+    }
+    if (Object.values(m.iso).every(Boolean)) pass("بنود §7.8.2.1 الأربعة مطبوعة");
+
     if (m.verdict && !m.rule) fail("حكمُ مطابقة مطبوع بلا قاعدة القرار — §7.8.6.2");
     else if (!m.verdict && m.rule) fail("قاعدة القرار مطبوعة على وثيقةٍ بلا حكم مطابقة");
     else pass(m.verdict ? "حكمٌ مطبوع ومعه قاعدته" : "لا حكم ولا قاعدة — متّسق");
@@ -176,7 +195,11 @@ try {
       else pass("لا ادّعاء على وثيقةٍ خارج النطاق");
     }
 
-    await page.pdf({ path: `${OUT}/${t.test_key}-${t.id.slice(0, 8)}.pdf`, format: "A4", printBackground: true });
+    // ‏عدد الصفحات يُقاس: إضافةُ بنودٍ إلزامية دفعت الوثيقة إلى صفحةٍ ثالثة
+    // ‏تحمل الحواشي وحدها — ورقةٌ ثمانون بالمئة منها فراغ تُقرأ سهوًا لا التزامًا.
+    const pdfPath = `${OUT}/${t.test_key}-${t.id.slice(0, 8)}.pdf`;
+    await page.pdf({ path: pdfPath, format: "A4", printBackground: true });
+    pageCounts.push({ key: t.test_key, path: pdfPath });
     await page.screenshot({ path: `${OUT}/${t.test_key}-${t.id.slice(0, 8)}.png`, fullPage: true });
   }
 
@@ -225,6 +248,14 @@ try {
   }
 
   await browser.close();
+
+  // ‏عدد الصفحات من الملفّ نفسه لا من تقدير، ويُطبع ليُرى ارتفاعه لا ليُسقِط —
+  // ‏تقريرٌ ذو صفحتين مشروع، والمرفوض صفحةٌ ثالثة شبه فارغة.
+  for (const pc of pageCounts) {
+    const buf = readFileSync(pc.path);
+    const n = (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+    console.log(`  صفحات ${pc.key}: ${n}`);
+  }
 } catch (e) {
   crashed = e;
 } finally {

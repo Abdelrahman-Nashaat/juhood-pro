@@ -5,6 +5,9 @@ import {
   DECISION_RULE_EN,
 } from "@/lib/reports/decision-rule";
 import type { AccreditationClaim } from "@/lib/company/accreditation";
+import {
+  ITEMS_ONLY_AR, ITEMS_ONLY_EN, NO_PARTIAL_COPY_AR, NO_PARTIAL_COPY_EN, ISO_CONTENTS_CITATION,
+} from "@/lib/reports/iso-report-contents";
 
 /**
  * ‏كتلةُ الإسنادات في ذيل كل وثيقة تخرج للعميل: قاعدةُ القرار، وادّعاءُ الاعتماد.
@@ -91,6 +94,28 @@ export function AccreditationBlock({ claim }: { claim: AccreditationClaim }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * ‏عبارتا `§7.8.2.1(l)` وملاحظتِه الختامية — على كل وثيقةٍ تُسلَّم.
+ *
+ * ‏سطران لا يكلّفان شيئًا، وغيابُهما يُقرأ فورًا لأنهما على كل تقريرٍ معتمد. والأولى
+ * ‏تمنع أن تُقرأ نتيجةُ ثلاث نقاطٍ حكمًا على الموقع كلّه، والثانية تمنع اقتطاع صفٍّ
+ * ‏ناجح من جدولٍ فيه صفٌّ راسب — وهو ما يقع في مشاريع الدكّ تحديدًا.
+ */
+export function ReportScopeNotes() {
+  return (
+    /* ‏كل لغةٍ في سطرها: أوّل صياغةٍ وضعت العربية والإنجليزية في فقرةٍ واحدة، فانكسر
+       ‏السطر في منتصف الجملة الإنجليزية وبقيت كلمة `report.` وحدها في سطر. مزجُ اتجاهين
+       ‏في فقرةٍ واحدة يُنتج التفافًا لا يُقرأ — وهو نفس صنف عطب ثنائيّة الاتجاه المسجَّل. */
+    <div className="mt-3 border-t border-border/60 pt-2 text-[9px] leading-[1.5] text-muted-foreground">
+      <p>{ITEMS_ONLY_AR}</p>
+      <p dir="ltr" className="text-[8.5px] opacity-80">{ITEMS_ONLY_EN}</p>
+      <p className="mt-1">{NO_PARTIAL_COPY_AR}</p>
+      <p dir="ltr" className="text-[8.5px] opacity-80">{NO_PARTIAL_COPY_EN}</p>
+      <p dir="ltr" className="text-[8.5px] opacity-60">{ISO_CONTENTS_CITATION}</p>
     </div>
   );
 }
