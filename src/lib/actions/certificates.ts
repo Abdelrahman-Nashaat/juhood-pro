@@ -1,6 +1,7 @@
 "use server";
 
 import { arDbError } from "@/lib/db-error";
+import { endorsementSnapshot } from "@/lib/company/accreditation-snapshot";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -233,6 +234,14 @@ export async function issueCertificateForTestAction(testId: string): Promise<Act
     results: certified.map((f) => ({ label: f.labelAr, value: f.value, unit: f.unit ?? null })),
     passed: run.result.passed,
     summary: `نتائج اختبار ${def?.labelAr ?? test.test_key} المعتمدة وفق ${test.standard ?? "المواصفة المعتمدة"}، صادرة عن شركة جهود برو المحدودة.`,
+    // ‏قرارُ الاعتماد وقاعدةُ القرار يُجمَّدان هنا لا يُحسبان عند المسح: جدولُ النطاق
+    // ‏يتغيّر، واللقطة عقدٌ يقول ماذا كان الحال **يوم الإصدار**.
+    ...(await endorsementSnapshot(
+      supabase,
+      [{ testKey: test.test_key as string, atDate: test.performed_date as string | null }],
+      test.performed_date as string | null,
+      { hasVerdict: run.result.passed != null },
+    )),
   };
 
   const { data, error } = await supabase.rpc("issue_certificate", {

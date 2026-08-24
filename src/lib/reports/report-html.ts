@@ -9,6 +9,8 @@ import { printedStamp, STAMP_ALT_AR } from "@/lib/company/stamp";
 import { logWarn } from "@/lib/observability/log";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
 import { equationsFor } from "./equations";
+import type { AccreditationClaim } from "@/lib/company/accreditation";
+import { DECISION_RULE_AR, DECISION_RULE_EN, DECISION_RULE_CITATION } from "@/lib/reports/decision-rule";
 import { blockTestIds, type Block, type ReportContent } from "./blocks";
 import { selectFields, type ResolvedTest } from "./resolve";
 import { testChartOptions, customChartOption, optionToPngDataUrl } from "./chart-image";
@@ -28,7 +30,23 @@ export type ExportModel = {
   equipmentByTest: Map<string, ExportEq[]>;
   imageDataUris: Map<string, string>;
   cert: { cert_number: string; verify_token: string; qr: string; barcode: string } | null;
+  /**
+   * ‏قرارُ الاعتماد لهذه الوثيقة — اختياريّ، وغيابُه يعني «لا ادّعاء».
+   *
+   * ‏**لماذا هنا أصلًا:** تصدير DOCX هو **نفس الوثيقة عبر قناةٍ أخرى**. وحين حملت
+   * ‏النسخةُ المطبوعة قاعدةَ القرار وكتلةَ الاعتماد ولم تحملهما نسخةُ Word، صار
+   * ‏لوثيقةٍ واحدة محتوَيان حسب طريقة التسليم — وهو نمط العطب الذي أنتج زرَّ طباعةٍ
+   * ‏مكرَّرًا لا يُسجِّل.
+   */
+  claim?: AccreditationClaim;
 };
+
+const RULE_BLOCK = (
+  `<p style="font-size:9px;color:#555;border:1px solid #ddd;padding:6px;margin-top:10px">` +
+  `<b style="color:#01122C">${DECISION_RULE_AR}</b><br/>` +
+  `<span dir="ltr">${DECISION_RULE_EN}</span><br/>` +
+  `<span dir="ltr" style="opacity:.7">${DECISION_RULE_CITATION}</span></p>`
+);
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const fmt = (v: number | string | null) => (v == null ? "—" : String(v));
@@ -47,6 +65,13 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
   parts.push(metaTable(m));
 
   for (const b of m.content.blocks) parts.push(renderBlock(b, m));
+
+  // §7.8.6.2 — ‏القاعدة حيث يوجد حكم مطابقة، وإلّا فلا سطر.
+  const hasVerdict = m.content.blocks.some((b) =>
+    blockTestIds(b).some((id) => { const r = m.resolveTest(id); return r.ok && r.result.passed != null; }),
+  );
+  if (hasVerdict) parts.push(RULE_BLOCK);
+  if (m.claim?.ok) parts.push(accreditationHtml(m.claim));
 
   /*
    * ‏ترويسة Word الجارية — **مضمون** ترويسة الورق لا هندستها.
@@ -254,4 +279,24 @@ function renderBlock(b: Block, m: ExportModel): string {
 
 function passFail(passed: boolean) {
   return `<p style="font-weight:bold;color:${passed ? "#15803d" : "#b91c1c"};font-size:12px">${passed ? "مطابق للمواصفة المطلوبة ✓" : "غير مطابق للمواصفة المطلوبة ✗"}</p>`;
+}
+
+/**
+ * ‏كتلة الاعتماد بصيغة HTML لتصدير Word — نفس محتوى `AccreditationBlock` المطبوع.
+ * ‏والرمز لا يُدرج هنا: ملفّ Word يُعاد تحريره، وصورةُ اعتمادٍ في مستندٍ قابل للتعديل
+ * ‏تُنقل إلى وثيقةٍ أخرى بنسخٍ ولصق. الرقم والنصّ يبقيان — وهما ما يُتحقَّق منه.
+ */
+function accreditationHtml(claim: Extract<AccreditationClaim, { ok: true }>): string {
+  const rows = [
+    `<b style="color:#01122C">معتمد من ${esc(claim.bodyLabelAr)} — شهادة رقم <span dir="ltr">${esc(claim.certNo)}</span></b>`,
+    claim.name ? `الاسم في وثيقة النطاق: ${esc(claim.name)}` : "",
+    claim.location ? `الموقع المعتمَد: ${esc(claim.location)}` : "",
+    claim.statementAr ? `<i>${esc(claim.statementAr)}</i>` : "",
+    claim.statementEn ? `<i dir="ltr">${esc(claim.statementEn)}</i>` : "",
+    claim.communiqueUrl ? `<span dir="ltr">Joint ISO-ILAC-IAF Communiqué: ${esc(claim.communiqueUrl)}</span>` : "",
+    claim.outOfScope.length
+      ? `<b style="color:#9a3412">خارج نطاق الاعتماد: ${esc(claim.outOfScope.map((k) => testTitle(k)).join(" · "))} — النتائج المذكورة لها غير مشمولة بالاعتماد أعلاه.</b>`
+      : "",
+  ].filter(Boolean);
+  return `<p style="font-size:9px;color:#555;border:1px solid #ccd;padding:6px;margin-top:8px">${rows.join("<br/>")}</p>`;
 }

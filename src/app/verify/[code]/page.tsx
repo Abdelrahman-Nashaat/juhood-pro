@@ -41,6 +41,13 @@ type VerifyResult = {
   summary?: string | null;
   standards?: string[] | null;
   company?: { name_ar?: string; name_en?: string; phone?: string; web?: string } | null;
+  /** ‏قرارُ الاعتماد كما جُمِّد يوم الإصدار — لا يُعاد حسابه عند المسح. */
+  accreditation?: {
+    body_label_ar?: string; cert_no?: string; name?: string | null; location?: string | null;
+    statement_ar?: string | null; statement_en?: string | null; communique_url?: string | null;
+    in_scope?: string[]; out_of_scope?: string[];
+  } | null;
+  decision_rule?: { ar?: string; en?: string; citation?: string } | null;
   content_hash?: string;
   revoked_at?: string | null;
   revoke_reason?: string | null;
@@ -257,6 +264,50 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
 
       {result.summary && (
         <p className="mt-5 rounded-lg bg-muted p-3 text-start text-sm leading-7 text-navy">{result.summary}</p>
+      )}
+
+      {/* ‏قاعدة القرار — حيث يوجد حكم مطابقة. `§7.8.6.2` يشترط ذكرها **على التقرير**،
+          ‏وهذه نسخةُ التقرير التي يفتحها الرمز. كانت الورقة تحملها وهذه الصفحة لا. */}
+      {result.decision_rule?.ar && (
+        <p className="mt-5 rounded-lg border border-border bg-muted/50 p-3 text-start text-[11px] leading-6 text-muted-foreground">
+          <span className="font-semibold text-navy">{result.decision_rule.ar}</span>
+          {result.decision_rule.en && <span dir="ltr" className="mt-0.5 block text-[10px]">{result.decision_rule.en}</span>}
+          {result.decision_rule.citation && <span dir="ltr" className="block text-[9.5px] opacity-70">{result.decision_rule.citation}</span>}
+        </p>
+      )}
+
+      {/* ‏الاعتماد: هنا يلتقي عملُ الرمز بعمل الاعتماد. وهو أيضًا الموضع الذي يُوفّي
+          ‏شرطَ `TN 6.0 §4.2` بإتاحة منفذٍ إلى البيان المشترك لمن يُسلَّم إليه التقرير —
+          ‏الورقة تطبع العنوان، وهذه الصفحة تجعله رابطًا يُنقر. */}
+      {result.accreditation?.cert_no && (
+        <div className="mt-4 rounded-lg border border-navy/15 bg-navy/[0.03] p-3 text-start text-[11px] leading-6 text-muted-foreground">
+          <p className="font-semibold text-navy">
+            معتمد من {result.accreditation.body_label_ar ?? "جهة الاعتماد"} — شهادة رقم{" "}
+            <bdi dir="ltr" className="font-mono">{result.accreditation.cert_no}</bdi>
+          </p>
+          {result.accreditation.name && <p>الاسم في وثيقة النطاق: {result.accreditation.name}</p>}
+          {result.accreditation.location && <p>الموقع المعتمَد: {result.accreditation.location}</p>}
+          {result.accreditation.statement_ar && <p className="mt-1 text-[10px] italic">{result.accreditation.statement_ar}</p>}
+          {result.accreditation.communique_url && (
+            <p className="mt-1">
+              <a
+                href={result.accreditation.communique_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="-my-1 inline-block py-1 text-[10px] text-navy underline underline-offset-2"
+                dir="ltr"
+              >
+                Joint ISO-ILAC-IAF Communiqué
+              </a>
+            </p>
+          )}
+          {(result.accreditation.out_of_scope?.length ?? 0) > 0 && (
+            <p className="mt-1.5 rounded bg-orange-50 px-2 py-1.5 text-[10px] font-semibold text-orange-900">
+              خارج نطاق الاعتماد في هذه الوثيقة: {result.accreditation.out_of_scope!.join(" · ")} —
+              نتائج هذه الفحوص غير مشمولة بالاعتماد أعلاه.
+            </p>
+          )}
+        </div>
       )}
 
       {result.content_hash && (

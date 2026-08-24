@@ -7,6 +7,7 @@ import { CompanyStamp } from "@/components/company/company-stamp";
 import type { StampSource } from "@/lib/company/stamp";
 import { ContactLine } from "@/components/company/contact-line";
 import { LetterheadBand } from "@/components/company/letterhead";
+import type { FrozenAccreditation, FrozenDecisionRule } from "@/lib/company/accreditation-snapshot";
 
 type Snapshot = {
   client_name?: string | null;
@@ -19,8 +20,17 @@ type Snapshot = {
   performed_date?: string | null;
   report_tests?: { test_type?: string | null; sample_code?: string | null; performed_date?: string | null }[] | null;
   issued_by_name?: string | null;
-  company?: { name_ar?: string; name_en?: string; phone?: string; web?: string; slogan?: string } | null;
+  company?: {
+    name_ar?: string; name_en?: string; phone?: string; web?: string; slogan?: string;
+    /** ‏رخصة المزاولة. `accreditation_no` مفتاحُ اللقطات ما قبل 0030 — يُقرأ عند الغياب. */
+    lab_license_no?: string | null;
+    accreditation_no?: string | null;
+    aramco_vendor_no?: string | null;
+  } | null;
   signatories?: { role?: string; name?: string }[] | null;
+  /** ‏قرارُ الاعتماد مجمَّدًا يوم الإصدار — لا يُعاد حسابه عند المسح. */
+  accreditation?: FrozenAccreditation | null;
+  decision_rule?: FrozenDecisionRule | null;
 };
 
 export type CertDocData = {
@@ -197,6 +207,43 @@ export function CertificateDocument({
           <CompanyStamp stampUrl={stampUrl} endorsed={endorsed} />
         </div>
 
+        {/* ‏الإسنادان — من اللقطة المجمَّدة وحدها. وهذه هي الوثيقة التي يفتحها الرمز،
+            ‏فغيابُهما عنها كان يعني: ورقةٌ مطبوعة تحمل قاعدة القرار والاعتماد، ونسخةٌ
+            ‏رقمية لنفس الوثيقة لا تحملهما. وثيقةٌ واحدة بمحتوَيَين حسب القناة. */}
+        {(s.decision_rule || s.accreditation) && (
+          <div className="mt-6 space-y-2 text-start">
+            {s.decision_rule && (
+              <p className="rounded border border-border/60 bg-muted/40 px-2 py-1.5 text-[9.5px] leading-[1.6] text-muted-foreground">
+                <span className="font-semibold text-navy">{s.decision_rule.ar}</span>
+                <span dir="ltr" className="mt-0.5 block text-[9px]">{s.decision_rule.en}</span>
+                <span dir="ltr" className="block text-[8.5px] opacity-70">{s.decision_rule.citation}</span>
+              </p>
+            )}
+            {s.accreditation && (
+              <div className="rounded border border-navy/15 bg-navy/[0.03] px-2.5 py-2 text-[9.5px] leading-[1.6] text-muted-foreground">
+                <p className="font-semibold text-navy">
+                  معتمد من {s.accreditation.body_label_ar} — شهادة رقم{" "}
+                  <bdi dir="ltr" className="font-mono">{s.accreditation.cert_no}</bdi>
+                </p>
+                {s.accreditation.name && <p>الاسم في وثيقة النطاق: {s.accreditation.name}</p>}
+                {s.accreditation.location && <p>الموقع المعتمَد: {s.accreditation.location}</p>}
+                {s.accreditation.statement_ar && <p className="mt-1 text-[9px] italic">{s.accreditation.statement_ar}</p>}
+                {s.accreditation.statement_en && <p dir="ltr" className="text-[8.5px] italic opacity-80">{s.accreditation.statement_en}</p>}
+                {s.accreditation.communique_url && (
+                  <p dir="ltr" className="text-[8.5px] opacity-70">
+                    Joint ISO-ILAC-IAF Communiqué: <bdi dir="ltr">{s.accreditation.communique_url.replace(/^https?:\/\//, "")}</bdi>
+                  </p>
+                )}
+                {s.accreditation.out_of_scope.length > 0 && (
+                  <p className="mt-1 rounded bg-orange-50 px-1.5 py-1 text-[9px] font-semibold text-orange-800">
+                    خارج نطاق الاعتماد: {s.accreditation.out_of_scope.join(" · ")} — النتائج المذكورة لها غير مشمولة بالاعتماد أعلاه.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* footer */}
         <div className="relative mt-8 border-t border-navy/10 pt-4 text-center">
           <p className="font-display text-sm font-semibold text-gold-600">
@@ -208,6 +255,18 @@ export function CertificateDocument({
             ‏تتشظّى ثنائيّةَ الاتجاه أيضًا: ظهرت على الورقة «‎.vercel.app/verify/…‎»
             ‏وصدرُها في السطر الذي فوقه. الآن: رقمٌ يُكتب، ونطاقٌ قصير، وكلاهما معزول.
           */}
+          {/* ‏هويّة المختبر الرسمية على الشهادة نفسها. و`?? accreditation_no` ليس زينة:
+              ‏لقطاتُ ما قبل 0030 تحمل المفتاح القديم وحده، وبدون هذا السقوط تفقد شهادةٌ
+              ‏قديمة سطرَ ترخيصها بأثرٍ رجعيّ عند أوّل إعادة طباعة. */}
+          {(company.lab_license_no ?? company.accreditation_no ?? company.aramco_vendor_no) && (
+            <p className="mt-1 text-[9px] text-muted-foreground/80">
+              {(company.lab_license_no ?? company.accreditation_no) && (
+                <>ترخيص المختبر <bdi dir="ltr">{company.lab_license_no ?? company.accreditation_no}</bdi></>
+              )}
+              {(company.lab_license_no ?? company.accreditation_no) && company.aramco_vendor_no ? " · " : ""}
+              {company.aramco_vendor_no && <>أرامكو <bdi dir="ltr">{company.aramco_vendor_no}</bdi></>}
+            </p>
+          )}
           <p className="mt-2 text-[10px] leading-5 text-muted-foreground">
             للتحقق من صحة هذه الشهادة امسح رمز QR، أو أدخل الرقم{" "}
             <bdi dir="ltr" className="whitespace-nowrap font-mono font-semibold">{cert.cert_number}</bdi> على{" "}

@@ -7,6 +7,7 @@ import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
 import type { AppRole, CompanySettings } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
+import { accreditationClaim } from "@/lib/company/accreditation";
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
 import { reportToHtml, type ExportEq, type ExportModel } from "@/lib/reports/report-html";
 import { fixDocxRtlTables } from "@/lib/reports/docx-postprocess";
@@ -42,6 +43,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   ]);
 
   if (testsErr) return exportErrorResponse(500, "تعذّر قراءة نتائج الاختبارات المرتبطة — أعد المحاولة.");
+
+  const { data: scopeRows } = await supabase.from("accredited_scope").select("test_key, standard, valid_from, valid_to");
 
   const sources: ReportTestSource[] = (tests ?? []).map((t) => ({ id: t.id, test_key: t.test_key, raw_inputs: t.raw_inputs, standard: t.standard }));
   const resolveTest = makeTestResolver(sources);
@@ -89,6 +92,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     requestSerial: (request as { serial?: string } | null)?.serial ?? null,
     actors: { performed: nameOf(report.performed_by), reviewed: nameOf(report.reviewed_by), approved: nameOf(report.approved_by) },
     resolveTest, testMeta, equipmentByTest, imageDataUris, cert: certModel,
+    // ‏نفس القرار الذي تعرضه النسخة المطبوعة — من الدالّة نفسها، لا من نسخةٍ منها.
+    claim: accreditationClaim(
+      (company ?? {}) as Partial<CompanySettings>,
+      scopeRows ?? [],
+      (tests ?? []).map((t) => ({ testKey: t.test_key as string, atDate: t.performed_date as string | null })),
+      report.approved_at ?? report.created_at,
+    ),
   };
 
   const { body, header, footer } = reportToHtml(model);
