@@ -334,7 +334,11 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         {/* Signatures — ‏`break-inside-avoid` لأن الكتلة انشطرت فعلًا عند القياس: خطوط
             ‏التوقيع المنقّطة بقيت في صفحة والأسماء تحتها انتقلت إلى التالية. وخطُّ توقيعٍ
             ‏بلا اسمٍ تحته لا يُوقَّع عليه. */}
-        <div className="mt-6 grid grid-cols-3 gap-4 break-inside-avoid">
+        {/* ‏التواقيع والتذييل وعلامة النهاية **كتلةٌ واحدة**: أوّل إصلاحٍ ثبَّت التواقيع
+            ‏وحدها، فانفصل عنها الرمزُ وعلامةُ النهاية إلى ورقةٍ رابعة فيها ٥٠٢ حرفًا
+            ‏معظمُها ترويسةٌ وتذييل. ذيلُ وثيقةٍ يُقرأ معًا أو لا يُقرأ. */}
+        <div className="break-inside-avoid">
+        <div className="mt-6 grid grid-cols-3 gap-4">
           {signatories.map((s) => (
             <div key={s.title} className="text-center">
               <div className="mb-1 h-8 border-b border-dashed border-navy/40" />
@@ -377,6 +381,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         <p className="mt-6 text-center text-[10px] tracking-[0.3em] text-muted-foreground">
           — نهاية التقرير · END OF REPORT —
         </p>
+        </div>
       </PrintedDocument>
     </div>
   );
