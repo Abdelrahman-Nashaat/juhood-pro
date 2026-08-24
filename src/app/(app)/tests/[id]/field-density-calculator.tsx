@@ -347,9 +347,32 @@ export function FieldDensityCalculator({
               />
             </div>
 
-            {/* ‏سوابقُ القبول من `SAES-A-114 §6.3.2.5 / §6.3.2.7` — بدل أن يُكتب الحدّ
-                ‏من الذاكرة في كل كشف. والزرّان يضبطان الحدّين معًا لأن المواصفة تذكرهما معًا. */}
+            {/* ‏سوابقُ القبول من مصدرَيها — بدل أن يُكتب الحدّ من الذاكرة في كل كشف.
+                ‏والكود السعودي أوّلًا لأنه يحكم أكثر عملهم، وأرامكو بعده لأنها أخصّ. */}
             {!readOnly && (
+              <>
+              <div className="mt-3 rounded-md border border-border/70 bg-muted/30 p-2.5">
+                {/* ‏الكود السعودي أوّلًا: هو ما يحكم أكثر عمل المختبر (رخص البناء عبر «بلدي»)،
+                    ‏ونصُّه من الإصدار **الساري 2024** لا من إصدارٍ عمره اثنتان وعشرون سنة. */}
+                <p className="text-[11px] font-semibold text-navy">الكود السعودي — SBC 303 (إصدار 2024)</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setS("required_rc_percent", "90"); setS("proctor_method", "MODIFIED PROCTOR (ASTM D1557, METHOD D)"); }}>
+                    ٩٠٪ — ردمٌ مدموك بعمق ٣٠٠مم أو أقل (D1557)
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-[10px] leading-5 text-muted-foreground">
+                  نصّ الكود: «ألّا تقلّ الكثافة الجافة في الموقع عن <span className="font-semibold">٩٠٪</span> من
+                  الحدّ الأقصى للكثافة الجافة عند المحتوى الرطوبي المثالي المحدَّد طبقًا للمواصفة
+                  <bdi dir="ltr"> ASTM D1557</bdi>» — ويُتحقَّق منه بتفتيشٍ خاصّ وفق SBC 201 §1705.6.
+                  {/* ‏ولا يُضبط سماح الرطوبة هنا: الكود يذكر «المحتوى الرطوبي المثالي» ولا ينصّ
+                      ‏على مدى تسامحٍ حوله. إضافةُ ±٣ هنا نسبةُ شرطٍ إلى الكود لم يقُله. */}
+                  <span className="mt-0.5 block">
+                    ولم يُضبط سماح الرطوبة مع هذه السابقة: الكود لا ينصّ على مدًى حول المثلى، ونسبةُ
+                    رقمٍ إليه لم يقُله اختلاق.
+                  </span>
+                </p>
+              </div>
+
               <div className="mt-3 rounded-md border border-border/70 bg-muted/30 p-2.5">
                 <p className="text-[11px] font-semibold text-navy">سوابق أرامكو — SAES-A-114 (إصدار 28/4/2004)</p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
@@ -369,6 +392,7 @@ export function FieldDensityCalculator({
                   فلا تضع رقمها في خانة نسبة الدك.
                 </p>
               </div>
+              </>
             )}
           </div>
 
