@@ -30,14 +30,28 @@ import { join } from "node:path";
 import { loadEnv } from "./_guard.mjs";
 
 const BASE = process.env.WALK_BASE ?? "http://localhost:3200";
-const env = loadEnv();
+// ‏لا يُحمَّل `.env.local` هنا إطلاقًا: اعتمادات الإنتاج لا مكان لها في مشيةٍ على بيئة
+// ‏اختبار، وتحميلُها هو ما جعل الأداة تخلط قاعدتين. حذفُ السطر يمنع عودتَه سهوًا.
 
 if (/\/\/[a-z0-9-]*\.vercel\.app/i.test(BASE) || /juhood-pro/i.test(BASE)) {
   console.error("‏مرفوض: كل فتحة تُسجَّل مسحًا في سجلّ يقرؤه صاحب المختبر. بيئة الاختبار فقط.");
   process.exit(2);
 }
 
-const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+/*
+ * ‏**بيئةٌ واحدة لا بيئتان.** كان هذا العميل يُبنى من `.env.local` أي **قاعدة الإنتاج**،
+ * ‏بينما `WALK_BASE` يتصفّح خادم بيئة الاختبار. فالمعرّفات تأتي من قاعدةٍ والصفحاتُ من
+ * ‏أخرى، وثلاثُ محطّات كانت تُصيّر «السجل غير موجود» وتُبلَّغ **نظيفة**: عرضٌ 390،
+ * ‏خارج الإطار 0، لا تحذير. علامةٌ خضراء على صفحةِ ٤٠٤.
+ *
+ * ‏وهو نفس فخّ «الصمت ليس تغطية»: المقياس يقيس ما وجده، ولا يسأل هل وجد الصفحة أصلًا.
+ */
+const senv = loadEnv(".env.staging");
+if (!senv.NEXT_PUBLIC_SUPABASE_URL || !senv.SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("‏.env.staging ناقص — المشية تقرأ من قاعدة بيئة الاختبار لا الإنتاج.");
+  process.exit(2);
+}
+const db = createClient(senv.NEXT_PUBLIC_SUPABASE_URL, senv.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
 
@@ -161,11 +175,18 @@ const certId = cert.id ?? (await db.from("certificates").select("id").eq("status
 const reqId = (await db.from("service_requests").select("id").not("serial", "is", null)
   .order("received_date", { ascending: false }).limit(1).maybeSingle()).data?.id;
 
+const projId = (await db.from("projects").select("id").is("deleted_at", null)
+  .order("created_at", { ascending: false }).limit(1).maybeSingle()).data?.id;
+
 for (const stop of [
   { name: "staff: قائمة الشهادات", path: "/certificates" },
   ...(certId ? [{ name: "staff: سجلّ المسح", path: `/certificates/${certId}` }] : []),
   ...(reqId ? [{ name: "staff: المعاملة", path: `/requests/${reqId}` }] : []),
   ...(reqId ? [{ name: "staff: ملصق المعاملة", path: `/requests/labels?ids=${reqId}` }] : []),
+  // ‏سطحان جديدان: صفحةُ إدخال الترخيص والاعتماد (وفيها معاينةٌ عرضُها 794px بقصد)،
+  // ‏وسجلُّ الدكّ المجمَّع. سطحٌ لا يُمشى عليه لا يُعرف حاله على جهازٍ محمول.
+  { name: "staff: الترخيص والاعتماد", path: "/settings/accreditation" },
+  ...(projId ? [{ name: "staff: سجلّ الدكّ", path: `/projects/${projId}/compaction` }] : []),
 ]) {
   await sp.goto(`${BASE}${stop.path}`, { waitUntil: "networkidle", timeout: 60_000 });
   const m = await sp.evaluate(() => {
@@ -198,15 +219,20 @@ for (const stop of [
     const log = [...document.querySelectorAll("summary, h2")].find((h) => h.textContent?.includes("سجلّ التحقّق"));
     return {
       isSheet: !!document.querySelector(".label-sheet"),
-      isSheet: !!document.querySelector(".label-sheet"),
       vw, widest: Math.round(widest), culprit, overflowing,
       docHeight: Math.round(document.documentElement.scrollHeight),
       minTap: null,
       // ‏كم بعُد سجلّ المسح عن أعلى الصفحة: لوحةٌ تحت وثيقة A4 كاملة قد لا تُرى أبدًا.
       h1: log ? `سجلّ المسح على بُعد ${Math.round(log.getBoundingClientRect().top + window.scrollY)}px` : "لا سجلّ مسح",
       chars: document.body.innerText.replace(/\s+/g, " ").trim().length,
+      // ‏محطّةٌ صيّرت «غير موجود» ليست محطّة: قياسُها صحيحٌ على صفحةٍ خطأ.
+      missing: /السجل غير موجود|الصفحة غير موجودة|404/.test(document.body.innerText),
     };
   });
+  if (m.missing) {
+    console.error(`✗ ‏«${stop.name}» صيّرت صفحة «غير موجود» — لم تُقَس المحطّة المقصودة.`);
+    process.exitCode = 1;
+  }
   const shot = join(out, `${String(rows.length + 1).padStart(2, "0")}-${stop.name.replace(/[^a-z_]+/gi, "-") || "stop"}.png`);
   await sp.screenshot({ path: shot, fullPage: true });
   rows.push({ stop: stop.name, ...m, shot });
