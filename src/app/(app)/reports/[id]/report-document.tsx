@@ -580,8 +580,16 @@ function Signatures({ m }: { m: ReportModel }) {
 function QrSerial({ block, m }: { block: Extract<Block, { type: "qr_serial" }>; m: ReportModel }) {
   const { cert, report } = m;
   return (
-    <div className="flex items-end justify-between rounded border border-border bg-muted/30 p-3">
-      <div className="text-xs">
+    /* ‏`flex-wrap` و`shrink-0` على الرمز — لا زينة.
+       ‏قِيست الورقة المطبوعة فخرج الـQR عند `x=2pt` من حافّة الورقة، **مقصوصًا من يساره
+       ‏ومعه نقشُ التموضع السفليّ**، فلم يفكّه فاكٌّ أصلًا: رمزٌ مطبوع لا يُمسح. والسبب
+       ‏أن الباركود يخرج بعرض 191pt (‏`includetext` ونصّ من ثماني عشرة خانة)، وصفٌّ
+       ‏`justify-between` بلا التفاف يدفع أوّل عناصره خارج الإطار، و`overflow:hidden`
+       ‏على الوثيقة يقصّه بصمت. والـQR هو ما لا يجوز أن يُقصّ: الباركود يُقرأ بالعين
+       ‏لأن رقمه مطبوع تحته، والمربّع لا بديل عنه.
+       ‏ولم يره أيُّ فحصٍ سابق لأن القياس كان على `document.body` لا على جذر الوثيقة. */
+    <div className="flex flex-wrap items-end justify-between gap-3 rounded border border-border bg-muted/30 p-3">
+      <div className="min-w-0 text-xs">
         <p className="font-semibold text-navy">الرقم التسلسلي</p>
         <p className="font-mono text-muted-foreground">{report.serial ?? "— مسودة —"}</p>
         {!cert && (
@@ -599,13 +607,13 @@ function QrSerial({ block, m }: { block: Extract<Block, { type: "qr_serial" }>; 
         )}
       </div>
       {cert && (
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-4">
           {block.showBarcode && cert.barcode && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={cert.barcode} alt="الباركود" className="h-12" />
+            <img src={cert.barcode} alt="الباركود" className="h-12 min-w-0 max-w-full shrink object-contain" />
           )}
           {cert.qr && (
-            <div className="text-center">
+            <div className="shrink-0 text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cert.qr} data-verify-url={cert.url} alt={`رمز QR للتحقّق من الشهادة ${cert.cert_number}`} width={92} height={92} />
               <p className="mt-0.5 text-[9px] font-semibold text-navy">امسح للتحقّق</p>

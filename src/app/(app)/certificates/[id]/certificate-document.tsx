@@ -70,6 +70,21 @@ export function CertificateDocument({
   const company = s.company ?? {};
   const isValid = cert.status === "valid";
 
+  /*
+   * ‏**الشهادة ورقةٌ واحدة — وكانت ورقتين بسبب ثلاث بكسلات.**
+   *
+   * ‏قِيست على الإنتاج فخرجت `1126px` وارتفاع A4 عند 96dpi `1122.5px`. فكانت كل شهادة
+   * ‏تُطبع على **صفحتين**، الثانية تحمل شريط التذييل وسطر التحقّق وبصمة SHA وحدها وتسعون
+   * ‏بالمئة منها بياض. ولا يُرى ذلك على الشاشة ولا في عدّ الصفحات ما لم تُصيَّر الورقة
+   * ‏وتُقرأ — وهو الدرس المسجَّل: الطباعة وسطٌ مستقلّ.
+   *
+   * ‏ولم يُحلّ بحلق ثلاث بكسلات — فسلامةٌ بهامش ثلاثة تنكسر بأوّل سطرِ اسمٍ أطول. بل
+   * ‏شُدّ الإيقاع الرأسيّ في اثني عشر موضعًا (~70px) فصار الهامش نحو خمسين بكسلًا.
+   *
+   * ⚠️ ‏**الحالة المعتمَدة لم تُحَلّ:** حين تصل أرقام الاعتماد تُضاف كتلةُ الإسنادين
+   * ‏(~150px) فتعود الشهادة صفحتين. وهي حينئذٍ صفحةٌ ثانية تحمل مضمونًا (الإسنادان
+   * ‏والتذييل) لا بياضًا، وذلك مقبول — لكنّه يُقاس عند وصول الأرقام لا يُفترض.
+   */
   return (
     <div
       id="certificate"
@@ -78,7 +93,7 @@ export function CertificateDocument({
       {/* gold rule */}
       <div className="h-1.5 w-full bg-gold" />
 
-      <div className="relative p-8 sm:p-10">
+      <div className="relative p-8 sm:p-10 print:p-7">
         {/* watermark seal */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.04]">
           <BadgeCheck className="h-[28rem] w-[28rem] text-navy" />
@@ -88,7 +103,7 @@ export function CertificateDocument({
             ‏بذلك، فهي الورقة التي تُمسح وتُعرَض. ولقطة الشهادة مجمَّدة، فما لا تحمله
             ‏(العنوان وسطر الخدمات) يسقط من الشريط ولا يُستكمل من الإعدادات الحيّة. */}
         <div className="relative">
-          <LetterheadBand company={{ name_ar: company.name_ar, name_en: company.name_en, logo_url: logoUrl }} bleed="-mx-8 sm:-mx-10" />
+          <LetterheadBand company={{ name_ar: company.name_ar, name_en: company.name_en, logo_url: logoUrl }} bleed="-mx-8 sm:-mx-10 print:-mx-7" />
         </div>
         <div className="relative mt-4 flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
           <ContactLine
@@ -103,9 +118,9 @@ export function CertificateDocument({
         </div>
 
         {/* title + seal */}
-        <div className="relative mt-7 flex flex-col items-center text-center">
+        <div className="relative mt-5 flex flex-col items-center text-center">
           <div
-            className={`mb-3 flex h-20 w-20 items-center justify-center rounded-full border-4 ${
+            className={`mb-2 flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full border-4 ${
               isValid ? "border-gold bg-gold/10 text-gold-600" : "border-red-300 bg-red-50 text-red-500"
             }`}
           >
@@ -142,7 +157,7 @@ export function CertificateDocument({
         )}
 
         {/* body */}
-        <div className="relative mt-7 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_auto]">
+        <div className="relative mt-6 grid grid-cols-1 gap-6 sm:grid-cols-[1fr_auto]">
           <div>
             <p className="text-sm leading-7 text-navy">
               {s.summary ?? "تشهد شركة جهود برو المحدودة باعتماد المرجع المذكور وصحة بياناته الصادرة عنها."}
@@ -178,13 +193,13 @@ export function CertificateDocument({
         </div>
 
         {/* barcode */}
-        <div className="relative mt-6 flex justify-center border-t border-navy/10 pt-5">
+        <div className="relative mt-5 flex justify-center border-t border-navy/10 pt-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={barcode} alt={cert.cert_number} className="h-14" />
+          <img src={barcode} alt={cert.cert_number} className="h-12" />
         </div>
 
         {/* signatures */}
-        <div className="relative mt-8 grid grid-cols-3 gap-6">
+        <div className="relative mt-6 grid grid-cols-3 gap-6">
           {[
             { role: "الفني المسؤول", key: "technician" },
             { role: "المهندس المراجع", key: "engineer" },
@@ -193,7 +208,7 @@ export function CertificateDocument({
             const named = (s.signatories ?? []).find((x) => x.role === sig.key)?.name;
             return (
               <div key={sig.key} className="text-center">
-                <div className="mb-1 h-10 border-b border-dashed border-navy/30" />
+                <div className="mb-1 h-9 border-b border-dashed border-navy/30" />
                 <p className="text-xs font-semibold text-navy">{sig.role}</p>
                 {named && <p className="text-[11px] text-muted-foreground">{named}</p>}
               </div>
@@ -203,7 +218,7 @@ export function CertificateDocument({
 
         {/* ‏الختم: أقصى اليسار تحت التواقيع — موضعه في وثيقة المالك المُصدَرة فعلًا.
             ‏`justify-end` في اتجاهٍ من اليمين لليسار يعني الطرف الأيسر فيزيائيًّا. */}
-        <div className="relative mt-4 flex justify-end">
+        <div className="relative mt-3 flex justify-end">
           <CompanyStamp stampUrl={stampUrl} endorsed={endorsed} />
         </div>
 
@@ -211,7 +226,7 @@ export function CertificateDocument({
             ‏فغيابُهما عنها كان يعني: ورقةٌ مطبوعة تحمل قاعدة القرار والاعتماد، ونسخةٌ
             ‏رقمية لنفس الوثيقة لا تحملهما. وثيقةٌ واحدة بمحتوَيَين حسب القناة. */}
         {(s.decision_rule || s.accreditation) && (
-          <div className="mt-6 space-y-2 text-start">
+          <div className="mt-5 space-y-2 text-start break-inside-avoid">
             {s.decision_rule && (
               <p className="rounded border border-border/60 bg-muted/40 px-2 py-1.5 text-[9.5px] leading-[1.6] text-muted-foreground">
                 <span className="font-semibold text-navy">{s.decision_rule.ar}</span>
@@ -245,7 +260,7 @@ export function CertificateDocument({
         )}
 
         {/* footer */}
-        <div className="relative mt-8 border-t border-navy/10 pt-4 text-center">
+        <div className="relative mt-6 border-t border-navy/10 pt-3 text-center">
           <p className="font-display text-sm font-semibold text-gold-600">
             {company.slogan ?? "جودة نختبرها.. وثقة نبني عليها"}
           </p>
