@@ -165,6 +165,7 @@ export function PrintedDocument({
       <BleedToPaperEdge id={id} />
       <div
         id={id}
+        data-print-root
         className={`mx-auto max-w-[820px] overflow-hidden rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none ${className}`}
       >
         <table className="w-full">

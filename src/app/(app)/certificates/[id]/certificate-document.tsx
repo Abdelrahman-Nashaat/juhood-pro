@@ -88,6 +88,7 @@ export function CertificateDocument({
   return (
     <div
       id="certificate"
+      data-print-root
       className="mx-auto w-full max-w-[820px] overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-sm print:max-w-none print:rounded-none print:border print:shadow-none"
     >
       {/* gold rule */}

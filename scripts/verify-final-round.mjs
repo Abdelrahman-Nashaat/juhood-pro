@@ -82,12 +82,8 @@ for (const doc of DOCS) {
        ‏وكان مكتوبًا بيدٍ فجاء `null` للتقرير المُجمَّع، فقِيس `document.body` بدلًا منه —
        ‏و`body` عرضُه عرضُ النافذة دائمًا، فأبلغ «794 لا تجاوز» بينما الـQR **خارج الورقة
        ‏مقصوصًا**. أداةٌ نظيفة دعوى: هذه كانت تدّعي ما لم تقِس. */
-    let rootId = null;
-    for (const st of document.querySelectorAll("style")) {
-      const hit = /#([A-Za-z][\w-]*)\s*\{[^}]*210mm/.exec(st.textContent || "");
-      if (hit) { rootId = hit[1]; break; }
-    }
-    const root = rootId ? document.getElementById(rootId) : null;
+    const root = document.querySelector("[data-print-root]");
+    const rootId = root ? (root.id || "(بلا مُعرّف)") : null;
     const scope = root ?? document.body;
     let widest = 0, widestTag = "";
     for (const el of scope.querySelectorAll("*")) {

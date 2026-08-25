@@ -60,7 +60,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
   */
   return (
     <div className="overflow-x-auto print:overflow-visible">
-    <div id="report" className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+    <div id="report" data-print-root className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
       {/* Single-column layout table: browsers repeat <thead>/<tfoot> at the top/bottom of EVERY
           printed page, which is what puts the branded header + serial footer on each A4 sheet
           (spec §4.1). On screen it renders as normal stacked flow. DOCX injects its own

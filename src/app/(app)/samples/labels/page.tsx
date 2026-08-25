@@ -183,7 +183,7 @@ export default async function SampleLabelsPage({
       </div>
 
       {/* ‏المعرّف على الحاوية مرّة واحدة: تكراره على كل ورقة يُنتج معرّفات مُكرَّرة في DOM. */}
-      <div id="label-sheets" className="flex flex-col items-center gap-5">
+      <div id="label-sheets" data-print-root className="flex flex-col items-center gap-5">
         {sheets.map((sheet, sheetIndex) => (
           <Sheet key={sheetIndex} preset={preset} labels={sheet} guides={guides} />
         ))}
