@@ -14,7 +14,7 @@ import type { Block, ReportContent, TiptapDoc } from "@/lib/reports/blocks";
 import { blockTestIds } from "@/lib/reports/blocks";
 import { TestReportChart } from "@/app/(app)/tests/[id]/report/report-chart";
 import { CustomChart } from "@/components/reports/custom-chart";
-import { LetterheadBand, LetterFooterBand } from "@/components/company/letterhead";
+import { LetterheadBand, LetterFooterBand, PaperClamp } from "@/components/company/letterhead";
 import { AccreditationBlock, DecisionRuleNote } from "@/components/company/document-endorsements";
 import { needsDecisionRule } from "@/lib/reports/decision-rule";
 import type { AccreditationClaim } from "@/lib/company/accreditation";
@@ -61,6 +61,7 @@ export function ReportDocument({ model }: { model: ReportModel }) {
   return (
     <div className="overflow-x-auto print:overflow-visible">
     <div id="report" data-print-root className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+      <PaperClamp id="report" />
       {/* Single-column layout table: browsers repeat <thead>/<tfoot> at the top/bottom of EVERY
           printed page, which is what puts the branded header + serial footer on each A4 sheet
           (spec §4.1). On screen it renders as normal stacked flow. DOCX injects its own

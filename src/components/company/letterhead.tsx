@@ -185,6 +185,45 @@ export function PrintedDocument({
 }
 
 /**
+ * ‏شدُّ وثيقةٍ **لا** تستعمل `PrintedDocument` إلى مقاس الورقة.
+ *
+ * ‏وثيقتان في النظام لهما ترويستهما وتذييلهما بلا الجدول المتكرّر: **الشهادة**
+ * ‏و**التقرير المُجمَّع**. وكلتاهما بقيت `max-w-[820px]` بلا أيّ قيدِ طباعة — أي
+ * ‏**٢١٧مم على ورقةٍ ٢١٠مم**، وهو العطب نفسه الذي أُصلح لـ`PrintedDocument` ولم
+ * ‏يُصلَح لهما، لأن الإصلاح لحق بالمكوّن لا بالمقاس.
+ *
+ * ‏وثمنُه لم يكن جماليًّا: على التقرير المُجمَّع خرج **رمز الـQR** إلى `x=2pt` من
+ * ‏حافّة الورقة فقُصّ عموده الأيسر، **ولم يفكّه فاكٌّ من صفحةٍ منقّطة عند 300 و600
+ * ‏نقطة**. رمزٌ مطبوع لا يُمسح هو ورقةٌ ميتة — وهو بالضبط ما تعد به الوثيقة.
+ * ‏وعلى الشهادة كان الفيض رأسيًّا: هوامش `@page` تأكل 32مم من الارتفاع فتُدفع
+ * ‏ورقةٌ ثانية لا تحمل إلا شريط التذييل.
+ *
+ * ‏فالهامش يصير **حشوةَ الوثيقة** لا هامشَ الصفحة: بذلك يمسّ الشريطان الحافّة كما
+ * ‏في ورق المالك، ويبقى للنصّ هامشُه.
+ */
+export function PaperClamp({ id, padY = "10mm", padX = "12mm" }: { id: string; padY?: string; padX?: string }) {
+  return (
+    <style>{`
+      @media print {
+        @page { size: A4; margin: 0; }
+        #${id} {
+          width: 210mm !important; max-width: 210mm !important;
+          margin: 0 !important; padding: ${padY} ${padX} !important;
+          border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+          box-sizing: border-box; overflow: hidden !important;
+        }
+        /* ‏الشريطُ يمسّ الحافّة: يُلغي حشوة الوثيقة بإزاحةٍ سالبة بمقدارها. */
+        #${id} .lh-band, #${id} .paper-bleed {
+          margin-inline: -${padX} !important; width: calc(100% + ${padX} * 2) !important;
+        }
+        #${id} table { table-layout: fixed; width: 100%; }
+        #${id} td, #${id} th { overflow-wrap: anywhere; }
+      }
+    `}</style>
+  );
+}
+
+/**
  * ‏يجعل الشريطين يمسّان حافّة **الورقة** لا حافّة الإطار.
  *
  * ‏`globals.css` يفرض `@page { margin: 16mm 12mm }` على كل طباعة، فيخرج الشريط محاطًا

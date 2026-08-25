@@ -6,7 +6,7 @@ import type { CertificateStatus } from "@/lib/types";
 import { CompanyStamp } from "@/components/company/company-stamp";
 import type { StampSource } from "@/lib/company/stamp";
 import { ContactLine } from "@/components/company/contact-line";
-import { LetterheadBand } from "@/components/company/letterhead";
+import { LetterheadBand, PaperClamp } from "@/components/company/letterhead";
 import type { FrozenAccreditation, FrozenDecisionRule } from "@/lib/company/accreditation-snapshot";
 
 type Snapshot = {
@@ -89,12 +89,13 @@ export function CertificateDocument({
     <div
       id="certificate"
       data-print-root
-      className="mx-auto w-full max-w-[820px] overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-sm print:max-w-none print:rounded-none print:border print:shadow-none"
+      className="mx-auto w-full max-w-[820px] overflow-hidden rounded-2xl border border-navy/15 bg-white shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none"
     >
+      <PaperClamp id="certificate" />
       {/* gold rule */}
-      <div className="h-1.5 w-full bg-gold" />
+      <div className="paper-bleed h-1.5 w-full bg-gold" />
 
-      <div className="relative p-8 sm:p-10 print:p-7">
+      <div className="relative p-8 sm:p-10 print:p-0">
         {/* watermark seal */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.04]">
           <BadgeCheck className="h-[28rem] w-[28rem] text-navy" />
@@ -104,7 +105,7 @@ export function CertificateDocument({
             ‏بذلك، فهي الورقة التي تُمسح وتُعرَض. ولقطة الشهادة مجمَّدة، فما لا تحمله
             ‏(العنوان وسطر الخدمات) يسقط من الشريط ولا يُستكمل من الإعدادات الحيّة. */}
         <div className="relative">
-          <LetterheadBand company={{ name_ar: company.name_ar, name_en: company.name_en, logo_url: logoUrl }} bleed="-mx-8 sm:-mx-10 print:-mx-7" />
+          <LetterheadBand company={{ name_ar: company.name_ar, name_en: company.name_en, logo_url: logoUrl }} bleed="-mx-8 sm:-mx-10 print:mx-0" />
         </div>
         <div className="relative mt-4 flex items-start justify-between gap-4 border-b border-navy/10 pb-6">
           <ContactLine
