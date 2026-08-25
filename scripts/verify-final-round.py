@@ -10,7 +10,7 @@
 
   python scripts/verify-final-round.py
 """
-import json, os, re, sys
+import base64, json, os, re, sys
 import fitz  # PyMuPDF
 import numpy as np
 import cv2
@@ -110,7 +110,20 @@ for name in sorted(os.listdir(OUT)):
     for _, t, mm, edge_mm in decoded:
         if mm < QR_MIN_MM: issues.append(f"QR {mm}مم < {QR_MIN_MM}مم")
         if edge_mm < QR_EDGE_MIN_MM: issues.append(f"QR على {edge_mm}مم من حافّة الورق")
-        if not t.startswith("https://"): issues.append(f"QR لا يبدأ بـhttps: {t[:40]}")
+        # ‏**صنفان لا صنف واحد، ويُعرَفان بمضمونهما.** أوّل صيغةٍ اشترطت `https://` على كل
+        # ‏رمز فأدانت رمز الفاتورة الضريبية — وهو `TLV` بترميز base64 بحكم مواصفته لا رابطًا.
+        # ‏وثانيةٌ صنّفت بـ«هل تصرّح الوثيقة بـ`data-verify-url`؟» فأدانت ورقات الملصقات
+        # ‏الثلاث — تحمل روابط ولا تصرّح بها لأنها ورقُ ملصقاتٍ لا وثيقةٌ ذات ذيل.
+        # ‏التصنيفُ الصحيح بالمضمون: رابطٌ إلى مضيفنا، أو `TLV` يبدأ بوسم البائع.
+        if t.startswith("https://"):
+            if "juhood-pro" not in t and "jpro" not in t:
+                issues.append(f"رمزٌ يشير إلى مضيفٍ غريب: {t[:46]}")
+        else:
+            try:
+                tlv = base64.b64decode(t, validate=True)
+                if not (len(tlv) > 4 and tlv[0] == 1): issues.append("رمزُ الفاتورة ليس TLV يبدأ بوسم البائع")
+            except Exception:
+                issues.append(f"رمزٌ لا رابطًا ولا TLV: {t[:40]}")
 
     if issues: bad += 1
     rows.append(dict(file=name, label=label, pages=pages, w_mm=w_mm,
