@@ -5,6 +5,7 @@ import { arDbError } from "@/lib/db-error";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { reviewerIsIndependent } from "@/lib/auth/separation-of-duties";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
 import { reportError } from "@/lib/observability/report";
@@ -385,6 +386,10 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
     .eq("id", reportId).is("deleted_at", null).maybeSingle();
   if (!report) return { ok: false, error: "التقرير غير موجود." };
   if (report.status === "approved") return { ok: false, error: "التقرير معتمد بالفعل." };
+
+  /* ‏نفس القاعدة على التقرير المُجمَّع: `performed_by` كان يُقرأ ولا يُقارَن بالفاعل. */
+  const indep = reviewerIsIndependent(report.performed_by, ctx.employee.id, "التقرير");
+  if (!indep.ok) return { ok: false, error: indep.error };
 
   const parsed = ReportContentSchema.safeParse(report.content);
   if (!parsed.success) return { ok: false, error: "محتوى التقرير غير صالح." };

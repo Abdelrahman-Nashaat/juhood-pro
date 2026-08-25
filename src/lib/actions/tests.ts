@@ -4,6 +4,7 @@ import { arDbError } from "@/lib/db-error";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reviewerIsIndependent } from "@/lib/auth/separation-of-duties";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { getTestDefinition } from "@/lib/tests/registry";
 import { runTestCalc } from "@/lib/tests/run";
@@ -441,6 +442,15 @@ export async function reviewTestAction(
   if (decision === "reject" && !remarks?.trim()) return { ok: false, error: "سبب الرفض مطلوب." };
 
   const supabase = await createClient();
+
+  /* ‏استقلالُ المراجِع عن المنفِّذ — يُقرأ **قبل** الكتابة لا بعدها: `performed_by` كان
+     ‏يُقرأ في نفس النداء الذي يعتمد، فيصل متأخّرًا عن القرار. `ISO/IEC 17025 §6.2.6`. */
+  const { data: before } = await supabase
+    .from("tests").select("performed_by").eq("id", testId).is("deleted_at", null).maybeSingle();
+  if (!before) return { ok: false, error: "الاختبار غير موجود." };
+  const indep = reviewerIsIndependent(before.performed_by, ctx.employee.id, "الاختبار");
+  if (!indep.ok) return { ok: false, error: indep.error };
+
   const now = new Date().toISOString();
   const patch =
     decision === "approve"
