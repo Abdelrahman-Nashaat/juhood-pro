@@ -20,25 +20,50 @@ A4_W_MM, A4_H_MM = 210.0, 297.0
 OLD_PHONE_PATTERNS = ["55 929 9897", "559299897", "55٩٢٩", "9299897"]
 # ‏أدنى مقاس عمليّ لرمزٍ يُمسح بهاتف عن ورق (ISO/IEC 18004 + دليل Denso): ~15مم.
 QR_MIN_MM = 15.0
+# ‏الهامش غير القابل للطباعة في طابعات المكتب ~4–6مم. رمزٌ أقرب من ذلك يُقصّ.
+QR_EDGE_MIN_MM = 6.0
 
-def qr_boxes(page):
-    """‏مواضع صور الـQR على الصفحة — تُميَّز بأنها مربّعة تقريبًا."""
-    out = []
-    for img in page.get_images(full=True):
-        for r in page.get_image_rects(img[0]):
-            if r.width > 20 and abs(r.width - r.height) / max(r.width, r.height) < 0.12:
-                out.append(r)
-    return out
+def page_qrs(page, dpi_ladder=(400, 600, 900)):
+    """‏كلُّ رمزٍ يُفكّ من **الصفحة كاملةً منقّطة** — لا من مستطيل صورةٍ مُستخرَج.
 
-def decode_qr(page, rect, dpi=600):
-    pix = page.get_pixmap(clip=rect, dpi=dpi)
-    arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-    if pix.n == 4: arr = cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR)
-    elif pix.n == 1: arr = cv2.cvtColor(arr, cv2.COLOR_GRAY2BGR)
-    else: arr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
+    ‏الصيغةُ الأولى كانت تقصّ عند `get_image_rects` ثم تفكّ. وقد كذب عليها المستطيل:
+    ‏أعاد موضعًا لا يطابق ما يُرى على الورق، فقُصَّت الصورة عند مكانٍ خطأ. **والورقةُ
+    ‏هي المرجع**: ما لا يُفكّ من صفحةٍ منقّطة كما تخرج من الطابعة لا يُمسح بهاتف.
+
+    ‏وسلّمُ الدقّة ومعه `detectAndDecode` احتياطًا **ليسا تساهلًا**: قِيس أن
+    `detectAndDecodeMulti` ‏يفشل عند ٣٠٠ و٤٠٠ نقطة على رمزٍ سليمٍ يفكّه `detectAndDecode`
+    ‏عند ٣٠٠. فلولا ذلك لأدان الفاحصُ وثيقةً سليمة — وإدانةٌ كاذبة تُفقد الثقة بالأداة
+    ‏كما يُفقدها الصمتُ الكاذب.
+    """
     det = cv2.QRCodeDetector()
-    txt, _, _ = det.detectAndDecode(arr)
-    return txt or None
+    for dpi in dpi_ladder:
+        pix = page.get_pixmap(dpi=dpi)
+        arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+        arr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR) if pix.n == 3 else cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR)
+
+        quads, texts = [], []
+        ok, ts, pts, _ = det.detectAndDecodeMulti(arr)
+        if ok:
+            for t, q in zip(ts, pts):
+                if t: texts.append(t); quads.append(q)
+        if not texts:
+            t1, q1, _ = det.detectAndDecode(arr)
+            if t1 and q1 is not None: texts.append(t1); quads.append(q1.reshape(-1, 2))
+        if not texts:
+            continue
+
+        out = []
+        for t, q in zip(texts, quads):
+            q = np.asarray(q).reshape(-1, 2)
+            xs, ys = q[:, 0], q[:, 1]
+            k = 25.4 / dpi
+            mm = round(float(max(xs.max() - xs.min(), ys.max() - ys.min())) * k, 1)
+            # ‏أدنى مسافةٍ إلى حافّة الورق — رمزٌ يلامس الحافّة يُقصّ في أي طابعة.
+            edge_mm = round(float(min(xs.min(), ys.min(),
+                                      pix.width - xs.max(), pix.height - ys.max())) * k, 1)
+            out.append((t, mm, edge_mm))
+        return out
+    return []
 
 meas = json.load(open(f"{OUT}/measurements.json", encoding="utf-8"))
 by_file = {r["f"]: r for r in meas["rows"]}
@@ -61,11 +86,8 @@ for name in sorted(os.listdir(OUT)):
 
     decoded, qr_mm = [], []
     for pno in range(pages):
-        pg = doc[pno]
-        for r in qr_boxes(pg):
-            t = decode_qr(pg, r)
-            mm = round(r.width * 25.4 / 72, 1)
-            if t: decoded.append((pno + 1, t, mm)); qr_mm.append(mm)
+        for t, mm, edge_mm in page_qrs(doc[pno]):
+            decoded.append((pno + 1, t, mm, edge_mm)); qr_mm.append(mm)
 
     issues, notes = [], []
     if abs(w_mm - A4_W_MM) > 1.0: issues.append(f"عرض {w_mm}مم ≠ A4")
@@ -83,15 +105,16 @@ for name in sorted(os.listdir(OUT)):
             notes.append(f"صفحةُ توقيعٍ قصيرة ({len(last_txt)} حرفًا)")
     if declared:
         if not decoded: issues.append("الوثيقة تصرّح برابط ولم يُفكّ أي QR")
-        elif not any(t == declared for _, t, _ in decoded):
+        elif not any(t == declared for _, t, _, _ in decoded):
             issues.append(f"المفكوك ≠ المُصرَّح به: {decoded[0][1][:60]}")
-    for _, t, mm in decoded:
+    for _, t, mm, edge_mm in decoded:
         if mm < QR_MIN_MM: issues.append(f"QR {mm}مم < {QR_MIN_MM}مم")
+        if edge_mm < QR_EDGE_MIN_MM: issues.append(f"QR على {edge_mm}مم من حافّة الورق")
         if not t.startswith("https://"): issues.append(f"QR لا يبدأ بـhttps: {t[:40]}")
 
     if issues: bad += 1
     rows.append(dict(file=name, label=label, pages=pages, w_mm=w_mm,
-                     last_len=len(last_txt), qr=[(p, t, m) for p, t, m in decoded],
+                     last_len=len(last_txt), qr=[(p, t, m, e) for p, t, m, e in decoded],
                      issues=issues, notes=notes))
     mark = "✘" if issues else "✔"
     qrs = f" · QR×{len(decoded)}" + (f" @{qr_mm[0]}مم" if qr_mm else "") if decoded else ""
