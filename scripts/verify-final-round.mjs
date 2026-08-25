@@ -45,6 +45,13 @@ const DOCS = [
   { f: "certificate.pdf",         p: "/certificates/bfe178ec-76ea-4d91-a2f6-b370a479a7ae", label: "شهادة JPR-CERT-2026-00014" },
   { f: "labels-certificates.pdf", p: "/certificates/labels?ids=bfe178ec-76ea-4d91-a2f6-b370a479a7ae,26a22fb0-51be-456e-9208-661e3db9fe5f,3e3af2fb-55c7-4a71-9106-3a02a3b2ff1d", label: "ملصقات «معتمد»" },
   { f: "labels-samples.pdf",      p: "/samples/labels?ids=45dd2fbc-6aec-467b-bea4-ea254254bc6c", label: "ملصقات العيّنات" },
+  /* ‏هذه الثلاث أسقطتها **اليد**: اخترتُ المجموعة بالتصفّح لا بالإحصاء، فغابت. ثم
+     ‏كشفها `grep` على **المقاس** الذي يعرّف العطب (`max-w-[820px]` · `210mm` · `@page`)
+     ‏لا على المكوّن — وهو الدرس نفسه الذي كتبتُه قبلها بساعة ولم أعمل به.
+     ‏وسجلّ الجسّة كان `max-w-[820px]` بلا شدٍّ: ٢١٧مم على ورقةٍ ٢١٠مم، العطب بعينه. */
+  { f: "borehole-log.pdf",        p: "/boreholes/7b50ee78-b1eb-4746-92cb-50312ba2148a/log", label: "سجلّ الجسّة" },
+  { f: "labels-requests.pdf",     p: "/requests/labels?ids=8fad95b1-815f-480a-b60a-06d46c958f7b", label: "ملصقات المعاملات" },
+  { f: "invoice-print.pdf",       p: "/finance/invoices/15a45746-f2b9-45cb-a177-42c25f2a63c9/print", label: "الفاتورة الضريبية" },
 ];
 
 mkdirSync(OUT, { recursive: true });

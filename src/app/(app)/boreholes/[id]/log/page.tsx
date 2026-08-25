@@ -8,6 +8,7 @@ import { TIER_B_LABEL_AR } from "@/lib/tests/trust";
 import { SAMPLE_TYPE_AR, type SampleType, type CompanySettings } from "@/lib/types";
 import type { SptIntervalResult } from "@/lib/tests/spt";
 import { PrintButton } from "@/components/reports/print-button";
+import { PaperClamp } from "@/components/company/letterhead";
 
 import { pageTitle } from "@/lib/seo/page-title";
 export const dynamic = "force-dynamic";
@@ -103,7 +104,8 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
         <PrintButton />
       </div>
 
-      <div className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:p-0 print:shadow-none">
+      <div id="borehole-log" data-print-root className="mx-auto max-w-[820px] rounded-lg border border-border bg-white p-8 shadow-sm print:border-0 print:shadow-none">
+        <PaperClamp id="borehole-log" />
         {/* الترويسة */}
         <div className="flex items-center justify-between border-b-2 border-navy pb-4">
           <div className="flex items-center gap-3">

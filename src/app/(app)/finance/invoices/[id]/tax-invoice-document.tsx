@@ -28,7 +28,7 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
   const buyerAddr = [buyer?.building_no, buyer?.street, buyer?.district, buyer?.city, buyer?.postal_code].filter(Boolean).join("، ");
 
   return (
-    <div id="invoice" className="mx-auto w-[210mm] max-w-full bg-white p-8 text-navy" style={{ fontFamily: "var(--font-tajawal), sans-serif" }}>
+    <div id="invoice" data-print-root className="mx-auto w-[210mm] max-w-full bg-white p-8 text-navy" style={{ fontFamily: "var(--font-tajawal), sans-serif" }}>
       {/* Header */}
       <div className="flex items-start justify-between border-b-2 border-gold pb-4">
         <div className="flex items-center gap-3">

@@ -67,12 +67,29 @@ const { data: cert, error } = await db
 if (error) { console.error(`‏تعذّرت قراءة الشهادات: ${error.message}`); process.exit(1); }
 if (!cert) { console.error("‏لا شهادة سارية على بيئة الاختبار — أصدر واحدة أوّلًا."); process.exit(1); }
 
+/*
+ * ‏محطّة الشهادة الملغاة: الحالة الوحيدة التي **يُقصَد بها أن يقول الرمز لا**.
+ * ‏كانت المشية تقيس العرض وطول النصّ وحدهما، فصفحةٌ ملغاة تقول «معتمدة» تمرّ خضراء
+ * ‏ما دامت داخل الإطار. وعميلٌ يمسح شهادةً مسحوبة فيرى غير «ملغاة» هو **العطب الذي
+ * ‏وُجدت هذه الميزة كلّها لمنعه**. فصار لكل محطّة عبارةٌ تُشترط وأخرى تُمنَع.
+ */
+const { data: revoked } = await db
+  .from("certificates").select("cert_number, verify_token")
+  .eq("status", "revoked").is("deleted_at", null).limit(1).maybeSingle();
+
 const STOPS = [
-  { name: "landing (يدويّ)", path: "/verify" },
-  { name: "token (كاملة)", path: `/verify/${cert.verify_token}` },
-  { name: "cert_number (مختصرة)", path: `/verify/${encodeURIComponent(cert.cert_number)}` },
-  { name: "not_found", path: "/verify/JPR-CERT-1999-99999" },
+  { name: "landing (يدويّ)", path: "/verify", must: [/التحقّق|التحقق/] },
+  { name: "token (كاملة)", path: `/verify/${cert.verify_token}`,
+    must: [/معتمدة|صحيحة|سارية/, new RegExp(cert.cert_number.replace(/[-]/g, "\-"))],
+    mustNot: [/ملغاة|غير موجودة/] },
+  { name: "cert_number (مختصرة)", path: `/verify/${encodeURIComponent(cert.cert_number)}`,
+    must: [/معتمدة|صحيحة|سارية/], mustNot: [/ملغاة|غير موجودة/] },
+  ...(revoked ? [{ name: "revoked (ملغاة)", path: `/verify/${revoked.verify_token}`,
+    must: [/ملغاة/], mustNot: [/^(?!.*ملغاة).*معتمدة وأصلية/s] }] : []),
+  { name: "not_found", path: "/verify/JPR-CERT-1999-99999",
+    must: [/غير موجودة|غير معتمدة|لا توجد/], mustNot: [/معتمدة وأصلية/] },
 ];
+if (!revoked) console.log("‏⚠ لا شهادة ملغاة على بيئة الاختبار — محطّة «ملغاة» لم تُمشَ.");
 
 const out = mkdtempSync(join(tmpdir(), "jpro-verify-walk-"));
 const browser = await chromium.launch();
@@ -92,6 +109,7 @@ for (const stop of STOPS) {
 
   const m = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
+    const bodyText = (document.body.innerText || "").replace(/[‎‏]/g, "");
     /*
      * ‏عنصرٌ داخل حاويةٍ تقصّ أو تُمرّر أفقيًّا **ليس خروجًا**: هي تصميم مقصود (جدولٌ
      * ‏يُمرَّر بإصبع، ودرجٌ جانبيّ يقف خارج الشاشة حتى يُفتح). عدُّها خروجًا يجعل الأداة
@@ -146,12 +164,17 @@ for (const stop of STOPS) {
       minTap: Number.isFinite(minTap) ? minTap : null,
       h1: document.querySelector("h1")?.textContent?.trim().slice(0, 40) ?? null,
       chars: document.body.innerText.replace(/\s+/g, " ").trim().length,
+      bodyText,
     };
   });
 
+  /* ‏الحكم على **المعنى** لا الهندسة: عبارةٌ تُشترط وأخرى تُمنَع. */
+  const missing = (stop.must ?? []).filter((re) => !re.test(m.bodyText)).map(String);
+  const forbidden = (stop.mustNot ?? []).filter((re) => re.test(m.bodyText)).map(String);
+
   const shot = join(out, `${String(rows.length + 1).padStart(2, "0")}-${stop.name.replace(/[^a-z_]+/gi, "-") || "stop"}.png`);
   await page.screenshot({ path: shot, fullPage: true });
-  rows.push({ stop: stop.name, ...m, shot });
+  rows.push({ stop: stop.name, ...m, bodyText: undefined, missing, forbidden, shot });
 }
 // ── ‏الوجه الآخر: ما يراه **المختبر** عن الرمز، وعلى نفس عرض الجوّال ──
 // ‏الاعتماد يقع من الهاتف، ولوحةُ سجلّ المسح تُقرأ حيث يُقرأ كل شيء آخر.
@@ -274,12 +297,18 @@ for (const r of rows) {
    * ‏وقياسها بمسطرة الجوّال يشكو من أنّ الورقة ليست هاتفًا — والثلاث (عيّنات ·
    * ‏شهادات · معاملات) تسلك السلوك نفسه. تُقاس بـ`print-overflow-check` لا هنا.
    */
-  const bad = !r.isSheet && (r.overflowing > 0 || r.widest > r.vw);
+  const geo = !r.isSheet && (r.overflowing > 0 || r.widest > r.vw);
+  /* ‏والحكمُ على **المعنى** أيضًا: صفحةٌ ملغاة تقول «معتمدة» تمرّ خضراء بالهندسة وحدها. */
+  const words = (r.missing?.length ?? 0) > 0 || (r.forbidden?.length ?? 0) > 0;
+  const bad = geo || words;
+  if (bad) process.exitCode = 1;
   console.log(
     `${bad ? "✗" : r.isSheet ? "▣" : "✔"} ${r.stop.padEnd(22)} vw=${r.vw} widest=${r.widest} خارج=${r.overflowing} ` +
     `أصغر_لمسة=${r.minTap} ارتفاع=${r.docHeight} حروف=${r.chars}` +
     (r.h1 ? ` · ${r.h1}` : "") +
-    (bad ? `\n    ← ${r.culprit}` : ""),
+    (geo ? `\n    ← ${r.culprit}` : "") +
+    (r.missing?.length ? `\n    ← ‏عبارةٌ مشترطة غائبة: ${r.missing.join(" · ")}` : "") +
+    (r.forbidden?.length ? `\n    ← ‏عبارةٌ ممنوعة حاضرة: ${r.forbidden.join(" · ")}` : ""),
   );
 }
 console.log("");
