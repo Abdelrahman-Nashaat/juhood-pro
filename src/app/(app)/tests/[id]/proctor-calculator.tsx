@@ -54,7 +54,7 @@ export function ProctorCalculator({
   const [std, setStd] = React.useState(standard);
   const [gs, setGs] = React.useState(numStr(init.gs ?? 2.7));
   const [moldVol, setMoldVol] = React.useState(numStr(init.mold_volume_cm3 ?? preset0.mold));
-  const [moldMass, setMoldMass] = React.useState(numStr(init.mold_mass_g ?? 0));
+  const [moldMass, setMoldMass] = React.useState(numStr(init.mold_mass_g));
   const [layers, setLayers] = React.useState(numStr(init.layers ?? preset0.layers));
   const [blows, setBlows] = React.useState(numStr(init.blows ?? preset0.blows));
   const [hammer, setHammer] = React.useState(numStr(init.hammer_mass_kg ?? preset0.hammer));
@@ -89,7 +89,9 @@ export function ProctorCalculator({
     method: std,
     gs: num(gs) ?? 2.7,
     mold_volume_cm3: num(moldVol) ?? preset0.mold,
-    mold_mass_g: num(moldMass) ?? 0,
+    // ‏بلا `?? 0`: كان الفراغ يصير صفرًا هنا فيمرّ المخطَّط ويخرج رقمٌ خاطئ واثق.
+    // ‏الآن يمرّ `undefined` فيردّه المخطَّط برسالةٍ تُقرأ. انظر تعليق `mold_mass_g` هناك.
+    mold_mass_g: num(moldMass) as number,
     layers: num(layers) ?? preset0.layers,
     blows: num(blows) ?? preset0.blows,
     hammer_mass_kg: num(hammer) ?? preset0.hammer,

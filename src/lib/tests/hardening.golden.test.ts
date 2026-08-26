@@ -18,9 +18,11 @@ import { certifiedFields, trustViolations } from "./trust";
 // verdict-vs-reported-value consistency added across the calc modules. Known answers below
 // pin each new behavior. ───
 
-const proctorPt = (w: number, rd: number) => ({ mold_soil_mass_g: rd * (1 + w / 100), m_c: 0, m_cs: 100, m_cws: 100 + w });
+/* ‏انظر تعليق `MOLD` في `proctor/proctor.golden.test.ts`: صفرُ كتلةِ القالب صار مرفوضًا. */
+const MOLD = 4250;
+const proctorPt = (w: number, rd: number) => ({ mold_soil_mass_g: MOLD + rd * (1 + w / 100), m_c: 0, m_cs: 100, m_cws: 100 + w });
 const proctorBase = {
-  method: "ASTM D698 (A)", mold_volume_cm3: 1, mold_mass_g: 0, gs: 2.7,
+  method: "ASTM D698 (A)", mold_volume_cm3: 1, mold_mass_g: MOLD, gs: 2.7,
   layers: 3, blows: 25, hammer_mass_kg: 2.495, drop_m: 0.3048, saturation_lines: [1.0],
 };
 const para = (w: number) => 1.88 - 0.005 * (w - 13.2) ** 2;
@@ -30,7 +32,7 @@ describe("Proctor hardening — impossible mass relations & minimum dataset", ()
   it("a negative-water-mass point (m_cws < m_cs) errors and is excluded from the fit", () => {
     const r = calcProctor(ProctorRawSchema.parse({
       ...proctorBase,
-      points: [...fivePoints, { mold_soil_mass_g: 1.9, m_c: 0, m_cs: 100, m_cws: 95 }],
+      points: [...fivePoints, { mold_soil_mass_g: MOLD + 1.9, m_c: 0, m_cs: 100, m_cws: 95 }],
     }));
     expect(r.gates.some((g) => g.id === "pt_5_negw" && g.severity === "error")).toBe(true);
     expect((r.summary.points as unknown[]).length).toBe(5); // bad point excluded
@@ -39,10 +41,10 @@ describe("Proctor hardening — impossible mass relations & minimum dataset", ()
 
   it("a non-positive wet-density point (mold+soil ≤ mold) errors and is excluded", () => {
     const r = calcProctor(ProctorRawSchema.parse({
-      ...proctorBase, mold_mass_g: 2,
+      ...proctorBase, mold_mass_g: MOLD,
       points: [
-        ...([9, 11, 13.2, 15, 17].map((w) => ({ mold_soil_mass_g: 2 + para(w) * (1 + w / 100), m_c: 0, m_cs: 100, m_cws: 100 + w }))),
-        { mold_soil_mass_g: 1.5, m_c: 0, m_cs: 100, m_cws: 110 }, // 1.5 < mold 2 g
+        ...([9, 11, 13.2, 15, 17].map((w) => ({ mold_soil_mass_g: MOLD + para(w) * (1 + w / 100), m_c: 0, m_cs: 100, m_cws: 100 + w }))),
+        { mold_soil_mass_g: MOLD - 1, m_c: 0, m_cs: 100, m_cws: 110 }, // ‏أقلّ من كتلة القالب ⇒ كثافة غير موجبة
       ],
     }));
     expect(r.gates.some((g) => g.id === "pt_5_rt" && g.severity === "error")).toBe(true);

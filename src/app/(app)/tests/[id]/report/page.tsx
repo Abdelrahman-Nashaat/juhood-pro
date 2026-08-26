@@ -102,6 +102,14 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
   const run = runTestCalc(test.test_key, test.raw_inputs);
   const result = run.ok ? run.result : null;
   const worksheet = hasWorksheet(test.test_key);
+  /*
+   * ‏«هل تحمل الصفحةُ الأولى كشفًا فعلًا؟» — لا «هل لهذا الفحص كشفٌ في السجلّ؟».
+   * ‏الفرق ظهر لحظةَ صار المخطَّط يرفض بروكتور بلا وزن قالب: `result` صار `null` فلم
+   * ‏يُصيَّر الكشف، بينما بقي كسرُ الملحق مشروطًا بوجود الكشف في السجلّ — فخرجت **صفحةٌ
+   * ‏أولى بيضاء** فيها العنوان والتواقيع فقط، ورسالةُ الخطأ في الصفحة الثانية.
+   * ‏مهندسٌ يفتح ورقةً فارغة لا يعرف أن ثمّة سببًا مكتوبًا بعدها.
+   */
+  const sheetOnPage1 = Boolean(result && worksheet);
 
   // ‏الحكم عند **تاريخ إجراء الفحص** لا عند اليوم — بنفس ما استقرّ عليه حكمُ معايرة
   // ‏الجهاز أعلاه. وإعادةُ طباعة ورقةٍ بعد سنة لا تنزع عنها صفةً كانت لها يوم العمل.
@@ -125,6 +133,43 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
     { title: "المهندس المراجع", ...sig(test.reviewed_by, "مهندس") },
     { title: "مدير الجودة", ...sig(test.approved_by, "مدير الجودة") },
   ];
+
+  /*
+   * ‏شريط التواقيع — موضعه يتبع وجود الكشف.
+   * ‏ورقةُ المالك تنتهي بـ«TESTED BY / CHECKED BY» عند 245.5مم من **صفحتها الأولى**، وكان
+   * ‏شريطُنا في ذيل الوثيقة بعد الملحق كلّه فيقع في الصفحة الثالثة. فحين يوجد كشفٌ يلي
+   * ‏الكشفَ مباشرة، فتكتمل الصفحة الأولى ورقةً موقَّعةً قائمةً بذاتها كورقته؛ وحين لا كشف
+   * ‏يبقى حيث كان لأن لا شيء عندئذٍ يُغلق قبله.
+   */
+  /*
+   * ‏الرمز داخل صفّ التواقيع لا في كتلةٍ بعده — وهذا موضعُ **ختمِه** على ورقته: أسفل
+   * ‏اليسار بمحاذاة «TESTED BY / CHECKED BY».
+   * ‏ولم يكن اختيارًا جماليًّا: لمّا انتقلت التواقيع إلى الصفحة الأولى بقيت كتلةُ
+   * ‏«التذييل + الرمز + نهاية التقرير» كتلةً `break-inside-avoid` بارتفاع ٤٠مم لا تجد
+   * ‏مكانًا في ذيل الملحق، **فقفزت وحدها إلى صفحةٍ ثالثة فيها ٢٢ عنصرًا كلُّها ترويسةٌ
+   * ‏وتذييل**. أي أن إصلاح الصفحة الأولى ولّد صفحةً يتيمة. وضمُّ الرمز إلى صفّ التواقيع
+   * ‏يُلغي الكتلة الطويلة أصلًا: الارتفاع نفسه يحمل الاثنين.
+   */
+  const signatureBar = (
+    <div className={`mt-5 grid gap-4 break-inside-avoid ${qr ? "grid-cols-[auto_1fr_1fr_1fr]" : "grid-cols-3"}`}>
+      {qr && (
+        <div className="text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qr} data-verify-url={certQr?.url} alt={`رمز QR للتحقّق من الشهادة ${validCert}`} width={84} height={84} />
+          {/* ‏تسميةٌ تحت الرمز: مربّعٌ أسود بلا كلمة لا يقول لمستلم الورقة ما هو. */}
+          <p className="mt-0.5 text-[9px] font-semibold text-navy">امسح للتحقّق</p>
+          <p className="font-mono text-[8px] text-muted-foreground">{validCert}</p>
+        </div>
+      )}
+      {signatories.map((sg) => (
+        <div key={sg.title} className="self-end text-center">
+          <div className="mb-1 h-8 border-b border-dashed border-navy/40" />
+          <p className="text-xs font-semibold text-navy">{sg.name}</p>
+          <p className="text-[10px] text-muted-foreground">{sg.title}</p>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div>
@@ -161,11 +206,31 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         endorsed={test.status === "approved"}
         docRef={validCert ?? sample?.code ?? req?.serial ?? null}
       >
-        {/* Title */}
-        <div className="mt-3 text-center">
-          <h1 className="font-display text-lg font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
-          {test.status !== "approved" && <p className="mt-0.5 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
-        </div>
+        {/*
+          ‏العنوان: سطرٌ واحد حين يوجد كشف، وكتلةٌ كاملة حين لا يوجد.
+          ‏ورقةُ المالك **لا تحمل عنوانًا عربيًّا فوق الإطار إطلاقًا** — شريطُ الإطار نفسه
+          ‏(«FIELD DENSITY BY SAND CONE METHOD») هو العنوان. وكنّا نطبع فوقه عنوانًا عربيًّا
+          ‏بحجم `text-lg` ثم سطرَ عميلٍ ثم فراغًا: قِيس فبدأ إطارُنا عند 52.9مم وإطارُه عند
+          ‏36.0مم — ١٧مم = ثلاثةُ صفوفٍ من الكشف، ضاعت قبل أن يبدأ.
+          ‏و`h1` يبقى `h1` وإن صغُر: ترتيبُ العناوين مقروءٌ لقارئ الشاشة ومقيسٌ في المسح.
+        */}
+        {worksheet ? (
+          <div className="mt-2 flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
+            <h1 className="font-display text-[12px] font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
+            {clientRow?.name_ar && (
+              <span><span className="text-navy/60">العميل:</span> <span className="font-medium text-navy">{clientRow.name_ar}</span></span>
+            )}
+            {req?.serial && (
+              <span dir="ltr"><span className="text-navy/60">‏رقم الطلب:</span> <bdi className="font-mono font-medium text-navy">{req.serial}</bdi></span>
+            )}
+            {test.status !== "approved" && <span className="font-semibold text-orange-600">مسودة — غير معتمد بعد</span>}
+          </div>
+        ) : (
+          <div className="mt-3 text-center">
+            <h1 className="font-display text-lg font-bold text-navy">تقرير اختبار — {TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}</h1>
+            {test.status !== "approved" && <p className="mt-0.5 text-xs font-semibold text-orange-600">مسودة — غير معتمد بعد</p>}
+          </div>
+        )}
 
         {/*
           ‏سطرٌ واحد لا شبكةَ ستّ خانات — والفرق ورقة كاملة.
@@ -176,16 +241,7 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           ‏فلم يبقَ هنا إلا ما لا يحمله الكشف: العميل ورقم الطلب. وحين لا كشفَ للفحص تعود
           ‏الشبكة كاملة — لأن لا شيء عندئذٍ يحمل تلك الحقول.
         */}
-        {worksheet ? (
-          <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
-            {clientRow?.name_ar && (
-              <span><span className="text-navy/60">العميل:</span> <span className="font-medium text-navy">{clientRow?.name_ar}</span></span>
-            )}
-            {req?.serial && (
-              <span dir="ltr"><span className="text-navy/60">‏رقم الطلب:</span> <bdi className="font-mono font-medium text-navy">{req.serial}</bdi></span>
-            )}
-          </p>
-        ) : (
+        {!worksheet && (
           <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <Meta label="العميل" value={clientRow?.name_ar} />
             <Meta label="المشروع" value={(project as { name_ar?: string } | null)?.name_ar} />
@@ -235,6 +291,23 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
           </div>
         )}
 
+        {sheetOnPage1 && signatureBar}
+
+        {/*
+          ‏**الملحق.** ورقةُ المالك صفحةٌ واحدة تحمل الكشف والملاحظات والتواقيع، ولا تحمل
+          ‏شيئًا ممّا يوجبه `ISO/IEC 17025 §7.8.2.1` (موضع الإجراء، حالة العيّنة، معايرة
+          ‏الأجهزة، نطاق الاعتماد، قاعدة القرار). فهذه لا تُحذف — تُنقل إلى صفحةٍ مُعنونة
+          ‏بعد كسرٍ صريح، فتبقى الصفحة الأولى ورقتَه كما يعرفها ويبقى المدقّق واجدًا ما
+          ‏يبحث عنه. وحين لا كشفَ للفحص لا كسرَ ولا عنوان: الوثيقة عندئذٍ متّصلة.
+        */}
+        <div className={sheetOnPage1 ? "break-before-page" : ""}>
+        {sheetOnPage1 && (
+          <p className="mb-1 border-b-2 border-navy pb-1 text-[11px] font-bold text-navy">
+            ملحق التقرير — النتائج المعتمدة وبيانات المعيار والأجهزة
+            <span className="ms-2 font-normal text-muted-foreground">ISO/IEC 17025 §7.8.2.1</span>
+          </p>
+        )}
+
         {/* Results */}
         <h2 className="mt-6 border-b border-border pb-1 font-display text-sm font-bold text-navy">
           {worksheet ? "النتائج المعتمدة" : "النتائج"}
@@ -251,7 +324,19 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
             </tbody>
           </table>
         ) : (
-          <p className="mt-3 text-sm text-muted-foreground">لا توجد نتائج محسوبة.</p>
+          /*
+            ‏السببُ يُطبع لا يُبتلَع. كانت الجملة «لا توجد نتائج محسوبة» وحدها، و`runTestCalc`
+            ‏يردّ `error` مفصَّلًا يُرمى. فمهندسٌ يفتح كشفًا فارغًا لا يعرف: أنقصت خانة؟ أخطأ
+            ‏نوع الفحص؟ عطبٌ في النظام؟ ويبقى يبحث. وهو الصنف نفسه من الصمت الذي حوّل
+            ‏عطلَ استعلامٍ إلى «الاختبار غير موجود» في أعلى هذه الصفحة.
+          */
+          <div className="mt-3 rounded border border-orange-300 bg-orange-50 p-3 text-sm leading-6 text-orange-900">
+            <p className="font-semibold">تعذّر حساب النتائج من المدخلات المحفوظة.</p>
+            <p className="mt-1">{run.ok ? "لا توجد نتائج محسوبة." : run.error}</p>
+            <p className="mt-1 text-[11px] text-orange-800/80">
+              أكمل المدخلات الناقصة من صفحة الاختبار ثم احفظ — يُعاد الحساب تلقائيًّا.
+            </p>
+          </div>
         )}
         {result?.passed != null && (
           <p className={`mt-3 inline-block rounded px-2 py-1 text-sm font-semibold ${result.passed ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
@@ -337,26 +422,23 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
         {/* ‏التواقيع والتذييل وعلامة النهاية **كتلةٌ واحدة**: أوّل إصلاحٍ ثبَّت التواقيع
             ‏وحدها، فانفصل عنها الرمزُ وعلامةُ النهاية إلى ورقةٍ رابعة فيها ٥٠٢ حرفًا
             ‏معظمُها ترويسةٌ وتذييل. ذيلُ وثيقةٍ يُقرأ معًا أو لا يُقرأ. */}
-        <div className="break-inside-avoid">
-        <div className="mt-6 grid grid-cols-3 gap-4">
-          {signatories.map((s) => (
-            <div key={s.title} className="text-center">
-              <div className="mb-1 h-8 border-b border-dashed border-navy/40" />
-              <p className="text-xs font-semibold text-navy">{s.name}</p>
-              <p className="text-[10px] text-muted-foreground">{s.title}</p>
-            </div>
-          ))}
-        </div>
+        </div>{/* ‏نهاية الملحق */}
 
+        {!sheetOnPage1 && signatureBar}
+
+        <div className="break-inside-avoid">
         {/* Footer */}
-        <div className="mt-6 flex items-end justify-between border-t border-border pt-4">
-          <div className="text-[11px] text-muted-foreground">
+        {/* ‏الفراغ هنا مقيسٌ لا مُقدَّر: كتلةُ الذيل كانت ٣٢مم والمتاحُ في ذيل الملحق
+            ‏٢٨مم، ففاضت إلى صفحةٍ ثالثة تحمل جملةً وعلامةَ نهاية وترويسةً وتذييلًا.
+            ‏أربعةُ ملّيمترات كلّفت ورقة. */}
+        <div className="mt-3 flex items-end justify-between border-t border-border pt-2">
+          <div className="text-[10px] leading-[1.35] text-muted-foreground">
             <p className="font-semibold text-gold-600">«{co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها"}»</p>
             {co.report_footer_ar && <p className="mt-0.5">{co.report_footer_ar}</p>}
             {/* ‏سطرُ التحقّق موجَّهٌ لإنسان: كان يطبع الرابط الكامل بالرمز المبهم — أربعين
                 ‏خانةً سداسية لا تُكتب بيد ولا تُقرأ بعين. المسح للكاميرا، والرقم لمن يكتب. */}
             {certToken ? (
-              <p className="mt-1 leading-5">
+              <p className="mt-0.5">
                 للتحقّق من أصالة هذا التقرير: امسح الرمز، أو أدخل رقم الشهادة على{" "}
                 <bdi dir="ltr" className="whitespace-nowrap font-mono">{verifyHomeLabel()}</bdi>
               </p>
@@ -364,21 +446,11 @@ export default async function TestReportPage({ params }: { params: Promise<{ id:
               <p className="mt-1">يصبح هذا التقرير قابلًا للتحقق العام بعد إصدار شهادة الاعتماد.</p>
             )}
           </div>
-          {qr && (
-            <div className="text-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qr} data-verify-url={certQr?.url} alt={`رمز QR للتحقّق من الشهادة ${validCert}`} width={96} height={96} />
-              {/* ‏تسميةٌ تحت الرمز: مربّعٌ أسود بلا كلمة لا يقول لمستلم الورقة ما هو.
-                  ‏صفحةُ الشهادة كانت تحملها، والكشفُ المطبوع — وهو ما يصل العميل — لا. */}
-              <p className="mt-1 text-[9px] font-semibold text-navy">امسح للتحقّق</p>
-              <p className="font-mono text-[9px] text-muted-foreground">{validCert}</p>
-            </div>
-          )}
         </div>
 
         {/* ‏نهاية صريحة — ISO 17025 §7.8.2.1(b). بلا علامةٍ لا يعرف مستلمُ ثلاثِ ورقاتٍ
             ‏أنّ رابعةً لم تُنزَع منها. */}
-        <p className="mt-6 text-center text-[10px] tracking-[0.3em] text-muted-foreground">
+        <p className="mt-2 text-center text-[9px] tracking-[0.3em] text-muted-foreground">
           — نهاية التقرير · END OF REPORT —
         </p>
         </div>

@@ -10,7 +10,8 @@
 
   python scripts/verify-final-round.py
 """
-import base64, json, os, re, sys
+import base64
+import re, json, os, re, sys
 import fitz  # PyMuPDF
 import numpy as np
 import cv2
@@ -98,7 +99,13 @@ for name in sorted(os.listdir(OUT)):
     # ‏بالمصادفة. **قِس ما تعنيه، لا ما يسهل عدّه.**
     if pages > 1 and "labels" not in name:
         signed = any(k in last_txt for k in ("مدير الجودة", "المهندس المراجع", "الفني"))
-        ended = "END OF REPORT" in last_txt or "نهاية التقرير" in last_txt
+        # ‏المطابقة على نصٍّ **مسطَّح**، لأن الكاشف كان أعمى مرّتين ولم يظهر عماه إلا حين
+        # ‏انتقلت التواقيع إلى الصفحة الأولى فبقيت العلامة وحدها تحرس الذيل:
+        #   ① `tracking-[0.3em]` يُخرِج العلامة «E N D  O F  R E P O R T» بفواصل بين الحروف.
+        #   ② استخراج العربية بصريُّ الترتيب فتخرج «التقرير نهاية» لا «نهاية التقرير».
+        # ‏كلاهما موجودٌ على الورقة ومقروءٌ بالعين، وكلاهما يفشل في مطابقةٍ حرفية.
+        flat = re.sub(r"\s+", "", last_txt)
+        ended = any(k in flat for k in ("ENDOFREPORT", "نهايةالتقرير", "التقريرنهاية"))
         if not signed and not ended:
             issues.append(f"آخر صفحة فيضٌ بلا مضمون ({len(last_txt)} حرفًا)")
         elif len(last_txt) < 700:

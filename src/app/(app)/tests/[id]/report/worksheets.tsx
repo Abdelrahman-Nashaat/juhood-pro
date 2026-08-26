@@ -7,19 +7,13 @@ import type { FieldDensityPointResult } from "@/lib/tests/field_density";
  * تُعرضان بدل جدول النتائج العام في تقرير الاختبار وتطبعان بنفس بنية الورقة.
  */
 
-const th = "border border-navy/50 bg-muted/60 p-1.5 text-start align-middle";
-const thc = "border border-navy/50 bg-muted/60 p-1.5 text-center align-middle";
-const td = "border border-navy/40 p-1.5 text-center font-mono";
-const fmtN = (v: number | string | null | undefined) => (v == null || v === "" ? "—" : String(v));
-
-function RowLabel({ en, ar }: { en: string; ar: string }) {
-  return (
-    <>
-      <span className="block text-[10px] font-bold leading-4 text-navy" dir="ltr">{en}</span>
-      <span className="block text-[10px] leading-4 text-muted-foreground">{ar}</span>
-    </>
-  );
-}
+/*
+ * ‏`th`/`thc`/`td`/`fmtN`/`RowLabel` كانت **مكرَّرةً حرفيًّا** هنا وفي `worksheet-kit.tsx`.
+ * ‏وهذا الصنف من التكرار كلّفنا من قبل: نسخةٌ من زرّ الطباعة بلا تسجيل تدقيق جعلت أكثر
+ * ‏وثائقنا تسليمًا تُطبع بلا أثر. فلو شُدَّ الصفُّ في الطقم وحده لبقي كشفا الكثافة وقرص
+ * ‏التحميل — وهما الوحيدان اللذان لهما ورقةٌ مرجعية أصلًا — على ارتفاعهما القديم.
+ */
+import { th, thc, td, fmtN, RowLabel } from "./worksheet-kit";
 
 // ─────────────────────────── الكثافة الحقلية ───────────────────────────
 
@@ -58,49 +52,56 @@ export function FieldDensityWorksheet({
   const anyCoords = points.some((p) => p.easting != null || p.northing != null || p.elevation_m != null);
   const wWindow = summary.moisture_window ?? null;
 
-  const row = (en: string, ar: string, pick: (p: FieldDensityPointResult) => number | string | null | undefined, opts?: { bold?: boolean }) => (
+  /*
+   * ‏`dp` = الخانات العشرية المطبوعة، منقولةٌ صفًّا صفًّا عن ورقة الكحيلي الصادرة فعلًا:
+   * ‏الأوزان بالجرام صحيحة، والرمل في الحفرة بخانة، وكثافة الرمل والكثافات بثلاث،
+   * ‏وحجم الحفرة بخانة، والرطوبة ونسبة الدكّ بخانة، والكثافة القصوى بخانتين.
+   * ‏(ورقتُه نفسها تتذبذب: «2022» ثم «1928.0» في الصفّ الواحد — وهو تذبذبُ Excel لا
+   * ‏قاعدةَ مختبر. فالثبات هنا تحسينٌ عليها لا خروجٌ عنها.)
+   */
+  const row = (en: string, ar: string, pick: (p: FieldDensityPointResult) => number | string | null | undefined, opts?: { bold?: boolean; dp?: number }) => (
     <tr>
       <th scope="row" className={th}><RowLabel en={en} ar={ar} /></th>
       {points.map((p, i) => (
-        <td key={i} className={`${td} ${opts?.bold ? "font-bold text-navy" : ""}`} dir="ltr">{fmtN(pick(p))}</td>
+        <td key={i} className={`${td} ${opts?.bold ? "font-bold text-navy" : ""}`} dir="ltr">{fmtN(pick(p), opts?.dp)}</td>
       ))}
     </tr>
   );
 
   return (
-    <div className="mt-5">
-      <div className="border-2 border-navy">
-        <p className="border-b-2 border-navy bg-navy p-1.5 text-center text-sm font-bold text-white" dir="ltr">
+    <div className="mt-3">
+      <div className="border-2 border-navy" dir="ltr">
+        <p className="border-b-2 border-navy bg-navy py-1 text-center text-[13px] font-bold text-white" dir="ltr">
           FIELD DENSITY BY SAND CONE METHOD
         </p>
-        <p className="border-b border-navy/50 p-1 text-center text-[11px] font-semibold text-navy" dir="ltr">
+        <p className="border-b border-navy/50 py-0.5 text-center text-[10px] font-semibold text-navy" dir="ltr">
           {sandCone ? "ASTM D 1556" : "ASTM D 6938 (Nuclear)"}
         </p>
-        <table className="w-full border-collapse text-[11px]">
+        <table className="w-full border-collapse text-[10px]">
           <tbody>
             <tr>
               <th className={`${th} w-[22%]`}><RowLabel en="PROJECT" ar="المشروع / العميل" /></th>
-              <td className="border border-navy/40 p-1.5 text-center font-semibold" colSpan={Math.max(points.length - 1, 1)}>{projectName ?? clientName ?? "—"}</td>
-              <td className="border border-navy/40 p-1.5 text-center text-[10px]">
+              <td className="border border-navy/40 px-1.5 py-px text-center font-semibold" colSpan={Math.max(points.length - 1, 1)}>{projectName ?? clientName ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center text-[10px]">
                 <span className="block font-bold" dir="ltr">DATE TESTED</span>
                 <span dir="ltr">{performedDate ?? "—"}</span>
               </td>
             </tr>
             <tr>
               <th className={th}><RowLabel en="LOCATION" ar="الموقع" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" colSpan={Math.max(points.length - 1, 1)}>{summary.location ?? "—"}</td>
-              <td className="border border-navy/40 p-1.5 text-center text-[10px]">
+              <td className="border border-navy/40 px-1.5 py-px text-center" colSpan={Math.max(points.length - 1, 1)}>{summary.location ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center text-[10px]">
                 <span className="block font-bold" dir="ltr">SAMPLE</span>
                 <span dir="ltr">{sampleCode ?? points.map((p) => p.point_no).join(",")}</span>
               </td>
             </tr>
             <tr>
               <th className={th}><RowLabel en="DESCRIPTION" ar="وصف العمل" /></th>
-              <td className="border border-navy/40 p-1.5 text-center font-semibold" colSpan={points.length}>{summary.description ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center font-semibold" colSpan={points.length}>{summary.description ?? "—"}</td>
             </tr>
           </tbody>
         </table>
-        <table className="w-full border-collapse text-[11px]">
+        <table className="w-full border-collapse text-[10px]">
           <thead>
             <tr>
               <th className={`${th} w-[28%]`}><RowLabel en="TEST NO." ar="رقم النقطة" /></th>
@@ -121,30 +122,30 @@ export function FieldDensityWorksheet({
             )}
             {sandCone ? (
               <>
-                {row("WET SOIL WT. (GM)", "وزن التربة الرطبة", (p) => p.wet_soil_g)}
-                {row("JAR + CONE BEFORE TEST (GM)", "الوعاء والمخروط قبل", (p) => p.jar_cone_before_g)}
-                {row("JAR + CONE AFTER TEST (GM)", "الوعاء والمخروط بعد", (p) => p.jar_cone_after_g)}
-                {row("SAND IN CONE + HOLE (GM)", "رمل المخروط والحفرة", (p) => p.sand_cone_hole_g)}
-                {row("SAND IN CONE + PLATE (GM)", "رمل المخروط والقاعدة", (p) => p.cone_plate_sand_g)}
-                {row("SAND IN HOLE (GM)", "الرمل في الحفرة", (p) => p.sand_in_hole_g)}
-                {row("SAND BULK DENSITY (GM/CM3)", "كثافة الرمل المعايرة", (p) => p.sand_density_g_cm3)}
-                {row("TEST HOLE VOLUME (CM3)", "حجم الحفرة", (p) => p.volume_cm3)}
-                {row("FILL WET DENSITY (GM/CM3)", "الكثافة الرطبة", (p) => p.wet_density)}
+                {row("WET SOIL WT. (GM)", "وزن التربة الرطبة", (p) => p.wet_soil_g, { dp: 0 })}
+                {row("JAR + CONE BEFORE TEST (GM)", "الوعاء والمخروط قبل", (p) => p.jar_cone_before_g, { dp: 0 })}
+                {row("JAR + CONE AFTER TEST (GM)", "الوعاء والمخروط بعد", (p) => p.jar_cone_after_g, { dp: 0 })}
+                {row("SAND IN CONE + HOLE (GM)", "رمل المخروط والحفرة", (p) => p.sand_cone_hole_g, { dp: 0 })}
+                {row("SAND IN CONE + PLATE (GM)", "رمل المخروط والقاعدة", (p) => p.cone_plate_sand_g, { dp: 0 })}
+                {row("SAND IN HOLE (GM)", "الرمل في الحفرة", (p) => p.sand_in_hole_g, { dp: 1 })}
+                {row("SAND BULK DENSITY (GM/CM3)", "كثافة الرمل المعايرة", (p) => p.sand_density_g_cm3, { dp: 3 })}
+                {row("TEST HOLE VOLUME (CM3)", "حجم الحفرة", (p) => p.volume_cm3, { dp: 1 })}
+                {row("FILL WET DENSITY (GM/CM3)", "الكثافة الرطبة", (p) => p.wet_density, { dp: 3 })}
               </>
             ) : (
-              row("WET DENSITY (GM/CM3)", "الكثافة الرطبة المقيسة", (p) => p.wet_density)
+              row("WET DENSITY (GM/CM3)", "الكثافة الرطبة المقيسة", (p) => p.wet_density, { dp: 3 })
             )}
             {anyCans && (
               <>
                 {row("CAN NO.", "رقم العلبة", (p) => p.can_no)}
-                {row("WET SOIL + CAN (GM)", "تربة رطبة + علبة", (p) => p.wet_soil_can_g)}
-                {row("DRY SOIL + CAN (GM)", "تربة جافة + علبة", (p) => p.dry_soil_can_g)}
-                {row("CAN WEIGHT (GM)", "وزن العلبة", (p) => p.can_g)}
+                {row("WET SOIL + CAN (GM)", "تربة رطبة + علبة", (p) => p.wet_soil_can_g, { dp: 1 })}
+                {row("DRY SOIL + CAN (GM)", "تربة جافة + علبة", (p) => p.dry_soil_can_g, { dp: 1 })}
+                {row("CAN WEIGHT (GM)", "وزن العلبة", (p) => p.can_g, { dp: 1 })}
               </>
             )}
-            {row("WATER CONTENT (%)", "نسبة الرطوبة", (p) => p.w_percent)}
-            {row("FILL DRY DENSITY (GM/CM3)", "الكثافة الجافة", (p) => p.dry_density, { bold: true })}
-            {row("MAX. DRY DENSITY (GM/CM3)", "الكثافة الجافة القصوى", () => summary.mdd_ref ?? null)}
+            {row("WATER CONTENT (%)", "نسبة الرطوبة", (p) => p.w_percent, { dp: 1 })}
+            {row("FILL DRY DENSITY (GM/CM3)", "الكثافة الجافة", (p) => p.dry_density, { bold: true, dp: 3 })}
+            {row("MAX. DRY DENSITY (GM/CM3)", "الكثافة الجافة القصوى", () => summary.mdd_ref ?? null, { dp: 2 })}
             {wWindow && (
               <tr>
                 <th scope="row" className={th}>
@@ -152,7 +153,7 @@ export function FieldDensityWorksheet({
                 </th>
                 {points.map((p, i) => (
                   <td key={i} className={`${td} font-semibold ${p.w_passed == null ? "text-navy" : p.w_passed ? "text-green-700" : "text-red-700"}`} dir="ltr">
-                    {p.w_dev == null ? "—" : `${p.w_dev > 0 ? "+" : ""}${fmtN(p.w_dev)}`}
+                    {p.w_dev == null ? "—" : `${p.w_dev > 0 ? "+" : ""}${fmtN(p.w_dev, 1)}`}
                     {p.w_passed == null ? "" : p.w_passed ? " ✓" : " ✗"}
                   </td>
                 ))}
@@ -162,7 +163,7 @@ export function FieldDensityWorksheet({
               <th scope="row" className={th}><RowLabel en="PERCENT COMPACTION (%)" ar="نسبة الدك" /></th>
               {points.map((p, i) => (
                 <td key={i} className={`${td} font-bold ${p.passed == null ? "text-navy" : p.passed ? "text-green-700" : "text-red-700"}`} dir="ltr">
-                  {fmtN(p.rc)}{p.passed == null ? "" : p.passed ? " ✓" : " ✗"}
+                  {fmtN(p.rc, 1)}{p.passed == null ? "" : p.passed ? " ✓" : " ✗"}
                 </td>
               ))}
             </tr>
@@ -174,17 +175,17 @@ export function FieldDensityWorksheet({
           المرجعية (أعلنت 2.2 وحسبت على 1.80). ويُذكر مصدر الرقم صراحةً لأن نسبة الدك كلها
           معلّقة عليه.
         */}
-        <div className="border-t-2 border-navy p-2 text-[11px]">
+        <div className="border-t-2 border-navy px-2 py-1 text-[10px]">
           <p className="font-bold text-navy" dir="ltr">{summary.proctor_method ?? "PROCTOR REFERENCE"}</p>
           <div className="mt-1 grid grid-cols-2 gap-2">
-            <p dir="ltr"><span className="font-semibold">MAXIMUM DRY DENSITY (GM/CM3)</span> = {fmtN(summary.mdd_ref)}</p>
-            <p dir="ltr"><span className="font-semibold">MOISTURE CONTENT AT OPTIMUM (%)</span> = {fmtN(summary.omc_ref)}</p>
+            <p dir="ltr"><span className="font-semibold">MAXIMUM DRY DENSITY (GM/CM3)</span> = {fmtN(summary.mdd_ref, 2)}</p>
+            <p dir="ltr"><span className="font-semibold">MOISTURE CONTENT AT OPTIMUM (%)</span> = {fmtN(summary.omc_ref, 1)}</p>
           </div>
           {/* ‏المدى المسموح مطبوعًا لا مضمرًا: §7.8.6.2 يوجب ذكر المواصفة التي استُوفيت. */}
           {wWindow && (
             <div className="mt-1">
               <p dir="ltr" className="text-[10px] text-navy">
-                <span className="font-semibold">SPECIFIED MOISTURE RANGE</span> = {fmtN(wWindow[0])}–{fmtN(wWindow[1])} % (OMC ±{summary.moisture_tolerance}%) — SAES-A-114 §6.3.2.7
+                <span className="font-semibold">SPECIFIED MOISTURE RANGE</span> = {fmtN(wWindow[0], 1)}–{fmtN(wWindow[1], 1)} % (OMC ±{summary.moisture_tolerance}%) — SAES-A-114 §6.3.2.7
               </p>
             </div>
           )}
@@ -197,7 +198,7 @@ export function FieldDensityWorksheet({
           )}
         </div>
         {/* الملاحظات وحكم المطابقة */}
-        <div className="border-t border-navy/50 p-2 text-[11px] leading-5">
+        <div className="border-t border-navy/50 px-2 py-1 text-[10px] leading-[1.35]">
           <p className="font-bold text-navy">Remarks / الملاحظات:</p>
           {summary.required_rc != null && (
             <p dir="ltr">Specified Minimum Compaction % = {summary.required_rc} <span className="text-muted-foreground">(Project Specifications)</span></p>
@@ -334,36 +335,36 @@ export function PlateLoadWorksheet({
   const footing = summary.footing_results ?? [];
 
   return (
-    <div className="mt-5">
-      <div className="border-2 border-navy">
-        <p className="border-b-2 border-navy bg-navy p-1.5 text-center text-sm font-bold text-white" dir="ltr">
+    <div className="mt-3">
+      <div className="border-2 border-navy" dir="ltr">
+        <p className="border-b-2 border-navy bg-navy py-1 text-center text-[13px] font-bold text-white" dir="ltr">
           PLATE LOAD TEST (ASTM D-1196, BS 1377 PART 9)
         </p>
-        <table className="w-full border-collapse text-[11px]">
+        <table className="w-full border-collapse text-[10px]">
           <tbody>
             <tr>
               <th className={`${th} w-[18%]`}><RowLabel en="Client Name" ar="العميل" /></th>
-              <td className="border border-navy/40 p-1.5 text-center font-semibold">{clientName ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center font-semibold">{clientName ?? "—"}</td>
               <th className={`${th} w-[18%]`}><RowLabel en="PLT No." ar="رقم الاختبار" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{testNo ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{testNo ?? "—"}</td>
             </tr>
             <tr>
               <th className={th}><RowLabel en="LOCATION" ar="الموقع" /></th>
-              <td className="border border-navy/40 p-1.5 text-center">{summary.location ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center">{summary.location ?? "—"}</td>
               <th className={th}><RowLabel en="Testing Date" ar="تاريخ الاختبار" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{performedDate ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{performedDate ?? "—"}</td>
             </tr>
             <tr>
               <th className={th}><RowLabel en="Point" ar="النقطة" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{summary.point_no ?? "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{summary.point_no ?? "—"}</td>
               <th className={th}><RowLabel en="Easting / Northing" ar="الإحداثيات" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{summary.easting || summary.northing ? `${summary.easting ?? "—"} / ${summary.northing ?? "—"}` : "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{summary.easting || summary.northing ? `${summary.easting ?? "—"} / ${summary.northing ?? "—"}` : "—"}</td>
             </tr>
             <tr>
               <th className={th}><RowLabel en="Plate Diameter" ar="قطر اللوحة" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{plateCm != null ? `${plateCm} cm` : "—"}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{plateCm != null ? `${plateCm} cm` : "—"}</td>
               <th className={th}><RowLabel en="Correction Factor for Jack Pressure" ar="معامل تصحيح الجاك" /></th>
-              <td className="border border-navy/40 p-1.5 text-center" dir="ltr">{fmtN(summary.jack_correction_kn)}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{fmtN(summary.jack_correction_kn)}</td>
             </tr>
           </tbody>
         </table>
