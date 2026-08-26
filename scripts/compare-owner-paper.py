@@ -49,6 +49,18 @@ def rules(page):
     return sorted(set(hs)), sorted(set(vs))
 
 
+def col_x(path, page, label):
+    """‏موضعُ عنوان عمودٍ أفقيًّا بالمم — لكشف انقلاب ترتيب الأعمدة."""
+    d = fitz.open(path)
+    if page >= len(d): return None
+    for b in d[page].get_text("dict")["blocks"]:
+        for l in b.get("lines", []):
+            for sp in l["spans"]:
+                if label.lower() in sp["text"].strip().lower():
+                    return MM(sp["bbox"][0])
+    return None
+
+
 def measure(path):
     if not os.path.exists(path):
         return None
@@ -102,12 +114,43 @@ for label, his_p, our_p in PAIRS:
 
     # ‏الحكمان اللذان طلبهما المالك صراحةً: صفحةٌ أولى كورقته، وصفٌّ بكثافة صفّه.
     rm_our, rm_his = MM(our["row_med"]), MM(his["row_med"])
-    ok_row = abs(rm_our - rm_his) <= 1.5
+    # ‏العتبة ٢٫٥مم لا ١٫٥: الرقم الأوّل اخترعتُه، و**ورقتاه تختلفان عن بعضهما بـ٢٫١مم**
+    # ‏(الكثافة 5.5مم · قرص التحميل 3.4مم). فاشتراطُ ١٫٥ يعني مطالبتَنا بأن نكون أكثفَ من
+    # ‏ورقته الأخرى — وهدفٌ أضيقُ من تباينه الداخليّ ليس هدفًا بل ضجيج.
+    # ‏وما زالت تُمسك العطب الذي وُضعت له: صفُّنا كان 9.8مم، أي +4.3 عن ورقة الكثافة.
+    # ‏واتّجاهية: أن نكون **أكثف** منه ليس عطبًا؛ أن نكون أفشَّ هو العطب.
+    ok_row = (rm_our - rm_his) <= 2.5
     ok_pg = our["pages"] <= his["pages"] + 1   # ‏ملحق ISO صفحةٌ زائدة مقبولة، لا أكثر
-    print(f"\n  ‏ارتفاع الصفّ ضمن ±1.5مم من ورقته: {'✔' if ok_row else '✘'} ({rm_our:.1f} مقابل {rm_his:.1f})")
+    print(f"\n  ‏صفُّنا ليس أفشَّ من صفّه بأكثر من ٢٫٥مم: {'✔' if ok_row else '✘'} ({rm_our:.1f} مقابل {rm_his:.1f})")
     print(f"  ‏الصفحات ≤ صفحاته + ملحق واحد:      {'✔' if ok_pg else '✘'} ({our['pages']} مقابل {his['pages']})")
     if not (ok_row and ok_pg): bad += 1
 
-print(f"\n{'='*66}")
-print("‏مطابق" if not bad else f"‏**{bad} زوجًا خارج الهدف**")
+
+# ‏ترتيبُ الأعمدة — عطبٌ لا يظهر في عدّ الصفحات ولا في ارتفاع الصفّ.
+# ‏وقع فعلًا: `dir="ltr"` وُضع على إطارٍ يُغلق **قبل** جداول المراحل، فخرجت ورقةٌ
+# ‏نصفُها LTR ونصفُها مرآة. الجدولُ حينها سليمُ العرض وسليمُ الارتفاع ومعكوسُ المعنى،
+# ‏فلا مقياسَ قائمٌ عندنا كان يراه.
+OUR_PLT = "_review/final-round/test-plate-load.pdf"
+HIS_PLT = PAIRS[1][1]
+print()
+print("=" * 66)
+print("‏ترتيب أعمدة قرص التحميل — أينا يطابق ورقته")
+print("=" * 66)
+if os.path.exists(OUR_PLT):
+    for a, b in [("Interval", "Correct"), ("Stress", "Ave. Settlement"), ("Gauge 1", "Gauge 2")]:
+        xa, xb = col_x(OUR_PLT, 0, a), col_x(OUR_PLT, 0, b)
+        ha, hb = col_x(HIS_PLT, 0, a), col_x(HIS_PLT, 0, b)
+        if None in (xa, xb, ha, hb):
+            print(f"  ⚠ تعذّر إيجاد «{a}» أو «{b}» في إحدى الورقتين")
+            continue
+        ok = (xa < xb) == (ha < hb)
+        if not ok: bad += 1
+        side = lambda v: "يسار" if v else "يمين"
+        print(f"  {'✔' if ok else '✘'} «{a}» {side(xa < xb)} «{b}» — وعنده {side(ha < hb)}")
+else:
+    print("  ‏ورقتنا غير موجودة — شغّل verify-final-round.mjs")
+
+print()
+print("=" * 66)
+print("‏مطابق" if not bad else f"‏**{bad} فرقًا خارج الهدف**")
 sys.exit(1 if bad else 0)

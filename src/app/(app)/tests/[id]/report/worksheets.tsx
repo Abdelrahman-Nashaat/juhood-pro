@@ -335,8 +335,15 @@ export function PlateLoadWorksheet({
   const footing = summary.footing_results ?? [];
 
   return (
-    <div className="mt-3">
-      <div className="border-2 border-navy" dir="ltr">
+    /*
+      ‏`dir="ltr"` على **الغلاف** لا على الإطار: إطارُ هذا الكشف يُغلق بعد كتلة الترويسة،
+      ‏وجداولُ المراحل وملخّصُ النتائج وكتلُ الملاحظات كلُّها بعده. فلمّا وُضع الاتّجاه على
+      ‏الإطار وحده خرجت ورقةٌ نصفُها LTR ونصفُها RTL: الترويسة تُقرأ يسارًا←يمينًا وجدولُ
+      ‏التحميل مرآةً — «Corrected Force» عند 16مم و«Interval» عند 178مم، أي ترتيبُ ورقته
+      ‏معكوسًا حرفًا بحرف. قِيس بـ`compare-owner-paper.py` لا بالنظر.
+    */
+    <div className="mt-3" dir="ltr">
+      <div className="border-2 border-navy">
         <p className="border-b-2 border-navy bg-navy py-1 text-center text-[13px] font-bold text-white" dir="ltr">
           PLATE LOAD TEST (ASTM D-1196, BS 1377 PART 9)
         </p>

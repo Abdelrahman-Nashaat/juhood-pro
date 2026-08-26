@@ -27,7 +27,9 @@ import type { ReactNode } from "react";
  */
 export const th = "border border-navy/50 bg-muted/60 px-1.5 py-px text-start align-middle";
 export const thc = "border border-navy/50 bg-muted/60 px-1.5 py-px text-center align-middle";
-export const td = "border border-navy/40 px-1.5 py-px text-center font-mono";
+/* ‏`leading-[1.15]`: خليّةُ القيمة سطرٌ واحد، و`leading-normal` (1.5) يضيف نصفَ سطرٍ
+   ‏فارغٍ تحتها. عند القياس كان صفُّ قرص التحميل 5.0مم وصفُّه 3.4مم — والفرقُ هذا. */
+export const td = "border border-navy/40 px-1.5 py-px text-center font-mono leading-[1.15]";
 /**
  * ‏خاناتٌ عشرية مستنتَجة من **وحدة** التسمية حين لا تُصرَّح.
  * ‏البديل كان ضبط `dp` على نحو مئة صفٍّ في تسعة كشوف يدويًّا — وصفٌّ واحد يُنسى يعيد
