@@ -42,7 +42,8 @@ export function dpFromLabel(en: string): number | undefined {
   if (/\(%\)/.test(en)) return 1;           // ‏نسب — ورقته: 4.0 و96.6
   if (/\(GM\)/i.test(en)) return 1;         // ‏أوزان علب الرطوبة — ورقته: 129.6
   if (/\(MM\)/i.test(en)) return 2;         // ‏هبوط قرص التحميل
-  if (/\(KN\)|\(KN\/M2\)|\(KPA\)|\(MPA\)/i.test(en)) return 1;
+  // ‏«m²» بحرفٍ مرفوع: «KN/M2» لم يكن يطابق «kN/m²» أبدًا — قاعدةٌ لا تُطلق.
+  if (/\(KN\)|\(KN\/M[2²]\)|\(KPA\)|\(MPA\)/i.test(en)) return 1;
   return undefined;
 }
 

@@ -22,13 +22,15 @@ except ImportError:
 MM = lambda v: v * 25.4 / 72
 
 # ‏الزوجان الوحيدان اللذان لنا فيهما مرجعٌ أوّليّ: ورقتا المالك الصادرتان فعلًا.
+# ‏العنصر الرابع: محورُ الكمّية — «row» حين يكون الصفُّ كمّيةً والعمودُ نقطةَ فحص،
+# ‏و«col» حين يكون العمودُ كمّيةً والصفُّ مرحلةً. يُصرَّح لأنه خاصّةُ الورقة لا استنتاج.
 PAIRS = [
     ("الكثافة الحقلية",
      "_spec_source/real_reports/2026-07-13_field-density_3rd-layer_alkuhaili.pdf",
-     "_review/final-round/test-field-density.pdf"),
+     "_review/final-round/test-field-density.pdf", "row"),
     ("قرص التحميل",
      "_spec_source/real_reports/2026-07-13_plate-load_JHDPRO-26-7-004_alamri.pdf",
-     "_review/final-round/test-plate-load.pdf"),
+     "_review/final-round/test-plate-load.pdf", "col"),
 ]
 
 
@@ -59,6 +61,41 @@ def col_x(path, page, label):
                 if label.lower() in sp["text"].strip().lower():
                     return MM(sp["bbox"][0])
     return None
+
+
+def mixed_decimal_groups(path, axis):
+    """‏مجموعةٌ تخلط عددَ خاناتها العشرية — «97» بجوار «96.8» بجوار «4».
+
+    ‏هذا هو صنفُ العطب الذي سمّاه المالك «طفوليًّا»، ولا يظهر في عدّ صفحاتٍ ولا ارتفاع صفّ.
+
+    ‏و`axis` **مُصرَّح لا مُستنتَج**، وهذا ما أخطأتُ فيه أوّلَ مرّة: جمعتُ بالعمود لكلتا
+    ‏الورقتين فأدنتُ كشفَ الكثافة بأربعة «عيوب» وهو سليم — فيه **الصفُّ** هو الكمّية
+    ‏(«وزن التربة الرطبة» عبر ثلاث نقاط) والعمودُ نقطةُ فحصٍ تحمل كمّياتٍ شتّى. أمّا قرص
+    ‏التحميل فمعكوسٌ: العمودُ كمّية والصفُّ مرحلة. مقياسٌ يُدين السليم أسوأ من لا مقياس.
+
+    ‏والحكم على **اتّساقنا الداخليّ** لا على مطابقة ورقته: ورقتُه تخلط («2022» ثم
+    ‏«1928.0» في الصفّ الواحد) لأنها Excel، فمطابقتُها هنا ليست هدفًا.
+    """
+    import re as _re
+    d = fitz.open(path)
+    out = []
+    for pno, pg in enumerate(d):
+        groups = {}
+        for b in pg.get_text("dict")["blocks"]:
+            for l in b.get("lines", []):
+                for sp in l["spans"]:
+                    t = sp["text"].strip()
+                    if not _re.fullmatch(r"-?\d+(\.\d+)?", t): continue
+                    key = round(sp["bbox"][1] / 4) if axis == "row" else round(sp["bbox"][0] / 6)
+                    groups.setdefault(key, []).append(t)
+        for key, vals in groups.items():
+            if len(vals) < 3: continue
+            dps = {len(v.split(".")[1]) if "." in v else 0 for v in vals}
+            if len(dps) > 1:
+                pos = MM(key * (4 if axis == "row" else 6))
+                out.append((pno + 1, pos, sorted(dps), vals[:6]))
+    d.close()
+    return out
 
 
 def measure(path):
@@ -92,7 +129,7 @@ def fmt(v, unit="", nd=1):
 TARGETS = []  # (‏اسم, ‏قيمتنا, ‏قيمته, ‏تفاوت مقبول)
 bad = 0
 
-for label, his_p, our_p in PAIRS:
+for label, his_p, our_p, _axis in PAIRS:
     his, our = measure(his_p), measure(our_p)
     print(f"\n{'='*66}\n‏{label}\n{'='*66}")
     if not his: print(f"  ‏ورقته غير موجودة: {his_p}"); continue
@@ -153,4 +190,25 @@ else:
 print()
 print("=" * 66)
 print("‏مطابق" if not bad else f"‏**{bad} فرقًا خارج الهدف**")
+
+print()
+print("=" * 66)
+print("‏اتّساق الخانات العشرية داخل الكمّية الواحدة")
+print("=" * 66)
+for label, his_p, our_p, _axis in PAIRS:
+    if not os.path.exists(our_p):
+        print(f"  ⚠ {label}: ورقتنا غير موجودة"); continue
+    mine = mixed_decimal_groups(our_p, _axis)
+    his = mixed_decimal_groups(his_p, _axis) if os.path.exists(his_p) else []
+    if mine:
+        bad += 1
+        print(f"  ✘ {label}: {len(mine)} مجموعةً تخلط خاناتها")
+        for pno, x, dps, sample in mine[:4]:
+            print(f"      ص{pno} · عند {x:.0f}مم · خانات {dps} · مثال {sample}")
+    else:
+        print(f"  ✔ {label}: كل كمّيةٍ ثابتةُ الخانات")
+    # ‏ورقتُه للعلم لا للحكم: تباينُها معلومٌ وسببُه Excel.
+    if his:
+        print(f"      (‏للعلم: ورقته تخلط في {len(his)} مجموعة — تباينُ Excel، ليس هدفًا نطابقه)")
+
 sys.exit(1 if bad else 0)

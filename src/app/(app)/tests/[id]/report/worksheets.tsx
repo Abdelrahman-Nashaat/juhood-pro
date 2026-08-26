@@ -265,6 +265,14 @@ function gaugeCountOf(summary: PlateLoadSummary): number {
   return Math.max(declared, fromDetail, 1);
 }
 
+/*
+ * ‏الخانات العشرية هنا **مصرَّحة** لا مستنتَجة: `dpFromLabel` يعمل داخل `ColumnSheet`
+ * ‏و`KeyValueSheet` وحدهما، وهذا الجدول يبني خلاياه بيده — فبقي يطبع «3.8» و«8.5»
+ * ‏بينما ورقة العمري تطبع «3.80» و«8.50». أُصلح العيبُ على ورقةٍ وبقي على أختها،
+ * ‏وهي المرفق الرابع في رسالة م. حمزة.
+ * ‏والقيم منقولة عنها: الضغط والحمل والإجهاد بخانة، والعدّادات والهبوط والقوّة
+ * ‏المصحّحة بخانتين.
+ */
 function PltStageBlocks({ detail, gaugeN, title }: { detail: PltStageDetail[]; gaugeN: number; title: string }) {
   if (!detail.length) return null;
   const cols = 3 + gaugeN + 1; // interval + pressure/load/stress columns are merged in the header row per stage
@@ -297,18 +305,18 @@ function PltStageBlocks({ detail, gaugeN, title }: { detail: PltStageDetail[]; g
               <td className={td} dir="ltr">{iv ? (iv.t_label ?? iv.t_min) : "—"}</td>
               {ri === 0 && (
                 <>
-                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.pressure_mpa)}</td>
-                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.load_kN)}</td>
-                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.q)}</td>
+                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.pressure_mpa, 1)}</td>
+                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.load_kN, 1)}</td>
+                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.q, 1)}</td>
                 </>
               )}
               {Array.from({ length: gaugeN }, (_, gi) => (
-                <td key={gi} className={td} dir="ltr">{fmtN(iv ? iv.gauges?.[gi] : st.gauges?.[gi] ?? (gaugeN === 1 ? st.s : null))}</td>
+                <td key={gi} className={td} dir="ltr">{fmtN(iv ? iv.gauges?.[gi] : st.gauges?.[gi] ?? (gaugeN === 1 ? st.s : null), 2)}</td>
               ))}
               {ri === 0 && (
                 <>
-                  <td className={`${td} font-bold text-navy`} dir="ltr" rowSpan={rows.length}>{fmtN(st.s)}</td>
-                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.corrected_kN)}</td>
+                  <td className={`${td} font-bold text-navy`} dir="ltr" rowSpan={rows.length}>{fmtN(st.s, 2)}</td>
+                  <td className={td} dir="ltr" rowSpan={rows.length}>{fmtN(st.corrected_kN, 2)}</td>
                 </>
               )}
             </tr>
@@ -371,7 +379,7 @@ export function PlateLoadWorksheet({
               <th className={th}><RowLabel en="Plate Diameter" ar="قطر اللوحة" /></th>
               <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{plateCm != null ? `${plateCm} cm` : "—"}</td>
               <th className={th}><RowLabel en="Correction Factor for Jack Pressure" ar="معامل تصحيح الجاك" /></th>
-              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{fmtN(summary.jack_correction_kn)}</td>
+              <td className="border border-navy/40 px-1.5 py-px text-center" dir="ltr">{fmtN(summary.jack_correction_kn, 2)}</td>
             </tr>
           </tbody>
         </table>
@@ -402,17 +410,17 @@ export function PlateLoadWorksheet({
           </tr>
           {detail.map((st, i) => (
             <tr key={`l${i}`}>
-              <td className={td} dir="ltr">{fmtN(st.load_kN)}</td>
-              <td className={td} dir="ltr">{fmtN(st.q)}</td>
-              <td className={td} dir="ltr">{fmtN(st.s)}</td>
+              <td className={td} dir="ltr">{fmtN(st.load_kN, 1)}</td>
+              <td className={td} dir="ltr">{fmtN(st.q, 1)}</td>
+              <td className={td} dir="ltr">{fmtN(st.s, 2)}</td>
             </tr>
           ))}
           {unload.map((st, i) => (
             <tr key={`u${i}`}>
               {i === 0 && <th className={`${th} text-center`} rowSpan={unload.length}><span className="text-[10px] font-bold text-red-700" dir="ltr">Unloading</span></th>}
-              <td className={td} dir="ltr">{fmtN(st.load_kN)}</td>
-              <td className={td} dir="ltr">{fmtN(st.q)}</td>
-              <td className={td} dir="ltr">{fmtN(st.s)}</td>
+              <td className={td} dir="ltr">{fmtN(st.load_kN, 1)}</td>
+              <td className={td} dir="ltr">{fmtN(st.q, 1)}</td>
+              <td className={td} dir="ltr">{fmtN(st.s, 2)}</td>
             </tr>
           ))}
         </tbody>
@@ -458,11 +466,11 @@ export function PlateLoadWorksheet({
             <tbody>
               {footing.map((f, i) => (
                 <tr key={i}>
-                  <td className={td} dir="ltr">{fmtN(f.bearing_kg_cm2)}</td>
+                  <td className={td} dir="ltr">{fmtN(f.bearing_kg_cm2, 2)}</td>
                   <td className={td} dir="ltr">{FOOTING_TYPE_EN[f.footing_type] ?? f.footing_type} — {FOOTING_TYPE_AR[f.footing_type] ?? ""}</td>
-                  <td className={td} dir="ltr">{fmtN(f.s1_mm)}{f.s1_source === "manual" ? " *" : ""}</td>
-                  <td className={`${td} font-bold`} dir="ltr">{fmtN(f.settlement_mm)}</td>
-                  <td className={td} dir="ltr">{fmtN(f.allowable_mm)}</td>
+                  <td className={td} dir="ltr">{fmtN(f.s1_mm, 2)}{f.s1_source === "manual" ? " *" : ""}</td>
+                  <td className={`${td} font-bold`} dir="ltr">{fmtN(f.settlement_mm, 2)}</td>
+                  <td className={td} dir="ltr">{fmtN(f.allowable_mm, 2)}</td>
                   <td className={`${td} font-bold ${f.safe == null ? "" : f.safe ? "text-green-700" : "text-red-700"}`} dir="ltr">
                     {f.safe == null ? "—" : f.safe ? "Safe — آمن" : "Unsafe — غير آمن"}
                   </td>
