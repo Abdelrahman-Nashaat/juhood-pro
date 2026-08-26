@@ -18,7 +18,7 @@
 
 1. `_review/comparison/side-by-side-field-density.png` — **ورقته بجانب ورقتنا**، الكثافة الحقلية
 2. `_review/comparison/side-by-side-plate-load.png` — نفس المقارنة، قرص التحميل
-3. `_review/comparison/ours-field-density.pdf` — الكشف كاملًا (٣ صفحات) ليمسح الرمز ويطبع
+3. `_review/comparison/ours-field-density.pdf` — الكشف كاملًا (صفحتان: الكشف كورقتكم + ملحق المعيار) ليمسح الرمز ويطبع
 4. `_review/comparison/ours-plate-load.pdf` — كشف قرص التحميل كاملًا (٤ صفحات)
 
 **الصورتان أوّلًا بقصد:** مشغولٌ نادر الردّ يفتح صورة ولا يفتح PDF. والصورة تقول الرسالة
