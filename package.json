@@ -19,7 +19,9 @@
     "staging:build": "node scripts/with-staging.mjs npx next build",
     "staging:server": "node scripts/with-staging.mjs npx next start -p 3200",
     "e2e:staging": "npm run staging:build && node scripts/with-staging.mjs npx playwright test",
-    "gate:integration": "node scripts/with-staging.mjs node scripts/verify-tests.mjs && node scripts/with-staging.mjs node scripts/verify-reports.mjs"
+    "gate:integration": "node scripts/with-staging.mjs node scripts/verify-tests.mjs && node scripts/with-staging.mjs node scripts/verify-reports.mjs",
+    "cross-check": "npx tsx scripts/cross-check-external/run.mts",
+    "cross-check:excel": "npx tsx scripts/cross-check-excel/run.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -87,5 +89,8 @@
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^4.1.9"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

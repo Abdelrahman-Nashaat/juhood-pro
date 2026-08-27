@@ -9,6 +9,8 @@ import { CAL_AT_DATE_AR, calibrationAtDate, type CalibrationRecord } from "@/lib
 import { exportErrorResponse } from "@/lib/export-error";
 
 import { subjectCodeOnly } from "@/lib/tests/test-subject";
+import { buildFormulaSheet } from "@/lib/tests/xlsx-formulas";
+import { writeFormulaSheet } from "@/lib/tests/xlsx-formula-writer";
 export const runtime = "nodejs";
 
 const NAVY = "FF01122C";
@@ -106,6 +108,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       const at = calibrationAtDate(eq.requires_calibration, eq.calibrations ?? [], test.performed_date);
       ws.addRow([eq.code, eq.name_ar, EQUIPMENT_CATEGORY_AR[eq.category] ?? eq.category, CAL_AT_DATE_AR[at.status]]);
     }
+  }
+
+  /*
+   * ---- ‏ورقة «الحسابات» — معادلات إكسل حيّة ----
+   * ‏طلبُ م. حمزة نصًّا: «وفية نظام اكسل اقدر اشتغل المعادلات». وكان تصديرُنا قيمًا
+   * ‏منسوخة لا تحسب شيئًا. تُبنى من نفس المُدخَلات الخام، ويُعيد إكسل حسابها بنفسه —
+   * ‏ولذلك هي أيضًا شاهدٌ مستقلٌّ على محرّكنا (`scripts/cross-check-excel/run.mts`).
+   */
+  if (run.ok) {
+    const formulaSheet = buildFormulaSheet(test.test_key, test.raw_inputs, run.result);
+    if (formulaSheet) writeFormulaSheet(wb, formulaSheet);
   }
 
   // ---- Sheet 2: raw inputs (JSON, for archival/audit) ----
