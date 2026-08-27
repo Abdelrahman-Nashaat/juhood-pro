@@ -30,12 +30,51 @@ const numStr = (v: number | undefined | null) => (v == null || Number.isNaN(v) ?
 const num = (s: string) => { if (s.trim() === "") return undefined; const n = Number(s); return Number.isFinite(n) ? n : undefined; };
 
 type SpecRow = { opening_mm: string; min_passing: string; max_passing: string };
+type SpecSet = { name: string; rows: SpecRow[] };
+type SpecPointShape = { opening_mm?: number; min_passing?: number | null; max_passing?: number | null };
 type RawShape = {
   mode?: "soil" | "aggregate"; standard?: string; total_mass_g?: number | null;
   sieves?: { label?: string; opening_mm?: number; mass_retained_g?: number }[];
   spec_name?: string | null;
-  spec_envelope?: { opening_mm?: number; min_passing?: number | null; max_passing?: number | null }[] | null;
+  spec_envelope?: SpecPointShape[] | null;
+  /** ‏المغلَّفات الإضافية. الأوّل يبقى في `spec_envelope` فتقرؤه الفحوص المحفوظة كما كانت. */
+  specs?: { name?: string | null; envelope: SpecPointShape[] }[] | null;
 };
+
+/*
+ * ‏الحدُّ **مقيسٌ على الورق لا مُختار**: عرضُ A4 المطبوع 186مم (210 ناقص هامشَي 12مم).
+ * ‏كشفُ التدرّج ٦ أعمدة + عمودُ حدودٍ لكلّ مغلَّف. القياس (`npm run check:sieve-print`):
+ * ‏مغلَّف واحد 155مم · اثنان 176 · ثلاثة 197 · أربعة 218 · خمسة 240 · ستّة 261.
+ * ‏الجدول يُضغط ولا يخرج عن الورقة في كلّ الحالات، لكن **الخلايا تلفّ**: عند أربعةٍ يبقى
+ * ‏كلُّ رقمٍ في سطرٍ واحد ورأسُ العمود سطرين؛ عند خمسةٍ يصير الرأسُ أربعة أسطر، وعند ستّةٍ
+ * ‏تلفّ الأرقامُ نفسها إلى سطرين. فالحدُّ أربعة.
+ */
+const MAX_SPECS = 4;
+const EMPTY_POINT: SpecRow = { opening_mm: "", min_passing: "", max_passing: "" };
+const toSpecRows = (env: SpecPointShape[]): SpecRow[] =>
+  env.map((p) => ({ opening_mm: numStr(p.opening_mm), min_passing: numStr(p.min_passing), max_passing: numStr(p.max_passing) }));
+
+/**
+ * ‏يحوّل مغلَّفات الشاشة إلى شكل المدخلات الخام: الأوّل في الحقول القديمة والبقيّة في `specs`.
+ * ‏والمغلَّفُ الفارغ يُسقَط كليًّا — لا يُرسَل `[]` يُشبه مواصفةً بلا نقاط.
+ */
+function specEnvelopes(on: boolean, sets: SpecSet[]): Pick<RawShape, "spec_name" | "spec_envelope" | "specs"> {
+  if (!on) return { spec_name: null, spec_envelope: null, specs: null };
+  const built = sets
+    .map((set) => ({
+      name: set.name.trim() ? set.name.trim() : null,
+      envelope: set.rows
+        .map((r) => ({ opening_mm: num(r.opening_mm), min_passing: num(r.min_passing) ?? null, max_passing: num(r.max_passing) ?? null }))
+        .filter((p) => p.opening_mm !== undefined && (p.min_passing != null || p.max_passing != null)),
+    }))
+    .filter((set) => set.envelope.length > 0);
+  const [first, ...rest] = built;
+  return {
+    spec_name: first?.name ?? null,
+    spec_envelope: first?.envelope ?? null,
+    specs: rest.length ? rest : null,
+  };
+}
 
 export function SieveCalculator({
   testId, standard, standards, initialRaw, readOnly,
@@ -53,12 +92,17 @@ export function SieveCalculator({
       : DEFAULT_NEST.map((s) => ({ label: s.label, opening_mm: String(s.opening_mm), mass_retained_g: "" })),
   );
   const [specOn, setSpecOn] = React.useState(!!init.spec_envelope?.length);
-  const [specName, setSpecName] = React.useState(init.spec_name ?? "");
-  const [specRows, setSpecRows] = React.useState<SpecRow[]>(
-    init.spec_envelope?.length
-      ? init.spec_envelope.map((p) => ({ opening_mm: numStr(p.opening_mm), min_passing: numStr(p.min_passing), max_passing: numStr(p.max_passing) }))
-      : [{ opening_mm: "", min_passing: "", max_passing: "" }],
-  );
+  /*
+   * ‏**أكثر من مغلَّف مواصفة.** عقدةٌ واحدة تُقارَن كثيرًا بمواصفتين (طبقة أساس مقابل
+   * ‏تحت أساس) — وGeoSystem يسمح بذلك. المغلَّف الأوّل يبقى في `spec_name`/`spec_envelope`
+   * ‏بالشكل القديم، والبقيّة في `specs`، فلا يتغيّر شيءٌ في فحصٍ محفوظ بمغلَّفٍ واحد.
+   */
+  const [specSets, setSpecSets] = React.useState<SpecSet[]>(() => {
+    const sets: SpecSet[] = [];
+    if (init.spec_envelope?.length) sets.push({ name: init.spec_name ?? "", rows: toSpecRows(init.spec_envelope) });
+    for (const s of init.specs ?? []) if (s.envelope?.length) sets.push({ name: s.name ?? "", rows: toSpecRows(s.envelope) });
+    return sets.length ? sets : [{ name: "", rows: [EMPTY_POINT] }];
+  });
   const [pending, start] = React.useTransition();
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -72,13 +116,17 @@ export function SieveCalculator({
     const hasOpen = r.opening_mm.trim() !== "", hasMass = r.mass_retained_g.trim() !== "";
     return (hasMass && !hasOpen) || (anyMass && hasOpen && !hasMass) ? [i + 1] : [];
   });
-  const specPartial = specOn
-    ? specRows.flatMap((r, i) => {
-        const hasOpen = r.opening_mm.trim() !== "", hasLimit = r.min_passing.trim() !== "" || r.max_passing.trim() !== "";
-        const started = hasOpen || hasLimit;
-        return started && !(hasOpen && hasLimit) ? [i + 1] : [];
-      })
-    : [];
+  // ‏صفوفٌ ناقصة **لكلّ مغلَّف على حدة** — رقمُ صفٍّ بلا رقم مغلَّفه لا يدلّ على مكانٍ يُصحَّح.
+  const specPartialBySet: number[][] = specSets.map((set) =>
+    specOn
+      ? set.rows.flatMap((r, i) => {
+          const hasOpen = r.opening_mm.trim() !== "", hasLimit = r.min_passing.trim() !== "" || r.max_passing.trim() !== "";
+          const started = hasOpen || hasLimit;
+          return started && !(hasOpen && hasLimit) ? [i + 1] : [];
+        })
+      : [],
+  );
+  const specPartial = specPartialBySet.flat();
 
   const raw: RawShape = {
     mode, standard: std,
@@ -86,12 +134,7 @@ export function SieveCalculator({
     sieves: rows
       .map((r) => ({ label: r.label, opening_mm: num(r.opening_mm), mass_retained_g: num(r.mass_retained_g) }))
       .filter((s) => s.opening_mm !== undefined && s.mass_retained_g !== undefined),
-    spec_name: specOn && specName.trim() ? specName.trim() : null,
-    spec_envelope: specOn
-      ? specRows
-          .map((r) => ({ opening_mm: num(r.opening_mm), min_passing: num(r.min_passing) ?? null, max_passing: num(r.max_passing) ?? null }))
-          .filter((p) => p.opening_mm !== undefined && (p.min_passing != null || p.max_passing != null))
-      : null,
+    ...specEnvelopes(specOn, specSets),
   };
   const run = runTestCalc("sieve", raw);
   const result = run.ok ? run.result : null;
@@ -176,40 +219,77 @@ export function SieveCalculator({
             مقارنة بمواصفة تدرّج (حدود min/max % المار)
           </label>
           {specOn && (
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
-              <div className="flex flex-col gap-1.5 sm:max-w-sm">
-                <Label className="text-xs">اسم المواصفة (يظهر في التقرير)</Label>
-                <Input value={specName} onChange={(e) => setSpecName(e.target.value)} placeholder="مثال: MOT Base Course Class A" disabled={readOnly} />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[380px] border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="p-2 text-start font-medium">الفتحة (mm)</th>
-                      <th className="p-2 text-start font-medium">أدنى % مار</th>
-                      <th className="p-2 text-start font-medium">أقصى % مار</th>
-                      <th className="p-2"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {specRows.map((r, i) => {
-                      const partial = specPartial.includes(i + 1);
-                      const upd = (patch: Partial<SpecRow>) => setSpecRows((rs) => rs.map((x, idx) => (idx === i ? { ...x, ...patch } : x)));
-                      return (
-                        <tr key={i} className="border-b border-border/50">
-                          <td className="p-1.5"><CellNum label="فتحة المواصفة (mm)" row={i + 1} value={r.opening_mm} onChange={(v) => upd({ opening_mm: v })} disabled={readOnly} invalid={partial && r.opening_mm.trim() === ""} /></td>
-                          <td className="p-1.5"><CellNum label="أدنى % مار" row={i + 1} value={r.min_passing} onChange={(v) => upd({ min_passing: v })} disabled={readOnly} invalid={partial && r.min_passing.trim() === "" && r.max_passing.trim() === ""} /></td>
-                          <td className="p-1.5"><CellNum label="أقصى % مار" row={i + 1} value={r.max_passing} onChange={(v) => upd({ max_passing: v })} disabled={readOnly} invalid={partial && r.max_passing.trim() === "" && r.min_passing.trim() === ""} /></td>
-                          <td className="p-1.5 text-center">{!readOnly && specRows.length > 1 && <button type="button" onClick={() => setSpecRows((rs) => rs.filter((_, idx) => idx !== i))} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة المواصفة ${i + 1}`}><Trash2 className="h-4 w-4" /></button>}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <PartialRowsNote rows={specPartial} table="جدول المواصفة" />
-              {!readOnly && (
-                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSpecRows((rs) => [...rs, { opening_mm: "", min_passing: "", max_passing: "" }])}><Plus className="h-4 w-4" /> نقطة مواصفة</Button>
+            <div className="flex flex-col gap-3">
+              {specSets.map((set, si) => {
+                const partials = specPartialBySet[si] ?? [];
+                const updSet = (patch: Partial<SpecSet>) => setSpecSets((xs) => xs.map((x, idx) => (idx === si ? { ...x, ...patch } : x)));
+                const updRow = (i: number, patch: Partial<SpecRow>) =>
+                  updSet({ rows: set.rows.map((x, idx) => (idx === i ? { ...x, ...patch } : x)) });
+                return (
+                  <div key={si} className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-sm">
+                        <Label className="text-xs">
+                          {specSets.length > 1 ? `اسم المواصفة ${si + 1} (يظهر في التقرير)` : "اسم المواصفة (يظهر في التقرير)"}
+                        </Label>
+                        <Input
+                          value={set.name}
+                          onChange={(e) => updSet({ name: e.target.value })}
+                          placeholder="مثال: MOT Base Course Class A"
+                          disabled={readOnly}
+                        />
+                      </div>
+                      {!readOnly && specSets.length > 1 && (
+                        <Button
+                          type="button" variant="outline" size="sm"
+                          onClick={() => setSpecSets((xs) => xs.filter((_, idx) => idx !== si))}
+                        >
+                          <Trash2 className="h-4 w-4" /> حذف المواصفة {si + 1}
+                        </Button>
+                      )}
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[380px] border-collapse text-sm">
+                        <thead>
+                          <tr className="border-b border-border text-xs text-muted-foreground">
+                            <th className="p-2 text-start font-medium">الفتحة (mm)</th>
+                            <th className="p-2 text-start font-medium">أدنى % مار</th>
+                            <th className="p-2 text-start font-medium">أقصى % مار</th>
+                            <th className="p-2"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {set.rows.map((r, i) => {
+                            const partial = partials.includes(i + 1);
+                            const suffix = specSets.length > 1 ? ` — مواصفة ${si + 1}` : "";
+                            return (
+                              <tr key={i} className="border-b border-border/50">
+                                <td className="p-1.5"><CellNum label={`فتحة المواصفة (mm)${suffix}`} row={i + 1} value={r.opening_mm} onChange={(v) => updRow(i, { opening_mm: v })} disabled={readOnly} invalid={partial && r.opening_mm.trim() === ""} /></td>
+                                <td className="p-1.5"><CellNum label={`أدنى % مار${suffix}`} row={i + 1} value={r.min_passing} onChange={(v) => updRow(i, { min_passing: v })} disabled={readOnly} invalid={partial && r.min_passing.trim() === "" && r.max_passing.trim() === ""} /></td>
+                                <td className="p-1.5"><CellNum label={`أقصى % مار${suffix}`} row={i + 1} value={r.max_passing} onChange={(v) => updRow(i, { max_passing: v })} disabled={readOnly} invalid={partial && r.max_passing.trim() === "" && r.min_passing.trim() === ""} /></td>
+                                <td className="p-1.5 text-center">{!readOnly && set.rows.length > 1 && <button type="button" onClick={() => updSet({ rows: set.rows.filter((_, idx) => idx !== i) })} className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive" aria-label={`حذف نقطة المواصفة ${i + 1}${suffix}`}><Trash2 className="h-4 w-4" /></button>}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <PartialRowsNote rows={partials} table={specSets.length > 1 ? `جدول المواصفة ${si + 1}` : "جدول المواصفة"} />
+                    {!readOnly && (
+                      <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => updSet({ rows: [...set.rows, EMPTY_POINT] })}><Plus className="h-4 w-4" /> نقطة مواصفة</Button>
+                    )}
+                  </div>
+                );
+              })}
+              {!readOnly && specSets.length < MAX_SPECS && (
+                <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setSpecSets((xs) => [...xs, { name: "", rows: [EMPTY_POINT] }])}>
+                  <Plus className="h-4 w-4" /> مواصفة أخرى للمقارنة
+                </Button>
+              )}
+              {specSets.length > 1 && (
+                <p className="text-xs text-muted-foreground">
+                  العيّنة لا تُعدّ مطابقة إلّا إذا طابقت كلّ المواصفات المعلنة أعلاه.
+                </p>
               )}
             </div>
           )}

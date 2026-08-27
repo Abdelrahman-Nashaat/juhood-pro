@@ -1,5 +1,6 @@
 import { pct, roundTo } from "../num";
 import type { CalcResult, ComputedField, ValidityGate } from "../types";
+import { allSpecs } from "./schema";
 import type { SieveRaw } from "./schema";
 
 const CITE_GRAD = "Rp=M_i/M_total×100; %passing P=100−Σ%retained — ASTM C136 / D6913; UTA & Univ. of Memphis CIVL-1101 lab manuals (worked example reproduced).";
@@ -108,43 +109,66 @@ export function calcSieve(raw: SieveRaw): CalcResult {
     }
   }
 
-  // Project gradation-spec envelope (optional): each declared point must satisfy
-  // min ≤ %passing ≤ max. This IS a project acceptance criterion → drives `passed`.
+  /*
+   * ‏**مغلَّفات المواصفة** — واحدٌ أو أكثر. كلُّ نقطةٍ معلنة يجب أن تحقّق min ≤ ٪المار ≤ max،
+   * ‏وهو معيارُ قبولٍ للمشروع ⇒ يقود `passed`. والعيّنةُ لا تُعدّ مطابقة إلّا إذا طابقت
+   * ‏**كلَّ** المغلَّفات المعلنة: مطابقةٌ لواحدٍ ومخالفةٌ لآخر ليست مطابقة.
+   */
   let specOk: boolean | null = null;
-  const specResults: { opening_mm: number; passing: number | null; min: number | null; max: number | null; ok: boolean | null }[] = [];
-  if (raw.spec_envelope?.length) {
+  type SpecPointResult = { opening_mm: number; passing: number | null; min: number | null; max: number | null; ok: boolean | null };
+  const specSets: { name: string | null; ok: boolean | null; points: SpecPointResult[] }[] = [];
+  const declaredSpecs = allSpecs(raw);
+
+  for (const [si, spec] of declaredSpecs.entries()) {
+    const points: SpecPointResult[] = [];
     let anyEvaluated = false, allOk = true, anyUnevaluated = false;
-    for (const pt of raw.spec_envelope) {
+    const tag = spec.name ? ` «${spec.name}»` : declaredSpecs.length > 1 ? ` (${si + 1})` : "";
+    /*
+     * ‏معرّف البوابة يبقى `spec_…` حين يكون المغلَّف واحدًا — وهو حالُ كلّ فحصٍ محفوظ اليوم.
+     * ‏تغييرُه إلى `spec0_…` كان سيُيتِّم مقارناتٍ قائمةً على المعرّف بلا خطأ — فتصمت بوابةٌ كانت تتكلّم.
+     */
+    const gid = declaredSpecs.length > 1 ? `spec${si}` : "spec";
+
+    for (const pt of spec.envelope) {
       const min = pt.min_passing ?? null, max = pt.max_passing ?? null;
       if (min == null && max == null) continue;
       if (min != null && max != null && min > max) {
-        // swapped columns would flunk every point — refuse to evaluate instead
-        gates.push({ id: `spec_inv_${pt.opening_mm}`, labelAr: `حدود المواصفة عند منخل ${pt.opening_mm} مم معكوسة (الأدنى ${min}% أكبر من الأقصى ${max}%) — صحّح الإدخال`, severity: "error", passed: false });
-        specResults.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
+        // ‏عمودان معكوسان يُرسِبان كلَّ نقطة — يُرفض التقييم بدل إصدار حكمٍ كاذب.
+        gates.push({ id: `${gid}_inv_${pt.opening_mm}`, labelAr: `حدود المواصفة${tag} عند منخل ${pt.opening_mm} مم معكوسة (الأدنى ${min}% أكبر من الأقصى ${max}%) — صحّح الإدخال`, severity: "error", passed: false });
+        points.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
         continue;
       }
       const p = passingAt(asc, pt.opening_mm);
       if (p == null) {
         anyUnevaluated = true;
-        specResults.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
+        points.push({ opening_mm: pt.opening_mm, passing: null, min, max, ok: null });
         continue;
       }
-      // evaluate on the REPORTED (1-dp) passing so the verdict matches the certified table
+      // ‏الحكم على المار **المُبلَّغ** (خانة عشرية واحدة) ليطابق الجدولَ المعتمد نفسه.
       const pr = roundTo(p, 1);
       const ok = (min == null || pr >= min - 1e-9) && (max == null || pr <= max + 1e-9);
       anyEvaluated = true;
       if (!ok) allOk = false;
-      specResults.push({ opening_mm: pt.opening_mm, passing: pr, min, max, ok });
+      points.push({ opening_mm: pt.opening_mm, passing: pr, min, max, ok });
     }
-    if (anyEvaluated) specOk = allOk;
+
+    const setOk = anyEvaluated ? allOk : null;
+    specSets.push({ name: spec.name, ok: setOk, points });
+
     if (anyUnevaluated) {
-      gates.push({ id: "spec_range", labelAr: "بعض نقاط مواصفة التدرّج خارج نطاق عقدة المناخل — لم تُقيَّم (أضف المناخل المناسبة)", severity: "warning", passed: false });
+      gates.push({ id: `${gid}_range`, labelAr: `بعض نقاط المواصفة${tag} خارج نطاق عقدة المناخل — لم تُقيَّم (أضف المناخل المناسبة)`, severity: "warning", passed: false });
     }
-    if (specOk === false) {
-      const bad = specResults.filter((x) => x.ok === false).map((x) => `${x.opening_mm} مم (المار ${x.passing}%)`);
-      gates.push({ id: "spec_envelope", labelAr: `التدرّج خارج حدود المواصفة${raw.spec_name ? ` «${raw.spec_name}»` : ""} عند: ${bad.join("، ")}`, severity: "warning", passed: false });
+    if (setOk === false) {
+      const bad = points.filter((x) => x.ok === false).map((x) => `${x.opening_mm} مم (المار ${x.passing}%)`);
+      gates.push({ id: `${gid}_envelope`, labelAr: `التدرّج خارج حدود المواصفة${tag} عند: ${bad.join("، ")}`, severity: "warning", passed: false });
     }
   }
+
+  const evaluated = specSets.filter((s) => s.ok != null);
+  if (evaluated.length) specOk = evaluated.every((s) => s.ok === true);
+
+  // ‏الشكل القديم يبقى في الملخّص كما هو — التقارير والمخطّطات المحفوظة تقرؤه.
+  const specResults = specSets[0]?.points ?? [];
 
   // gates
   if (raw.total_mass_g != null) {
@@ -171,7 +195,9 @@ export function calcSieve(raw: SieveRaw): CalcResult {
   if (fm != null) fields.push({ key: "fm", labelAr: "معامل النعومة FM", value: roundTo(fm, 2), trust: fmComplete ? "A" : "B", citation: CITE_FM, certified: fmComplete, note: fmComplete ? undefined : "تقديري — سلسلة مناخل FM غير مكتملة" });
   if (specOk != null) fields.push({
     key: "spec_compliance",
-    labelAr: `مطابقة التدرّج للمواصفة${raw.spec_name ? ` «${raw.spec_name}»` : ""}`,
+    labelAr: declaredSpecs.length > 1
+      ? `مطابقة التدرّج للمواصفات (${declaredSpecs.length})`
+      : `مطابقة التدرّج للمواصفة${declaredSpecs[0]?.name ? ` «${declaredSpecs[0].name}»` : ""}`,
     value: specOk ? "مطابق" : "غير مطابق",
     trust: "A",
     citation: "مقارنة حسابية مباشرة: حدود المواصفة (min/max % مار) مقابل منحنى التدرّج المقاس — حدود المشروع حسب إدخال المختبر.",
@@ -185,8 +211,11 @@ export function calcSieve(raw: SieveRaw): CalcResult {
     cu: cu == null ? null : roundTo(cu, 2), cc: cc == null ? null : roundTo(cc, 2),
     gravel: gravel == null ? null : roundTo(gravel, 1), sand: sand == null ? null : roundTo(sand, 1), fines: fines == null ? null : roundTo(fines, 1),
     fineness_modulus: fm == null ? null : roundTo(fm, 2),
-    spec_name: raw.spec_name ?? null,
-    spec_envelope: raw.spec_envelope ?? null,
+    spec_name: declaredSpecs[0]?.name ?? null,
+    spec_envelope: declaredSpecs[0]?.envelope ?? null,
+    /** ‏كلُّ المغلَّفات بنتائجها — يقرؤها المخطّط والتقرير لعرضها معًا. */
+    spec_sets: specSets.length ? specSets : null,
+    spec_envelopes: declaredSpecs.length ? declaredSpecs : null,
     spec_results: specResults.length ? specResults : null,
     spec_ok: specOk,
     citations: { gradation: CITE_GRAD, d: CITE_D, fractions: CITE_FRAC, fm: CITE_FM },

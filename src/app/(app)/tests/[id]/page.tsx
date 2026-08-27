@@ -34,6 +34,9 @@ import { combineGateReasons } from "@/lib/tests/gate-reasons";
 import { hasValidCertificateForTest } from "@/lib/tests/certified";
 import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
 import { runTestCalc } from "@/lib/tests/run";
+import { buildFormulaSheet } from "@/lib/tests/xlsx-formulas";
+import { layoutFormulaSheet } from "@/lib/sheet/layout";
+import { LiveSheet } from "@/components/sheet/live-sheet";
 import { certifiedFields } from "@/lib/tests/trust";
 
 import type { Metadata } from "next";
@@ -189,6 +192,18 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
     else if (!certifiedFields(run.result).length)
       issueBlockers.push("لا توجد نتائج معتمدة (Tier A) قابلة للإصدار — أكمل البيانات الناقصة");
   }
+  /*
+   * ‏شبكةُ الجدول الحيّ — تُبنى على الخادم من نفس نموذج ورقة إكسل، فتصل العميلَ
+   * ‏بياناتٍ خالصة (بلا `server-only`). وتُترك `null` حين لا ورقةَ للوحدة أو تعذّر
+   * ‏الحساب: بطاقةٌ فارغةٌ تُوهم بجدولٍ معطوب أسوأ من غيابها.
+   */
+  const liveGrid = (() => {
+    const r = runTestCalc(test.test_key, test.raw_inputs);
+    if (!r.ok) return null;
+    const sheet = buildFormulaSheet(test.test_key, test.raw_inputs, r.result);
+    return sheet ? layoutFormulaSheet(sheet) : null;
+  })();
+
   const proctorRefs = ((proctorRes.data ?? []) as { id: string; computed: unknown; samples: { code: string } | null }[])
     .map((t) => {
       const c = (t.computed ?? {}) as { mdd?: number; mdd_corrected?: number | null; omc?: number | null; omc_corrected?: number | null; curveValid?: boolean };
@@ -318,6 +333,21 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             <Card>
               <CardContent className="p-6 text-sm text-muted-foreground">
                 وحدة «{TEST_KEY_AR[test.test_key as TestKey] ?? test.test_key}» قيد الإعداد — تُضاف بعد التحقق المستقل من معادلاتها وفق المعايير القياسية.
+              </CardContent>
+            </Card>
+          )}
+
+          {/*
+            * ‏**الجدول الحيّ** — طلبُ م. حمزة: «وفية نظام اكسل اقدر اشتغل المعادلات».
+            * ‏نفس الورقة التي ينزّلها ملفَّ إكسل، بنفس العناوين والمعادلات (مصدرٌ واحد
+            * ‏في `lib/sheet/layout.ts`)، تُحسب هنا بمحرّكنا. وقد قاسه الشاهدُ الخارجي
+            * ‏على نفس الحالات: ٣٣ اتّفاقًا مع Microsoft Excel وLibreOffice، صفرَ اختلاف.
+            */}
+          {liveGrid && (
+            <Card>
+              <CardHeader><CardTitle>ورقة الحسابات — معادلات حيّة</CardTitle></CardHeader>
+              <CardContent>
+                <LiveSheet grid={liveGrid} exportHref={`/tests/${test.id}/export`} />
               </CardContent>
             </Card>
           )}

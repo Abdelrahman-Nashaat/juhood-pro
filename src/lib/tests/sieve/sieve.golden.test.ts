@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { calcSieve } from "./calc";
+import { sieveChartOption } from "./chart";
+import { SieveWorksheet } from "@/app/(app)/tests/[id]/report/worksheets-lab";
 import { SieveRawSchema } from "./schema";
 import { trustViolations } from "../trust";
 
@@ -100,6 +104,88 @@ describe("Gradation spec envelope (project acceptance)", () => {
 
   it("no envelope → passed stays null (no intrinsic pass/fail)", () => {
     expect(calcSieve(SieveRawSchema.parse(MEMPHIS)).passed).toBeNull();
+  });
+});
+
+/**
+ * ‏**أكثر من مغلَّف** — مقارنةُ العقدة نفسها بمواصفتين (أساس مقابل تحت أساس). المغلَّف
+ * ‏الأوّل يبقى في `spec_envelope` والبقيّة في `specs`، فالفحوصُ المحفوظة تُقرأ كما كانت.
+ */
+describe("Gradation — multiple spec envelopes", () => {
+  const twoSpecs = (secondMin: number) => ({
+    ...MEMPHIS,
+    spec_name: "Base",
+    spec_envelope: [{ opening_mm: 4.75, min_passing: 90, max_passing: 100 }],
+    specs: [{ name: "Sub-base", envelope: [{ opening_mm: 4.75, min_passing: secondMin, max_passing: 100 }] }],
+  });
+
+  it("‏مطابقٌ للاثنين → passed=true وكلا المغلَّفين في الملخّص", () => {
+    const r = calcSieve(SieveRawSchema.parse(twoSpecs(80)));
+    expect(r.passed).toBe(true);
+    const sets = r.summary.spec_sets as { name: string | null; ok: boolean | null }[];
+    expect(sets).toHaveLength(2);
+    expect(sets.map((x) => x.name)).toEqual(["Base", "Sub-base"]);
+    expect(sets.every((x) => x.ok === true)).toBe(true);
+    expect(trustViolations(r)).toEqual([]);
+  });
+
+  it("‏مطابقٌ لواحدٍ ومخالفٌ لآخر ليس مطابقًا — والبوابة تسمّي المغلَّف الراسب", () => {
+    // ‏المار عند 4.75 = 95.46 ⇒ يطابق Base (≥90) ويخالف Sub-base (≥97).
+    const r = calcSieve(SieveRawSchema.parse(twoSpecs(97)));
+    expect(r.passed).toBe(false);
+    const g = r.gates.find((x) => x.id === "spec1_envelope");
+    expect(g, "‏لا بوابة للمغلَّف الثاني").toBeTruthy();
+    expect(g!.labelAr).toContain("Sub-base");
+    // ‏المغلَّف الأوّل ناجح ⇒ لا بوابة له: بوابةٌ لكلّ راسبٍ وحده.
+    expect(r.gates.some((x) => x.id === "spec0_envelope")).toBe(false);
+  });
+
+  it("‏معرّف البوابة يبقى `spec_envelope` حين يكون المغلَّف واحدًا (توافقٌ مع المحفوظ)", () => {
+    const r = calcSieve(SieveRawSchema.parse({ ...MEMPHIS, spec_envelope: [{ opening_mm: 4.75, min_passing: 97 }] }));
+    expect(r.gates.some((g) => g.id === "spec_envelope")).toBe(true);
+  });
+
+  it("‏الحقولُ القديمة تبقى تصف المغلَّف الأوّل — لا تُيتَّم قارئًا قائمًا", () => {
+    const r = calcSieve(SieveRawSchema.parse(twoSpecs(80)));
+    expect(r.summary.spec_name).toBe("Base");
+    expect((r.summary.spec_envelope as unknown[])).toHaveLength(1);
+    expect((r.summary.spec_results as unknown[])).toHaveLength(1);
+  });
+
+  /*
+   * ‏**الوثيقةُ والمخطّط لا يُسقِطان مغلَّفًا بصمت.** هذا عينُ العطب الذي كلّفنا ورقةَ قرص
+   * ‏التحميل ومخطّطاتِ ثلاث وحدات: مخرَجٌ فارغٌ يُطبع فراغًا فيبدو أنّ شيئًا لم يُطلب.
+   */
+  it("‏المخطّط يرسم كلّ مغلَّف — لا الأوّل وحده", () => {
+    const r = calcSieve(SieveRawSchema.parse(twoSpecs(80)));
+    const opt = sieveChartOption(r.summary as Parameters<typeof sieveChartOption>[0]);
+    const names = (opt.series as { name: string }[]).map((x) => x.name);
+    expect(names.filter((x) => x.includes("Base") && !x.includes("Sub-base"))).toHaveLength(2);   // ‏أدنى وأعلى
+    expect(names.filter((x) => x.includes("Sub-base"))).toHaveLength(2);
+    // ‏لونان مختلفان: مغلَّفان بلونٍ واحد على ورقةٍ مطبوعة لا يُفرَّق بينهما.
+    const colors = new Set((opt.series as { lineStyle?: { color?: string } }[]).slice(1).map((x) => x.lineStyle?.color));
+    expect(colors.size).toBe(2);
+  });
+
+  it("‏ورقةُ التقرير الرسمية تطبع عمودَ حدودٍ لكلّ مغلَّف", () => {
+    const r = calcSieve(SieveRawSchema.parse(twoSpecs(97)));
+    const html = renderToStaticMarkup(createElement(SieveWorksheet, {
+      summary: r.summary as Record<string, unknown>,
+      raw: null,
+      ctx: { standard: "ASTM D6913", passed: r.passed },
+    }));
+    expect(html).toContain("Base");
+    expect(html).toContain("Sub-base");
+    // ‏الراسبُ يُعلَن على الورقة نفسها، لا في الشاشة وحدها.
+    expect(html).toContain("✗");
+    expect(html).toContain("✓");
+  });
+
+  it("‏خمسة مغلَّفات تُرفض عند الحدّ — عرضُ A4 المقيس لا يسعها", () => {
+    // ‏`spec_envelope` يحمل الأوّل، فأربعةٌ في `specs` = خمسةٌ إجمالًا.
+    const spec = (i: number) => ({ name: `S${i}`, envelope: [{ opening_mm: 4.75, min_passing: 10 }] });
+    expect(() => SieveRawSchema.parse({ ...MEMPHIS, specs: Array.from({ length: 4 }, (_, i) => spec(i)) })).toThrow();
+    expect(() => SieveRawSchema.parse({ ...MEMPHIS, specs: Array.from({ length: 3 }, (_, i) => spec(i)) })).not.toThrow();
   });
 });
 

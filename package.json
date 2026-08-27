@@ -21,7 +21,8 @@
     "e2e:staging": "npm run staging:build && node scripts/with-staging.mjs npx playwright test",
     "gate:integration": "node scripts/with-staging.mjs node scripts/verify-tests.mjs && node scripts/with-staging.mjs node scripts/verify-reports.mjs",
     "cross-check": "npx tsx scripts/cross-check-external/run.mts",
-    "cross-check:excel": "npx tsx scripts/cross-check-excel/run.mts"
+    "cross-check:excel": "npx tsx scripts/cross-check-excel/run.mts",
+    "check:sieve-print": "npx tsx scripts/print-sieve-spec-width.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

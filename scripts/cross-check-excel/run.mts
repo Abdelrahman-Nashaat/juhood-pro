@@ -27,6 +27,7 @@ import { runTestCalc } from "@/lib/tests/run";
 import { buildFormulaSheet, type XlSheet } from "@/lib/tests/xlsx-formulas";
 import { writeFormulaSheet, colLetter } from "@/lib/tests/xlsx-formula-writer";
 import { FORMULA_CASES, type FormulaCase } from "@/lib/tests/xlsx-formulas.cases";
+import { evaluateSheet } from "@/lib/sheet/evaluate";
 
 const OUT = "node_modules/.cache/xlsx-witness";
 
@@ -188,6 +189,41 @@ async function buildFile(c: FormulaCase, transform?: (s: XlSheet) => XlSheet, su
 
 const fmt = (v: number | null) => (v == null ? "—" : String(Math.round(v * 1e6) / 1e6));
 
+/**
+ * ‏**الطرفُ الثالث: محرّكُ المعادلات داخل التطبيق.**
+ *
+ * ‏الجدول الحيّ الذي يحرّره م. حمزة في الشاشة لا يفتح إكسل — يحسب بمحرّكنا نحن
+ * (`lib/sheet/engine.ts`). فلو حسب شيئًا وحسب إكسل شيئًا آخر، لرأى رقمين مختلفين
+ * ‏لنفس الورقة: على الشاشة، وفي الملفّ الذي ينزّله. وهذا أسوأ من غياب الجدول أصلًا.
+ *
+ * ‏فيُقاس هنا على **نفس** الحالات المعلومة الجواب، وبنفس السماحات. وبما أنّ إكسل
+ * ‏وLibreOffice يوافقان `expect` أعلاه، فموافقةُ محرّكِنا لـ`expect` تعني موافقته لهما.
+ */
+function appEngineRows(c: FormulaCase): Row[] {
+  const run = runTestCalc(c.testKey, c.raw);
+  if (!run.ok) throw new Error(`‏تعذّر حساب «${c.label}»: ${run.error}`);
+  const sheet = buildFormulaSheet(c.testKey, c.raw, run.result);
+  if (!sheet) throw new Error(`‏لا ورقة معادلات للوحدة ${c.testKey}`);
+  const ev = evaluateSheet(sheet);
+
+  const out: Row[] = [];
+  for (const r of ev.rows) {
+    if (r.kind !== "data") continue;
+    const src = sheet.rows.find((x) => x.name === r.name);
+    if (!src?.expect) continue;
+    src.expect.forEach((ours, i) => {
+      if (ours == null) return;
+      const cell = r.cells[i];
+      const theirs = cell && cell.kind === "formula" && !cell.error ? cell.value : null;
+      const tol = src.relTol != null ? Math.abs(ours) * src.relTol : (src.tol ?? 1e-9);
+      const verdict: Verdict =
+        theirs == null ? "blank" : Math.abs(theirs - ours) <= tol ? "agree" : "differ";
+      out.push({ case: c.label, what: `${src.labelAr} — ${sheet.columns[i] ?? `#${i + 1}`}`, ours, theirs, tol, verdict });
+    });
+  }
+  return out;
+}
+
 async function main() {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
@@ -251,6 +287,46 @@ async function main() {
         `  ‏✗ **لم يُكشف العيب المحقون.** إمّا أن ${engine.name} لم يُعِد الحساب، أو أن\n` +
         `      ‏المقارنة معطوبة. وعليه: كلُّ «اتّفاق» أعلاه لهذا المحرّك **بلا قيمة**.`,
       );
+    }
+    if (differ.length || unc.length) hardFail = true;
+  }
+
+  /* ── ‏الطرف الثالث: محرّك الجدول الحيّ داخل التطبيق ── */
+  console.log(`
+${"═".repeat(78)}
+‏الشاهد على أنفسنا: محرّك الجدول الحيّ داخل التطبيق
+${"═".repeat(78)}`);
+  {
+    const rows: Row[] = [];
+    for (const c of FORMULA_CASES) rows.push(...appEngineRows(c));
+    const agree = rows.filter((r) => r.verdict === "agree").length;
+    const differ = rows.filter((r) => r.verdict === "differ");
+    const unc = rows.filter((r) => r.verdict === "blank");
+    for (const r of rows) {
+      if (r.verdict === "agree") continue;
+      const mark = r.verdict === "differ" ? "‏✗" : "‏∅";
+      console.log(`  ${mark} ${r.case} · ${r.what}
+      ‏محرّك الحساب ${fmt(r.ours)} · محرّك الجدول ${fmt(r.theirs)} · السماح ${r.tol}`);
+    }
+    console.log(`
+  ‏اتّفاق ${agree} · اختلاف ${differ.length} · لم يُحسب ${unc.length}`);
+
+    // ‏ضبطٌ سالب: نفس العيب المحقون يجب أن يكشفه محرّكُ الجدول أيضًا، وإلّا فهو لا يحسب.
+    const nc = FORMULA_CASES[0];
+    const run = runTestCalc(nc.testKey, nc.raw);
+    if (run.ok) {
+      const base = buildFormulaSheet(nc.testKey, nc.raw, run.result);
+      if (base) {
+        const ev = evaluateSheet(poison(base));
+        const rd = ev.rows.find((r) => r.kind === "data" && r.name === "rd");
+        const got = rd && rd.kind === "data" ? (rd.cells[0]?.value ?? null) : null;
+        const expected = base.rows.find((r) => r.name === "rd")?.expect?.[0] ?? null;
+        const caught = got != null && expected != null && Math.abs(got - expected) > 1e-6;
+        console.log(`
+  ‏الضبط السالب — عندنا ${fmt(expected)} · ما أعاده محرّك الجدول ${fmt(got)}`);
+        if (caught) console.log(`  ‏✓ كُشف العيب المحقون — محرّك الجدول يحسب فعلًا.`);
+        else { hardFail = true; console.log(`  ‏✗ **لم يُكشف** — محرّك الجدول لا يُعيد الحساب، فاتّفاقه بلا قيمة.`); }
+      }
     }
     if (differ.length || unc.length) hardFail = true;
   }

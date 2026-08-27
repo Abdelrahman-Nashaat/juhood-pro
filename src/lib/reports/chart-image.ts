@@ -35,17 +35,32 @@ function ssrNormalize(option: EChartsOption, width: number): EChartsOption {
   let gridTop = grid.top;
   let normLegend = legend;
   if (legend) {
-    const data = Array.isArray(legend.data) ? (legend.data as unknown[]).length : 0;
-    const named = Array.isArray(o.series)
-      ? (o.series as { name?: string }[]).filter((x) => x && typeof x.name === "string").length
-      : 0;
-    const items = Math.max(data, named, 1);
-    // ‏١٩٠ بكسل لكل بندٍ تقديرٌ متحفّظ: قياسُ echarts للعربية **أضيقُ** من الحقيقة، فالخطأ
-    // ‏يقع في الجهة الآمنة (مساحةٌ زائدة) لا في التراكب.
-    const perRow = Math.max(1, Math.floor(width / 190));
-    const rows = Math.ceil(items / perRow);
+    const names = Array.isArray(legend.data)
+      ? (legend.data as unknown[]).map((d) => (typeof d === "string" ? d : String((d as { name?: string })?.name ?? "")))
+      : Array.isArray(o.series)
+        ? (o.series as { name?: string }[]).filter((x) => x && typeof x.name === "string").map((x) => x.name!)
+        : [];
+    /*
+     * ‏كان هنا تقديرٌ ثابت: ١٩٠ بكسل لكلّ بند، ومكتوبٌ بجانبه أنّه «متحفّظ». **ليس كذلك.**
+     * ‏قِسْتُه على منحنى التدرّج بأربعة مغلَّفات: بندٌ اسمه «حد أعلى — MOT Base Course Class A»
+     * ‏يقارب ٣٠٠ بكسل، فحُشِر بندان في مكانِ أربعة — تراكبَ النصُّ على النصّ، ونزلَ السطرُ
+     * ‏الأخير فوق منطقة الرسم. ثابتٌ لا يعتمد على طول الاسم لا يمكن أن يكون متحفّظًا.
+     *
+     * ‏فالتقديرُ الآن من الاسم نفسه: أيقونة ٢٥ + فجوة ١٥ + ٧ بكسل لكلّ محرف (قياسُ
+     * ‏Cairo عند ١٢px)، ثم تُرصّ البنود في أسطرٍ رصًّا جشعًا كما ترصّها echarts.
+     */
+    const ENTRY_PAD = 40, PER_CHAR = 7, LEGEND_W = Math.max(120, width - 40);
+    const entryW = (n: string) => ENTRY_PAD + n.length * PER_CHAR;
+    let rows = names.length ? 1 : 0;
+    let used = 0;
+    for (const n of names) {
+      const w = entryW(n);
+      if (used > 0 && used + w > LEGEND_W) { rows++; used = w; } else { used += w; }
+    }
+    rows = Math.max(rows, 1);
     gridTop = Math.max(grid.top ?? 0, 20 + rows * 27);
-    normLegend = { ...legend, type: "plain" };
+    // ‏يُثبَّت عرضُ الإيضاح على العرض الذي رُصَّ عليه، وإلّا رصّته echarts رصًّا آخر.
+    normLegend = { ...legend, type: "plain", width: LEGEND_W };
   }
 
   return {
@@ -61,12 +76,50 @@ function ssrNormalize(option: EChartsOption, width: number): EChartsOption {
  * ‏يشتري حدّةً في الطباعة **وسعةً لوسيلة الإيضاح العربية** التي يقيسها echarts أضيقَ
  * ‏من حقيقتها. ولا يكلّف شيئًا — الصورة تُصغَّر عند العرض.
  */
+/**
+ * ‏**قياسُ ارتفاع وسيلة الإيضاح بدل تقديره.**
+ *
+ * ‏كلُّ تقديرٍ لعرض بندٍ عربيّ جرّبناه أخطأ: الثابتُ ١٩٠ بكسل حشرَ بندين في مكانِ أربعة،
+ * ‏والتقديرُ من عدد المحارف أخطأ في الجهة الأخرى. وecharts نفسها تقيس العربية قياسًا
+ * ‏لا نستطيع محاكاته من الخارج.
+ *
+ * ‏فالحلُّ ألّا نقدّر: يُرسَم المخطّط مرّة، ويُقرأ من الـSVG الناتج **الموضعُ الحقيقيّ**
+ * ‏لآخر بندٍ رسمته echarts، ثم يُعاد الرسمُ بمنطقةِ رسمٍ تبدأ تحته. الرسمُ الأوّل
+ * ‏لا يُعرَض، والثاني وحده يخرج.
+ */
+function legendBottom(svg: string): number | null {
+  let bottom: number | null = null;
+  // ‏كلُّ بندٍ مجموعةٌ منقولة بـ`translate(x y)`، ونصُّه على y ثابتة داخلها.
+  const re = /<text[^>]*y="([\d.]+)"[^>]*transform="translate\(([-\d.]+)[ ,]+([-\d.]+)\)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(svg)) !== null) {
+    const y = Number(m[1]) + Number(m[3]);
+    // ‏نصوصُ المحاور تقع أسفل اللوحة؛ يُقتصر على النصف العلويّ حيث الإيضاح.
+    if (Number.isFinite(y) && y < 200 && (bottom == null || y > bottom)) bottom = y;
+  }
+  return bottom;
+}
+
 export function optionToSvg(option: EChartsOption, width = 900, height = 400): string {
-  const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width, height });
-  chart.setOption(ssrNormalize(option, width));
-  const svg = chart.renderToSVGString();
-  chart.dispose();
-  return svg;
+  const render = (opt: EChartsOption): string => {
+    const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width, height });
+    chart.setOption(opt);
+    const svg = chart.renderToSVGString();
+    chart.dispose();
+    return svg;
+  };
+
+  const normalized = ssrNormalize(option, width);
+  const first = render(normalized);
+
+  const o = normalized as Record<string, unknown>;
+  if (!o.legend) return first;
+  const grid = (o.grid as Record<string, number> | undefined) ?? {};
+  const bottom = legendBottom(first);
+  // ‏سطرُ البند نصفُ ارتفاعه فوق مركزه؛ ١٦ بكسل تحته تفصله عن أعلى منطقة الرسم.
+  const needed = bottom == null ? null : Math.ceil(bottom + 16);
+  if (needed == null || needed <= (grid.top ?? 0)) return first;
+  return render({ ...o, grid: { ...grid, top: needed } } as EChartsOption);
 }
 
 let fontWarned = false;

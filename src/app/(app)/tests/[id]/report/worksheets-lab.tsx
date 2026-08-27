@@ -125,8 +125,26 @@ export function ProctorWorksheet({ summary, raw, ctx }: WorksheetProps) {
 export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
   const table = arr(summary.table);
   if (!table.length) return null;
-  const spec = arr(summary.spec_results);
-  const specBy = new Map(spec.map((r) => [String(n(r.opening_mm)), r]));
+  /*
+   * ‏عمودُ حدودٍ **لكلّ مغلَّف مواصفة**. طبعُ الأوّل وحده — وهو ما كان يحدث — يُسقِط من
+   * ‏الوثيقة الرسمية المقارنةَ التي عليها القرار، بلا أيّ أثرٍ يدلّ على أنّ شيئًا سقط.
+   */
+  const sets = arr(summary.spec_sets);
+  const specSets: { name: string | null; by: Map<string, Record<string, unknown>> }[] = sets.length
+    ? sets.map((set) => ({
+        name: s(set.name) ?? null,
+        by: new Map(arr(set.points).map((r) => [String(n(r.opening_mm)), r])),
+      }))
+    : (() => {
+        const legacy = arr(summary.spec_results);
+        return legacy.length
+          ? [{ name: s(summary.spec_name) ?? null, by: new Map(legacy.map((r) => [String(n(r.opening_mm)), r])) }]
+          : [];
+      })();
+  const specHead = (i: number) =>
+    specSets.length > 1 ? `SPEC ${i + 1} (%)` : "SPEC LIMITS (%)";
+  const specHeadAr = (i: number) =>
+    specSets[i].name ?? (specSets.length > 1 ? `حدود المواصفة ${i + 1}` : "حدود المواصفة");
 
   return (
     <WorksheetFrame titleEn="PARTICLE SIZE DISTRIBUTION (SIEVE ANALYSIS)" standard={ctx.standard ?? s(summary.standard) ?? "ASTM D 6913"}>
@@ -140,17 +158,13 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
             <th className={thc}><RowLabel en="RETAINED (%)" ar="نسبة المحجوز" /></th>
             <th className={thc}><RowLabel en="CUM. RETAINED (%)" ar="التراكمي المحجوز" /></th>
             <th className={thc}><RowLabel en="PASSING (%)" ar="النسبة المارّة" /></th>
-            {specBy.size > 0 && <th className={thc}><RowLabel en="SPEC LIMITS (%)" ar="حدود المواصفة" /></th>}
+            {specSets.map((_, i) => <th key={i} className={thc}><RowLabel en={specHead(i)} ar={specHeadAr(i)} /></th>)}
           </tr>
         </thead>
         <tbody>
           {table.map((r, i) => {
             const key = String(n(r.opening_mm));
             // أسماء الحقول كما تُصدرها sieve/calc.ts: min / max / ok — لا min_passing/passed.
-            const sp = specBy.get(key);
-            const lo = sp ? n(sp.min) : null;
-            const hi = sp ? n(sp.max) : null;
-            const ok = sp ? (typeof sp.ok === "boolean" ? sp.ok : null) : null;
             return (
               <tr key={i} className={trPrint}>
                 <td className={`${td} font-semibold`} dir="ltr">{s(r.label) ?? "—"}</td>
@@ -159,12 +173,18 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
                 <td className={td} dir="ltr">{fmtN(n(r.pct_retained))}</td>
                 <td className={td} dir="ltr">{fmtN(n(r.cum_retained))}</td>
                 <td className={`${td} font-bold text-navy`} dir="ltr">{fmtN(n(r.pct_passing))}</td>
-                {specBy.size > 0 && (
-                  <td className={`${td} ${ok === false ? "text-red-700" : ok === true ? "text-green-700" : ""}`} dir="ltr">
-                    {lo == null && hi == null ? "—" : `${lo ?? ""}–${hi ?? ""}`}
-                    {ok == null ? "" : ok ? " ✓" : " ✗"}
-                  </td>
-                )}
+                {specSets.map((set, si) => {
+                  const sp = set.by.get(key);
+                  const lo = sp ? n(sp.min) : null;
+                  const hi = sp ? n(sp.max) : null;
+                  const ok = sp && typeof sp.ok === "boolean" ? sp.ok : null;
+                  return (
+                    <td key={si} className={`${td} ${ok === false ? "text-red-700" : ok === true ? "text-green-700" : ""}`} dir="ltr">
+                      {lo == null && hi == null ? "—" : `${lo ?? ""}–${hi ?? ""}`}
+                      {ok == null ? "" : ok ? " ✓" : " ✗"}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
@@ -186,7 +206,10 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
         ]}
       />
       <RemarksBlock
-        lines={[...(s(summary.spec_name) ? [`Specification envelope: ${s(summary.spec_name)} (Project Specifications)`] : [])]}
+        lines={specSets.flatMap((set, i) =>
+          // ‏مغلَّفٌ بلا اسم لا يستحقّ سطرًا: «Project Specifications (Project Specifications)» ضجيج.
+          set.name ? [`Specification envelope${specSets.length > 1 ? ` ${i + 1}` : ""}: ${set.name} (Project Specifications)`] : [],
+        )}
         passed={ctx.passed}
       />
     </WorksheetFrame>
