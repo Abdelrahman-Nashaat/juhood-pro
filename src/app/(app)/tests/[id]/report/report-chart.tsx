@@ -1,33 +1,27 @@
 "use client";
 
 import { EChart } from "@/components/charts/echart";
-import { proctorChartOption } from "@/lib/tests/proctor/chart";
-import { sieveChartOption } from "@/lib/tests/sieve/chart";
-import { plasticityChartOption, flowChartOption } from "@/lib/tests/atterberg/chart";
-import { cbrChartOption } from "@/lib/tests/cbr/chart";
-import { plateLoadChartOption } from "@/lib/tests/plate_load/chart";
+import { chartsFor } from "@/lib/tests/charts";
 
+/**
+ * ‏مخطّطات الفحص على الشاشة — تُقرأ من السجلّ الواحد `lib/tests/charts.ts`.
+ *
+ * ‏كانت هنا سلسلةُ `if` مكتوبةٌ بِيَد، ونسخةٌ ثانيةٌ منها في `reports/chart-image.ts`
+ * ‏وثالثةٌ في `reports/study.ts`. انحرفت الثلاث عن الوحدات فاختفت أربعةُ مخطّطاتٍ
+ * ‏مكتوبةٍ عن العميل — التفصيل في رأس السجلّ.
+ */
 export function TestReportChart({ testKey, summary }: { testKey: string; summary: Record<string, unknown> }) {
-  if (testKey === "proctor") {
-    return <EChart option={proctorChartOption(summary as Parameters<typeof proctorChartOption>[0])} height={320} />;
-  }
-  if (testKey === "sieve") {
-    return <EChart option={sieveChartOption(summary as Parameters<typeof sieveChartOption>[0])} height={300} />;
-  }
-  if (testKey === "cbr") {
-    return <EChart option={cbrChartOption(summary as Parameters<typeof cbrChartOption>[0])} height={300} />;
-  }
-  if (testKey === "plate_load") {
-    return <EChart option={plateLoadChartOption(summary as Parameters<typeof plateLoadChartOption>[0])} height={300} />;
-  }
-  if (testKey === "atterberg") {
-    const flow = flowChartOption(summary as Parameters<typeof flowChartOption>[0]);
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <EChart option={plasticityChartOption(summary as Parameters<typeof plasticityChartOption>[0])} height={280} />
-        {flow && <EChart option={flow} height={280} />}
-      </div>
-    );
-  }
-  return null;
+  const charts = chartsFor(testKey, summary);
+  if (!charts.length) return null;
+
+  return (
+    <div className={charts.length > 1 ? "grid grid-cols-1 gap-4 sm:grid-cols-2" : ""}>
+      {charts.map(({ def, option }) => (
+        <figure key={def.id} className="min-w-0">
+          <EChart option={option} height={def.height} />
+          <figcaption className="mt-1 text-center text-xs text-muted-foreground">{def.titleAr}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
 }

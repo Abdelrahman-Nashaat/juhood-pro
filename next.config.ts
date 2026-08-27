@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
    * ‏للالتباس: بيئتان بمظهر واحد.
    */
   distDir: process.env.E2E_STAGING === "1" ? ".next-staging" : ".next",
+
+  /*
+   * ‏خطّ مخطّطات المطبوع يُحزَم مع دوال الخادم صراحةً. `resvg` لا يقبل إلّا مسار ملفّ،
+   * ‏ولا يستدلّ متتبِّعُ Next على ملفٍّ يُبنى مسارُه في وقت التشغيل — فيُنشَر بلا خطّ،
+   * ‏فتخرج عربية كل مخطّطٍ مربّعاتٍ سوداء عند العميل بينما هي سليمة على جهاز المطوّر.
+   */
+  outputFileTracingIncludes: {
+    "/**": ["./src/assets/fonts/*.ttf"],
+  },
 };
 
 export default nextConfig;

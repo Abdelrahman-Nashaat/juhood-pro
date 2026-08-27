@@ -5,6 +5,8 @@ import { ReportDocument, type ReportModel } from "@/app/(app)/reports/[id]/repor
 import { reportToHtml, type ExportModel } from "./report-html";
 import { STAMP_ALT_AR } from "@/lib/company/stamp";
 import type { Report, ReportStatus } from "@/lib/types";
+import { runTestCalc } from "@/lib/tests/run";
+import { FORMULA_CASES } from "@/lib/tests/xlsx-formulas.cases";
 
 /**
  * ‏السطحان اللذان كانا بلا تغطية.
@@ -143,5 +145,48 @@ describe("تصدير DOCX/HTML — الختم في `footer` لا في المتن
     const { footer } = reportToHtml(exportModel("approved", null));
     expect(hasStamp(footer)).toBe(false);
     expect(footer).toContain("جودة نختبرها");
+  });
+});
+
+/**
+ * ‏**كتلة الرسم البياني في التصدير — السطح الذي لم يقده اختبارٌ قطّ.**
+ *
+ * ‏ولذلك بقي عيبان مستورَين: وحدةٌ بلا مخطّطٍ تُنتج نصًّا فارغًا (كتلةُ «رسم بياني» تُطبع
+ * ‏**بلا شيءٍ ولا كلمة**)، وعربيةُ المخطّطات المرسومة على الخادم كانت مربّعاتٍ سوداء.
+ */
+describe("تصدير DOCX — كتلة الرسم البياني لا تُفرِّغ الوثيقة بصمت", () => {
+  const FD_RAW = {
+    method: "sand_cone", standard: "ASTM D1556", mdd_ref: 1.8, required_rc_percent: 95,
+    points: [
+      { point_no: "1", wet_soil_g: 2105, jar_cone_before_g: 6519, jar_cone_after_g: 3040, cone_plate_sand_g: 1457, sand_density_g_cm3: 1.67, wet_soil_can_g: 129.6, dry_soil_can_g: 125.8, can_g: 30.2 },
+      { point_no: "2", wet_soil_g: 2131, jar_cone_before_g: 6455, jar_cone_after_g: 3070, cone_plate_sand_g: 1457, sand_density_g_cm3: 1.64, wet_soil_can_g: 114.7, dry_soil_can_g: 111.5, can_g: 32.5 },
+    ],
+  };
+
+  function withChart(testKey: string, raw: unknown): string {
+    const run = runTestCalc(testKey, raw);
+    if (!run.ok) throw new Error(run.error);
+    const m = exportModel("approved", null);
+    const TID = "00000000-0000-4000-8000-0000000000aa";
+    return reportToHtml({
+      ...m,
+      content: { blocks: [{ id: "c1", type: "test_chart" as const, test_id: TID }] },
+      testMeta: new Map([[TID, { test_key: testKey, standard: null }]]),
+      resolveTest: () => ({ ok: true, result: run.result }),
+    } as ExportModel).body;
+  }
+
+  it("‏الكثافة الحقلية ⇒ صورةُ مخطّطٍ فعليّة بعنوانها (كانت تُطبع فراغًا)", () => {
+    const body = withChart("field_density", FD_RAW);
+    expect(body, "لا صورة مخطّط في تصدير الكثافة الحقلية").toContain("<img src=\"data:image/png;base64,");
+    expect(body).toContain("نسبة الدك لكل نقطة مقابل الحد المطلوب");
+    expect(body).not.toContain("تعذّر");
+  });
+
+  it("‏وحدةٌ بلا مخطّطٍ بقصد ⇒ سببٌ مكتوبٌ لا مساحةٌ بيضاء", () => {
+    const body = // ‏نفسُ بيانات شاهد إكسل — مصدرٌ واحدٌ للحالات لا نسخةٌ مخمَّنة تنكسر بصمت.
+    withChart("moisture", FORMULA_CASES.find((c) => c.testKey === "moisture")!.raw);
+    expect(body).toContain("لا يتضمّن هذا الفحص مخطّطًا علميًّا");
+    expect(body).not.toContain("<img src=\"data:image/png;base64,");
   });
 });

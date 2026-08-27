@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { chartFontOptions } from "@/lib/reports/chart-font";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,9 +34,21 @@ export async function GET() {
     dbOk = false;
   }
 
+  /*
+   * ‏خطُّ المخطّطات العربيّ: العطبُ الذي يخصّه **لا يمكن أن يراه اختبارٌ محليّ** — الملفّ
+   * ‏موجودٌ دائمًا في نسخة المستودع، والسؤال الحقيقي هل حزَمَه المتتبِّع في دالّة الخادم.
+   * ‏وإن لم يحزمه رجع الرسمُ إل خطوط المضيف، ولا خطَّ عربيًّا في تشغيل Linux ⇒ عربيةُ
+   * ‏كلّ مخطّطٍ في تصدير Word مربّعاتٌ سوداء عند العميل، بصمتٍ تام.
+   *
+   * ‏ولا يُسقِط الحالة إل 503: التطبيق سليمٌ وظيفيًّا، والقاعدةُ وحدها تحكم الرمز (عقدٌ
+   * ‏موثَّق أعلاه ويعتمده المراقب الخارجي). علَمٌ يُقرأ لا إنذارٌ يُطلق.
+   */
+  const chartFontOk = !chartFontOptions().missing;
+
   const body = {
     status: dbOk ? "ok" : "degraded",
     db: dbOk,
+    chart_font: chartFontOk,
     // نسخة النشر تُعرّف أي إصدار يعمل الآن دون كشف أي سرّ — يضبطها Vercel تلقائيًّا.
     deployment: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
     latency_ms: Date.now() - startedAt,

@@ -2,46 +2,101 @@ import "server-only";
 import * as echarts from "echarts";
 import type { EChartsOption } from "echarts";
 import { Resvg } from "@resvg/resvg-js";
-import { proctorChartOption } from "@/lib/tests/proctor/chart";
-import { sieveChartOption } from "@/lib/tests/sieve/chart";
-import { plasticityChartOption, flowChartOption } from "@/lib/tests/atterberg/chart";
-import { cbrChartOption } from "@/lib/tests/cbr/chart";
-import { plateLoadChartOption } from "@/lib/tests/plate_load/chart";
+import { chartsFor } from "@/lib/tests/charts";
+import { logWarn } from "@/lib/observability/log";
+import { chartFontOptions, CHART_FONT_FAMILY, CHART_FONT_PATH } from "./chart-font";
 
 /**
  * Server-side chart rendering for exports (decision G). ECharts SSR (no DOM) → SVG (vector,
  * for PDF/print) → resvg PNG data-URI (for Word/DOCX). Reuses the SAME option builders as the
  * on-screen charts so exported figures match. resvg is Vercel-friendly (native + WASM fallback).
  */
-export function optionToSvg(option: EChartsOption, width = 680, height = 340): string {
+/**
+ * ‏**تطبيعُ الخيار قبل الرسم على الخادم — لأنّ المطبوع وسطٌ آخر.**
+ *
+ * ‏١) `textStyle`: راسمُ SVG في echarts يكتب `Microsoft YaHei` افتراضًا (خطٌّ صينيّ لا
+ * ‏يشكّل العربية وغيرُ موجودٍ على Linux). فرضُها هنا يُصلح **كلّ** مخطّط، الحاليَّ والقادم.
+ *
+ * ‏٢) `legend.type`: وسيلةُ إيضاحٍ من نوع `scroll` تعرض صفحةً واحدةً وسهمَي تصفّح. وهذا
+ * ‏مقبولٌ على الشاشة حيث يُنقَر السهم — أمّا في **صورةٍ ساكنة داخل تقرير أو ملفّ Word
+ * ‏فالسهم ميّت وبقيّة البنود مفقودةٌ إل الأبد**. قِسْتُها على منحنى الدك: ٤ بنودٍ ظاهرة
+ * ‏من ٦، والباقي خلف «1/3». فتُحوَّل إل `plain` لتلتفّ في أسطر.
+ *
+ * ‏٣) `grid.top`: والالتفافُ بلا مساحةٍ يضع السطر الثاني **فوق** منطقة الرسم. فيُقدَّر عددُ
+ * ‏الأسطر من عدد البنود وعرض اللوحة، ويُنزَّل الرسم بقدرها.
+ *
+ * ‏٤) `grid.right`: تسميةُ خطّ المرجع تُرسم خارج الشبكة يمينًا فتُقصّ («1.9» ← «1.9|»).
+ */
+function ssrNormalize(option: EChartsOption, width: number): EChartsOption {
+  const o = option as Record<string, unknown>;
+  const legend = o.legend as Record<string, unknown> | undefined;
+  const grid = (o.grid as Record<string, number> | undefined) ?? {};
+
+  let gridTop = grid.top;
+  let normLegend = legend;
+  if (legend) {
+    const data = Array.isArray(legend.data) ? (legend.data as unknown[]).length : 0;
+    const named = Array.isArray(o.series)
+      ? (o.series as { name?: string }[]).filter((x) => x && typeof x.name === "string").length
+      : 0;
+    const items = Math.max(data, named, 1);
+    // ‏١٩٠ بكسل لكل بندٍ تقديرٌ متحفّظ: قياسُ echarts للعربية **أضيقُ** من الحقيقة، فالخطأ
+    // ‏يقع في الجهة الآمنة (مساحةٌ زائدة) لا في التراكب.
+    const perRow = Math.max(1, Math.floor(width / 190));
+    const rows = Math.ceil(items / perRow);
+    gridTop = Math.max(grid.top ?? 0, 20 + rows * 27);
+    normLegend = { ...legend, type: "plain" };
+  }
+
+  return {
+    ...o,
+    textStyle: { ...(o.textStyle as object), fontFamily: CHART_FONT_FAMILY },
+    ...(normLegend ? { legend: normLegend } : {}),
+    grid: { ...grid, ...(gridTop != null ? { top: gridTop } : {}), right: Math.max(grid.right ?? 0, 46) },
+  } as EChartsOption;
+}
+
+/**
+ * ‏عرضُ التصدير الافتراضي ٩٠٠ بكسل بينما تُعرض الصورة بعرض ٦٤٠ في الوثيقة: الفائضُ
+ * ‏يشتري حدّةً في الطباعة **وسعةً لوسيلة الإيضاح العربية** التي يقيسها echarts أضيقَ
+ * ‏من حقيقتها. ولا يكلّف شيئًا — الصورة تُصغَّر عند العرض.
+ */
+export function optionToSvg(option: EChartsOption, width = 900, height = 400): string {
   const chart = echarts.init(null, null, { renderer: "svg", ssr: true, width, height });
-  chart.setOption(option);
+  chart.setOption(ssrNormalize(option, width));
   const svg = chart.renderToSVGString();
   chart.dispose();
   return svg;
 }
 
-export function optionToPngDataUrl(option: EChartsOption, width = 680, height = 340): string {
+let fontWarned = false;
+
+export function optionToPngDataUrl(option: EChartsOption, width = 900, height = 400): string {
   const svg = optionToSvg(option, width, height);
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng();
+  const { font, missing } = chartFontOptions();
+  if (missing && !fontWarned) {
+    fontWarned = true;
+    // ‏غيابُ الخطّ لا يُبتلع: مخرَجُه عربيةٌ مربّعاتٌ في وثيقةٍ تذهب لعميل.
+    logWarn("chart_image.font_missing", { path: CHART_FONT_PATH });
+  }
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: width }, font }).render().asPng();
   return `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
 }
 
 type Summary = Record<string, unknown>;
 
-/** The scientific chart option(s) for a test — mirrors the on-screen TestReportChart mapping. */
+/**
+ * ‏خيارات المخطّطات العلمية لهذا الفحص — تُقرأ من **السجلّ الواحد** `lib/tests/charts.ts`،
+ * ‏وهو نفسه الذي تقرأ منه الشاشة. كان هنا مفتاحُ `switch` ثانٍ انحرف عن الوحدات فأخفى
+ * ‏أربعة مخطّطات عن العميل؛ التفصيل في رأس السجلّ.
+ */
 export function testChartOptions(testKey: string, summary: Summary): EChartsOption[] {
-  switch (testKey) {
-    case "proctor": return [proctorChartOption(summary as Parameters<typeof proctorChartOption>[0])];
-    case "sieve": return [sieveChartOption(summary as Parameters<typeof sieveChartOption>[0])];
-    case "cbr": return [cbrChartOption(summary as Parameters<typeof cbrChartOption>[0])];
-    case "plate_load": return [plateLoadChartOption(summary as Parameters<typeof plateLoadChartOption>[0])];
-    case "atterberg": {
-      const flow = flowChartOption(summary as Parameters<typeof flowChartOption>[0]);
-      return [plasticityChartOption(summary as Parameters<typeof plasticityChartOption>[0]), ...(flow ? [flow] : [])];
-    }
-    default: return [];
-  }
+  return chartsFor(testKey, summary).map((c) => c.option);
+}
+
+/** ‏عناوين المخطّطات المتاحة فعلًا لهذه البيانات — ليقول المطبوع ما الذي رسمه. */
+export function testChartTitles(testKey: string, summary: Summary): string[] {
+  return chartsFor(testKey, summary).map((c) => c.def.titleAr);
 }
 
 export function customChartOption(

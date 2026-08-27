@@ -1,5 +1,6 @@
 import { newBlock, type Block, type ReportContent } from "./blocks";
 import type { ReportType } from "@/lib/types";
+import { TEST_CHARTS } from "@/lib/tests/charts";
 
 /**
  * Seeds a report's initial block layout (decision C). The engineer then edits narrative;
@@ -8,8 +9,14 @@ import type { ReportType } from "@/lib/types";
  */
 export type SkeletonTest = { id: string; test_key: string };
 
-// Tests whose calc modules emit a scientific chart (mirrors TestReportChart).
-const CHART_KEYS = new Set(["proctor", "sieve", "cbr", "plate_load", "atterberg"]);
+/*
+ * ‏أيُّ فحصٍ يستحقّ كتلةَ مخطّط: يُقرأ من السجلّ الواحد لا من قائمةٍ منسوخة. كانت هنا
+ * ‏نسخةٌ ثالثةٌ مكتوبةٌ بِيَد («mirrors TestReportChart») تُسقِط الكثافة الحقلية والتحليل
+ * ‏الكيميائي وSPT — فالدراسةُ المبذورة آليًّا لا تحمل لها كتلةَ مخطّطٍ أصلًا.
+ */
+const CHART_KEYS: ReadonlySet<string> = new Set(
+  (Object.keys(TEST_CHARTS) as (keyof typeof TEST_CHARTS)[]).filter((k) => TEST_CHARTS[k].length > 0),
+);
 // Tests that feed USCS/AASHTO classification.
 const CLASSIFY_KEYS = new Set(["sieve", "atterberg"]);
 

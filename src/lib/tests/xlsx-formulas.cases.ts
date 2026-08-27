@@ -103,9 +103,11 @@ export const FORMULA_CASES: FormulaCase[] = [
     },
   },
   {
-    label: "التحليل الكيميائي — الفقد بالحرق (D2974)",
+    label: "التحليل الكيميائي — كبريتات وكلوريد وpH وفقدٌ بالحرق",
     testKey: "chemical",
-    raw: { sulfate_mode: "direct", ph_medium: "water", organic_oven_dry_g: 50.0, organic_ash_g: 48.4 },
+    // ‏أُضيفت الكبريتات والكلوريد وpH بعد أن كشف اختبارُ المخطّطات أنّ الحالة كانت تقيس
+    // ‏الفقدَ بالحرق وحده — فمخطّطُ فئة التعرّض المُعلَن لا يجد ما يرسمه. ٠٫٣٤٪ تقع في S2.
+    raw: { sulfate_mode: "direct", sulfate_pct: 0.34, chloride_pct: 0.09, ph: 7.8, ph_medium: "water", organic_oven_dry_g: 50.0, organic_ash_g: 48.4 },
   },
   {
     label: "التحليل المنخلي — تدرّج كامل",

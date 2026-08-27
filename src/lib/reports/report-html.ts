@@ -13,7 +13,8 @@ import type { AccreditationClaim } from "@/lib/company/accreditation";
 import { DECISION_RULE_AR, DECISION_RULE_EN, DECISION_RULE_CITATION } from "@/lib/reports/decision-rule";
 import { blockTestIds, type Block, type ReportContent } from "./blocks";
 import { selectFields, type ResolvedTest } from "./resolve";
-import { testChartOptions, customChartOption, optionToPngDataUrl } from "./chart-image";
+import { customChartOption, optionToPngDataUrl } from "./chart-image";
+import { chartsFor, NO_CHART_REASON } from "@/lib/tests/charts";
 
 /** `status` is the calibration verdict AT THE TEST DATE, not as of export time. */
 export type ExportEq = { code: string; name_ar: string; category: string; status: CalAtDate; due_at: string | null };
@@ -138,11 +139,35 @@ function fieldsTable(result: CalcResult, fields: "all" | string[]) {
   return `<table style="width:100%;border-collapse:collapse;font-size:12px">${rows}</table>`;
 }
 
+/**
+ * ‏صورُ مخطّطات الفحص للمطبوع والمصدَّر، ومعها **تعليقٌ باسم كل مخطّط**.
+ *
+ * ‏كان التعليق أعلاه يقول «لا تُفرِّغ وثيقةً رسمية بصمت»، وكان `catch` وحده يحرسه — فلا
+ * ‏يلتقط إلّا الاستثناء. أمّا الحالة الفعلية فكانت **قائمةً فارغة**: وحدةٌ بلا مخطّطٍ في
+ * ‏السجلّ تُعيد `[]`، فيصير `join("")` نصًّا فارغًا، فتُطبع كتلةُ «رسم بياني» بلا شيءٍ
+ * ‏إطلاقًا ولا كلمةَ تفسير. وقع ذلك على الكثافة الحقلية — أحد تقريرَي المالك الحقيقيَّين.
+ */
 function chartImgs(testKey: string, summary: Record<string, unknown>) {
   try {
-    return testChartOptions(testKey, summary)
-      .map((opt) => `<img src="${optionToPngDataUrl(opt)}" style="width:100%;max-width:640px" />`)
-      .join("");
+    const charts = chartsFor(testKey, summary);
+    if (charts.length) {
+      return charts
+        .map(({ def, option }) =>
+          // ‏كلّ مخطّطٍ بارتفاعه المُعلن في السجلّ — مخطّطُ فئة التعرّض شريطٌ منخفض، ومقطعُ
+          // ‏الجسّة عمودٌ طويل؛ ارتفاعٌ واحدٌ للجميع يمطّ أحدهما ويخنق الآخر.
+          `<figure style="margin:6px 0"><img src="${optionToPngDataUrl(option, 900, def.height + 80)}" style="width:100%;max-width:640px" />` +
+          `<figcaption style="font-size:11px;color:#666;text-align:center;margin-top:2px">${esc(def.titleAr)}</figcaption></figure>`,
+        )
+        .join("");
+    }
+    // ‏لا مخطّط: يُقال السبب صراحةً. غيابٌ معلَّلٌ خيرٌ من مساحةٍ بيضاء يظنّها القارئ عطبًا.
+    const declared = NO_CHART_REASON[testKey as keyof typeof NO_CHART_REASON];
+    logWarn("report_html.chart_none", { test_key: testKey, declared: Boolean(declared) });
+    return failNote(
+      declared
+        ? `لا يتضمّن هذا الفحص مخطّطًا علميًّا — ${declared} أزل كتلة الرسم البياني من التقرير.`
+        : "تعذّر رسم مخطّط لهذا الفحص من البيانات المُدخَلة — أكمل نقاط القياس أو أزل كتلة الرسم البياني.",
+    );
   } catch (e) {
     // Never blank an official document silently — say the chart failed.
     logWarn("report_html.chart_render_failed", { test_key: testKey, error: e });
