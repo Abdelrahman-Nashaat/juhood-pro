@@ -35,6 +35,17 @@ export type ParsedSheet = {
   unansweredHeaderFields: string[];
   /** ‏صفوفٌ في ورقةٍ ذاتِ عمودٍ فارز، لم يُعرف لأيّ تجربةٍ تنتمي. */
   unroutedRows: number;
+  /**
+   * ‏خاناتُ «بيانات الكشف» التي **ما زالت بقيمة المثال** — تُذكر ولا تُبتلع.
+   *
+   * ‏صفُّ المثال لا يُستورد، وكانت القاعدة مطبَّقةً على صفوف الجدول وحدها. أمّا كتلةُ
+   * ‏بيانات الكشف فتُقرأ كما هي — فمن كتب قراءاته ولم يلمس الكتلة استورد **الكثافة
+   * ‏الجافة القصوى 1.80 ونسبة الدك المطلوبة 95٪ من مثالٍ لا من بروكتور**، وعليهما
+   * ‏يقوم حكمُ «مطابق / غير مطابق» في تقريرٍ يُسلَّم.
+   */
+  exampleHeaderFields: string[];
+  /** ‏الكتلةُ كلُّها لم تُمَسّ — ورقةٌ تُرفض، لا تُصحَّح بالتخمين. */
+  headerUntouched: boolean;
   /** ‏كم عمودًا من أعمدة هذا القالب وُجد في الورقة — به يُرجَّح قالبٌ على قالب. */
   matchedColumns: number;
 };
@@ -122,6 +133,22 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
     .filter((c) => c.mustBeAnswered && (c.type === "boolean" ? toBoolean(header[c.key]) == null : txt(header[c.key]) === ""))
     .map((c) => c.labelAr);
 
+  /*
+   * ‏وكتلةُ الكشف تُقاس بالمثال كما تُقاس الصفوف. والحكمُ على درجتين عمدًا:
+   *
+   * ‏لم تُمَسّ الكتلةُ كلُّها ⇒ **ترفض الورقة**، فهذا نسيانٌ لا مصادفة.
+   * ‏بقيت خانةٌ أو اثنتان ⇒ **تُذكران** ولا تُحذفان: 0.30 م مقاسُ اللوحة القياسيّ،
+   * ‏و«sand_cone» طريقةُ أكثر الكشوف — فحذفُ ما يوافق المثالَ يمحو قيمًا صحيحة.
+   */
+  const exampleHeaderFields: string[] = [];
+  let filled = 0;
+  sheet.header.forEach((col, i) => {
+    const v = header[col.key];
+    if (txt(v) === "") return;
+    filled++;
+    if (txt(v) === txt(sheet.headerExample[i] ?? null)) exampleHeaderFields.push(col.labelAr);
+  });
+
   return {
     sheet,
     payload: { header, rows },
@@ -130,6 +157,8 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
     missingRequiredColumns,
     unansweredHeaderFields,
     unroutedRows,
+    exampleHeaderFields,
+    headerUntouched: filled > 1 && exampleHeaderFields.length === filled,
     matchedColumns: colIndex.size,
   };
 }

@@ -4,7 +4,7 @@ import { buildFieldTemplateWorkbook } from "./workbook";
 import { readWorkbookGrids } from "./read-xlsx";
 import { parseFieldWorkbook } from "./parse";
 import { examplePayload, toRawInputs } from "./to-raw";
-import { ATTERBERG_SHEET, CBR_SHEET, SIEVE_SHEET, TEMPLATE_SHEETS, type TemplateSheet } from "./template";
+import { ATTERBERG_SHEET, CBR_SHEET, PLATE_LOAD_SHEET, SIEVE_SHEET, TEMPLATE_SHEETS, type TemplateSheet } from "./template";
 import { runTestCalc } from "@/lib/tests/run";
 
 /**
@@ -49,6 +49,20 @@ describe("‏أمثلةُ القالب — الجوابُ المنشور يخر�
     expect(s.swell).toBe(2.0);
     // ‏حالةُ العيّنة واقعةٌ تُطبع على الكشف — والمثالُ يقول «نعم» فتصل `true` لا افتراضًا.
     expect(s.soaked).toBe(true);
+  });
+
+  /*
+   * ‏هذه الورقةُ وحدها مثالُها **من كشفٍ أصدره المختبر بنفسه**، وجوابُها المنشور مطبوعٌ
+   * ‏على ورقته. فإن اختلف الحسابُ عن ورقتهم ظهر هنا قبل أن يظهر عندهم.
+   */
+  it("‏قرص التحميل: كشفُ JHDPRO-26-7-004 ⇐ هبوط 8.90 مم · K = 66318 ك.ن/م³", () => {
+    const s = computeExample(PLATE_LOAD_SHEET).summary as Record<string, unknown>;
+    const stages = s.stage_detail as { s: number }[];
+    expect(stages).toHaveLength(5);
+    expect(stages.at(-1)!.s).toBe(8.9);
+    expect(Math.round(s.ks_max as number)).toBe(66318);
+    // ‏وشوطُ الرفع وصل إلى `unload_stages` لا إلى `stages` — العمودُ «الشوط» يفرزهما.
+    expect((s.unload_detail as unknown[]).length).toBe(4);
   });
 
   it("‏كلُّ ورقةٍ تحمل مصدرَ مثالها مكتوبًا — ولا ورقةَ تدّعي مرجعًا بلا اسمه", () => {
@@ -156,6 +170,104 @@ describe("‏استيرادُ الأوراق الثلاث المضافة — م�
       (ws) => { ws.name = "Atterberg (renamed by the lab)"; },
     );
     expect(r.sheets.map((s) => s.sheet.testKey)).toEqual(["atterberg"]);
+  });
+
+  /*
+   * ‏الصفُّ هنا **فترةٌ زمنية لا مرحلة**: خمسةُ صفوفٍ برقم المرحلة نفسه تصير مرحلةً واحدة،
+   * ‏وهبوطُها متوسّطُ عدّاداتها في **آخر** فترة — وهي القراءة المستقرّة. ولو سُطّحت الورقةُ
+   * ‏صفًّا لكلّ مرحلة لضاع الزمنُ كلُّه، وعليه يقوم حكمُ الكشف.
+   */
+  it("‏قرص التحميل: خمسُ فتراتٍ تُجمَع مرحلةً — والمستقرّة (الأكبر زمنًا) هي المعتمدة", async () => {
+    const times: [string, number][] = [["0:30", 0.5], ["1:00", 1], ["2:00", 2], ["3:00", 3], ["6:00", 6]];
+    const rows: (string | number | null)[][] = [];
+    // ‏قراءاتٌ تتزايد مع الزمن، وآخرُها 4.00 و5.00 ⇒ الهبوط المعتمد 4.50 مم.
+    times.forEach(([lbl, t], i) => {
+      rows.push(["تحميل", "S1", i === 0 ? 5.0 : null, null, null, lbl, t, 3.0 + i * 0.25, 4.0 + i * 0.25, null, null]);
+    });
+    times.forEach(([lbl, t], i) => {
+      rows.push(["تحميل", "S2", i === 0 ? 10.0 : null, null, null, lbl, t, 6.0 + i * 0.25, 7.0 + i * 0.25, null, null]);
+    });
+    /*
+     * ‏وشوطُ التفريغ يُرقَّم من جديد في كثيرٍ من الأوراق، فقد يحمل رقمَ مرحلةِ تحميل.
+     * ‏فمفتاحُ التجميع يحمل شوطَه معه، وإلّا التقت مرحلتان مختلفتان في واحدة.
+     */
+    rows.push(["تفريغ", "S1", 5.0, null, null, "6:00", 6, 2.0, 3.0, null, null]);
+    const r = await uploadWith("قرص التحميل", rows, (ws) => {
+      setHeaderValue(ws, "jack_factor_kn_per_mpa", 1.6668);
+    });
+    expect(r.sheets.map((x) => x.sheet.testKey)).toEqual(["plate_load"]);
+    const raw = toRawInputs(r.sheets[0].sheet, r.sheets[0].payload) as Record<string, unknown>;
+    const stages = raw.stages as { pressure_mpa: number; intervals: unknown[] }[];
+    expect(stages).toHaveLength(2);
+    expect(stages[0].intervals).toHaveLength(5);
+    // ‏«S1» في شوط التفريغ مرحلةٌ أخرى لا امتدادٌ لمرحلة التحميل «S1».
+    expect(raw.unload_stages as unknown[]).toHaveLength(1);
+    // ‏ضغطُ المرحلة كُتب في أوّل صفوفها وحده — ويصل إلى المرحلة كلّها.
+    expect(stages[0].pressure_mpa).toBe(5);
+    expect(stages[1].pressure_mpa).toBe(10);
+    const run = runTestCalc("plate_load", raw);
+    expect(run.ok, run.ok ? "" : run.error).toBe(true);
+    if (run.ok) {
+      const detail = (run.result.summary as Record<string, unknown>).stage_detail as { s: number }[];
+      expect(detail.map((d) => d.s)).toEqual([4.5, 7.5]);
+    }
+  });
+
+  /*
+   * ‏من يكتب «6:00» في خانةٍ عامّة يُخزّنها إكسل **وقتًا** — تاريخًا على يومه الصفريّ.
+   * ‏فكانت تعود «1899-12-30» وتُطبع كذلك في جدول الفترات على كشفٍ يُسلَّم.
+   */
+  it("‏زمنٌ خزّنه إكسل وقتًا يعود «6:00» لا «1899-12-30»", async () => {
+    const r = await uploadWith(
+      "قرص التحميل",
+      [["تحميل", "S1", 5.0, null, null, null, 6, 3.0, 4.0, null, null]],
+      (ws) => {
+        /*
+         * ‏عمودُ الزمن في قالبنا **منسَّقٌ نصًّا** فلا يحوّل إكسلُ ما يُكتب فيه. وهنا
+         * ‏يُحاكى ما يقع حين يضيع ذلك التنسيق — بلصقٍ من ورقةٍ أخرى أو بعمودٍ أُعيد
+         * ‏إنشاؤه: خليّةُ وقتٍ حقيقية على يوم إكسل الصفريّ.
+         */
+        const cell = ws.lastRow!.getCell(6);
+        cell.numFmt = "h:mm";
+        cell.value = new Date(Date.UTC(1899, 11, 30, 6, 0, 0));
+      },
+    );
+    const raw = toRawInputs(r.sheets[0].sheet, r.sheets[0].payload) as Record<string, unknown>;
+    const stage = (raw.stages as { intervals: { t_label: string }[] }[])[0];
+    expect(stage.intervals[0].t_label).toBe("6:00");
+  });
+
+  /*
+   * ‏**العيبُ الذي وجدتُه بالنظر إلى كشفٍ مطبوع.** صفُّ المثال لا يُستورد — وكانت القاعدة
+   * ‏مطبَّقةً على صفوف الجدول وحدها. أمّا كتلةُ «بيانات الكشف» فتُقرأ كما هي، فمن كتب
+   * ‏قراءاته ولم يلمس الكتلة استورد **الكثافة الجافة القصوى 1.80 ونسبة الدك المطلوبة 95٪**
+   * ‏من مثالٍ لا من بروكتور — وعليهما وحدهما يقوم حكمُ «مطابق / غير مطابق».
+   */
+  it("‏كتلةُ بيانات الكشف لم تُمَسّ ⇐ الورقةُ تُعلَّم مرفوضةً، ولا تُستورد قيمُ المثال", async () => {
+    const fd = TEMPLATE_SHEETS.find((x) => x.testKey === "field_density")!;
+    const r = await uploadWith(fd.titleAr, [fd.exampleRows[0].map((v, i) => (i === 0 ? "P-1" : v))]);
+    const s = r.sheets[0];
+    expect(s.headerUntouched, "‏كتلةٌ لم تُمَسّ مرّت كأنها بيانات الفنيّ").toBe(true);
+    // ‏وتُسمّى الخاناتُ بأعيانها لا «خطأٌ في الملفّ».
+    expect(s.exampleHeaderFields).toContain("الكثافة الجافة القصوى");
+    expect(s.exampleHeaderFields).toContain("أقل نسبة دك مطلوبة");
+  });
+
+  it("‏عُدِّلت الكتلةُ جزئيًّا ⇐ تمرّ، ويُقال ما بقي منها بقيمة المثال", async () => {
+    const fd = TEMPLATE_SHEETS.find((x) => x.testKey === "field_density")!;
+    const r = await uploadWith(
+      fd.titleAr,
+      [fd.exampleRows[0].map((v, i) => (i === 0 ? "P-2" : v))],
+      (ws) => {
+        setHeaderValue(ws, "description", "دمك دفان — مشروعٌ آخر");
+        setHeaderValue(ws, "mdd_ref", 1.92);
+      },
+    );
+    const s = r.sheets[0];
+    expect(s.headerUntouched).toBe(false);
+    expect(s.exampleHeaderFields).not.toContain("الكثافة الجافة القصوى");
+    // ‏وما لم يُمَسّ يُذكر — «0.30 م» قد تكون قيمةً صحيحة، فلا تُحذف ولا يُسكَت عنها.
+    expect(s.exampleHeaderFields).toContain("أقل نسبة دك مطلوبة");
   });
 
   it("‏ورقةُ رطوبةٍ أُعيدت تسميتها تبقى رطوبةً — الترجيحُ لا يقلب الأصل", async () => {

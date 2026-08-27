@@ -146,6 +146,17 @@ export function FieldImportDialog({ requests }: { requests: Req[] }) {
                     <b>{s.titleAr}</b> — {s.error}
                   </p>
                 ))}
+                {/*
+                  * ‏خانةٌ في بيانات الكشف ما زالت بقيمة المثال: تُقال ولا تُحذف. حذفُها
+                  * ‏يمحو قيمًا صحيحةً توافق المثال مصادفةً (0.30 م مقاسُ اللوحة القياسيّ)،
+                  * ‏والسكوتُ عنها يُمرِّر كثافةً قصوى ونسبةَ دكٍّ من مثالٍ لا من بروكتور.
+                  */}
+                {preview.sheets.some((s) => !s.error && s.exampleHeaderFields.length > 0) && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                    خاناتٌ في «بيانات الكشف» ما زالت بقيمة المثال — تأكّد أنها قيمُك أنت:{" "}
+                    {[...new Set(preview.sheets.filter((s) => !s.error).flatMap((s) => s.exampleHeaderFields))].join("، ")}
+                  </p>
+                )}
                 {preview.sheets.some((s) => s.unknownColumnKeys.length > 0) && (
                   <p className="text-xs text-amber-800">
                     أعمدةٌ لا يعرفها القالب سُتترك:{" "}

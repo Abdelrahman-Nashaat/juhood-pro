@@ -19,8 +19,9 @@ import type { TestKey } from "@/lib/types";
  * ‏فيظنّ أرقامًا مرجعيةً ما ليس كذلك. فصار لكلّ ورقةٍ مصدرُها مكتوبًا، ومن لا مصدر له
  * ‏يقول ذلك صراحةً.
  *
- * ‏وأمثلةُ الأوراق الثلاث المضافة (تدرّج · أتربرغ · CBR) **مسائلُ منشورةٌ جوابُها معلوم**:
- * ‏من عبّأ القالب بها وحسبه يخرج بالرقم المنشور نفسه، وهو أنفعُ ما يُوضَع في مثال.
+ * ‏وأمثلةُ الأوراق المضافة (تدرّج · أتربرغ · CBR · قرص التحميل) **مسائلُ جوابُها معلوم**:
+ * ‏ثلاثٌ منشورةٌ في مراجعها، والرابعةُ **قراءاتُ كشفٍ أصدره المختبر بنفسه وجوابُه مطبوعٌ
+ * ‏على ورقته**. فمن عبّأ القالب بها وحسبه يخرج بالرقم نفسه — وهو أنفعُ ما يُوضَع في مثال.
  */
 
 export type TemplateColumn = {
@@ -72,6 +73,24 @@ export type TemplateSheet = {
     map: Record<string, string>;
     /** ‏ما يُعرض للفنيّ حين يكتب قيمةً غير معروفة. */
     acceptedAr: string;
+  };
+  /**
+   * ‏**ورقةٌ صفوفُها ليست عناصرَ المصفوفة بل أجزاءَ عناصرها.**
+   *
+   * ‏كشفُ قرص التحميل يُدوَّن هكذا في الورق: مرحلةُ تحميلٍ واحدة تحتها خمسُ قراءاتٍ زمنية
+   * (0:30 · 1:00 · 2:00 · 3:00 · 6:00) ‏على عدّادَي هبوط. فالصفُّ فترةٌ، والمرحلةُ مجموعةُ
+   * ‏صفوف. وتسطيحُها إلى صفٍّ لكلّ مرحلة يفقد القراءات الزمنية — وهي التي يُقرأ منها
+   * ‏الاستقرار، وعليها يقوم حكمُ الكشف كلِّه.
+   */
+  rowNest?: {
+    /** ‏العمود الذي يجمع الصفوف في مرحلةٍ واحدة (رقم المرحلة). */
+    groupByKey: string;
+    /** ‏أعمدةٌ تخصّ المرحلة كلَّها — تُؤخذ أوّلَ قيمةٍ غير فارغة في مجموعتها. */
+    stageKeys: string[];
+    /** ‏اسم مصفوفة الفترات داخل المرحلة. */
+    childKey: string;
+    /** ‏أعمدةُ العدّادات تُجمَع مصفوفةً واحدة داخل الفترة، بترتيبها. */
+    arrayKey?: { key: string; from: string[] };
   };
   /** حقول تخصّ الكشف كلّه لا الصفّ الواحد (تُكتب فوق الجدول). */
   header: TemplateColumn[];
@@ -341,6 +360,104 @@ export const CBR_SHEET: TemplateSheet = {
     "المسألة المرجعية لـ D1883 (مكبس 1935 مم²، إجهاد 450 رطل/بوصة² عند 0.1 بوصة و600 عند 0.2): جوابها CBR = 45.0٪ عند 0.1 بوصة و40.0٪ عند 0.2، وانتفاخ 2.0٪.",
 };
 
+/**
+ * ‏**قرص التحميل.** الوحيدُ من أوراق الحقل الذي **بين أيدينا ورقتُه الأصلية من حمزة**،
+ * ‏فأعمدتُه مطابَقةٌ عليها لا على تخميننا: مرحلةُ تحميلٍ تحتها قراءاتٌ زمنية على عدّادَين.
+ *
+ * ‏والصفُّ هنا **فترةٌ زمنية لا مرحلة** (`rowNest`): مرحلةٌ واحدة تجمعها صفوفُها برقمها،
+ * ‏وهبوطُها متوسّطُ عدّاداتها في آخر فترة — وهي القراءة المستقرّة التي تعتمدها الورقة.
+ * ‏وتسطيحُها صفًّا لكلّ مرحلة كان سيفقد الزمن كلَّه.
+ *
+ * ‏وشوطُ الرفع (التفريغ) يُكتب في الجدول نفسه بعمود «الشوط» — كما في الورقة الأصلية،
+ * ‏لا في ورقةٍ ثانية.
+ */
+export const PLATE_LOAD_SHEET: TemplateSheet = {
+  id: "plate_load",
+  titleAr: "قرص التحميل",
+  testKey: "plate_load",
+  standard: "ASTM D1196",
+  rowMeaningAr:
+    "صفّ لكل قراءة زمنية داخل المرحلة (0:30 · 1:00 · 2:00 · 3:00 · 6:00). صفوفُ المرحلة الواحدة تحمل رقمَها نفسه، وهبوطُها متوسّطُ العدّادات في آخر فترة.",
+  rowsKey: "stages",
+  rowSplit: {
+    columnKey: "cycle",
+    map: {
+      "تحميل": "stages", "حمل": "stages", load: "stages", loading: "stages",
+      "تفريغ": "unload_stages", "رفع": "unload_stages", unload: "unload_stages", unloading: "unload_stages",
+    },
+    acceptedAr: "«تحميل» أو «تفريغ» (ويُقبل load وunload)",
+  },
+  rowNest: {
+    groupByKey: "stage_no",
+    stageKeys: ["pressure_mpa", "load_kN", "ring_div"],
+    childKey: "intervals",
+    arrayKey: { key: "gauges", from: ["gauge_1", "gauge_2", "gauge_3", "gauge_4"] },
+  },
+  header: [
+    { key: "description", labelAr: "وصف العمل", labelEn: "DESCRIPTION", type: "text", required: true },
+    { key: "location", labelAr: "الموقع", labelEn: "LOCATION", type: "text", required: true },
+    { key: "point_no", labelAr: "رقم النقطة", labelEn: "POINT No.", type: "text" },
+    { key: "plate_size_m", labelAr: "مقاس اللوحة", labelEn: "PLATE SIZE", unit: "م", type: "number", required: true, hint: "القطر للدائرية والضلع للمربّعة. القياسيّ 0.30 م." },
+    { key: "plate_shape", labelAr: "شكل اللوحة", labelEn: "PLATE SHAPE", type: "text", hint: "circular (دائرية) أو square (مربّعة)." },
+    { key: "gauge_count", labelAr: "عدد عدّادات الهبوط", labelEn: "GAUGES", type: "number", hint: "عادةً 2. يُقارَن بعدد الأعمدة المعبّأة." },
+    {
+      key: "jack_factor_kn_per_mpa", labelAr: "معامل الجاك", labelEn: "JACK FACTOR", unit: "ك.ن/ميجاباسكال", type: "number",
+      hint: "لتحويل ضغط الجاك إلى حمل. اتركه فارغًا إن كتبتَ الحمل مباشرةً في عمود الحمل.",
+    },
+    { key: "jack_correction_kn", labelAr: "تصحيح الجاك", labelEn: "JACK CORRECTION", unit: "ك.ن", type: "number", hint: "يُطرح من الحمل لإظهار «القوة المصحّحة على اللوحة» كما في ورقتكم." },
+    { key: "ring_factor_kN_per_div", labelAr: "معامل حلقة القياس", labelEn: "RING FACTOR", unit: "ك.ن/تدريجة", type: "number", hint: "من شهادة المعايرة. يلزم إن كتبتَ التدريجات." },
+    { key: "procedure", labelAr: "إجراء التحميل", labelEn: "PROCEDURE", type: "text", hint: "slow (حملٌ مُثبَّت بقراءاتٍ زمنية) أو quick." },
+    { key: "soil_desc", labelAr: "وصف التربة", labelEn: "TYPE OF SOIL", type: "text" },
+    { key: "weather", labelAr: "حالة الجوّ", labelEn: "WEATHER", type: "text" },
+    { key: "easting", labelAr: "الإحداثي الشرقي", labelEn: "EASTING", type: "text", hint: "يشترطه SAES-A-114 §5.2.1 في مشاريع أرامكو." },
+    { key: "northing", labelAr: "الإحداثي الشمالي", labelEn: "NORTHING", type: "text" },
+    { key: "test_depth_m", labelAr: "عمق الفحص", labelEn: "TEST DEPTH", unit: "م", type: "number" },
+  ],
+  headerExample: [
+    "قرص تحميل — قراءات كشفكم JHDPRO-26-7-004 (علي العمري)",
+    "اكتب موقع نقطة الفحص هنا",
+    "1",
+    0.3,
+    "circular",
+    2,
+    null,
+    0.05,
+    null,
+    "slow",
+    "soil",
+    "clear",
+    null,
+    null,
+    null,
+  ],
+  columns: [
+    { key: "cycle", labelAr: "الشوط", labelEn: "CYCLE", type: "text", required: true, hint: "«تحميل» لشوط التحميل، و«تفريغ» لشوط الرفع. صفٌّ بغيرهما لا يُستورد ويُقال لك." },
+    { key: "stage_no", labelAr: "رقم المرحلة", labelEn: "STAGE No.", type: "text", required: true, hint: "صفوفُ المرحلة الواحدة تحمل الرقم نفسه — بها تُجمَع فتراتُها." },
+    { key: "pressure_mpa", labelAr: "ضغط الجاك", labelEn: "JACK PRESSURE", unit: "ميجاباسكال", type: "number", hint: "يُكتب في صفوف المرحلة (يكفي أوّلها). يُحوَّل حملًا بمعامل الجاك." },
+    { key: "load_kN", labelAr: "الحمل", labelEn: "LOAD", unit: "ك.ن", type: "number", hint: "إن كان الحمل مقروءًا مباشرةً من جدول معايرة الجاك — وهو أدقّ من التحويل الخطّي." },
+    { key: "ring_div", labelAr: "قراءة الحلقة", labelEn: "RING DIV.", unit: "تدريجة", type: "number" },
+    { key: "t_label", labelAr: "الزمن (كما يُكتب)", labelEn: "TIME", type: "text", hint: 'كما على الورقة: "0:30" · "6:00".' },
+    { key: "t_min", labelAr: "الزمن بالدقائق", labelEn: "TIME (min)", unit: "دقيقة", type: "number", required: true, hint: "‏0:30 ⇐ 0.5 · 6:00 ⇐ 6. **به تُعرف القراءة المستقرّة** (الأكبر زمنًا)، فلا يُترك فارغًا." },
+    { key: "gauge_1", labelAr: "العدّاد ١", labelEn: "GAUGE 1", unit: "مم", type: "number", required: true },
+    { key: "gauge_2", labelAr: "العدّاد ٢", labelEn: "GAUGE 2", unit: "مم", type: "number" },
+    { key: "gauge_3", labelAr: "العدّاد ٣", labelEn: "GAUGE 3", unit: "مم", type: "number" },
+    { key: "gauge_4", labelAr: "العدّاد ٤", labelEn: "GAUGE 4", unit: "مم", type: "number" },
+  ],
+  exampleRows: [
+    ["تحميل", "1", 5.0, 8.334, null, "6:00", 6, 3.03, 2.74, null, null],
+    ["تحميل", "2", 10.0, 16.71, null, "6:00", 6, 3.8, 4.5, null, null],
+    ["تحميل", "3", 15.0, 25.016, null, "6:00", 6, 5.32, 6.05, null, null],
+    ["تحميل", "4", 20.0, 33.316, null, "6:00", 6, 7.6, 7.97, null, null],
+    ["تحميل", "5", 25.0, 41.721, null, "6:00", 6, 8.5, 9.3, null, null],
+    ["تفريغ", "6", 15.0, 25.016, null, "6:00", 6, 5.66, 6.44, null, null],
+    ["تفريغ", "7", 10.0, 16.71, null, "6:00", 6, 4.0, 4.8, null, null],
+    ["تفريغ", "8", 5.0, 8.334, null, "6:00", 6, 3.0, 3.66, null, null],
+    ["تفريغ", "9", 0, 0, null, "6:00", 6, 0.55, 1.0, null, null],
+  ],
+  exampleSource:
+    "قراءات كشفكم المُصدَر JHDPRO-26-7-004 (علي العمري — 13/7/2026): تسعُ مراحل بلوحة 30 سم وعدّادَين، وجوابها المطبوع على ورقتكم هبوط 8.90 مم عند 41.7 ك.ن ومعامل ردّ الفعل K = 66318 ك.ن/م³. واقتُصر هنا على القراءة المستقرّة (6:00) لكلّ مرحلة؛ اكتب فتراتك الخمس صفًّا صفًّا بنفس رقم المرحلة.",
+};
+
 export const TEMPLATE_SHEETS: TemplateSheet[] = [
   FIELD_DENSITY_SHEET,
   MOISTURE_SHEET,
@@ -348,6 +465,7 @@ export const TEMPLATE_SHEETS: TemplateSheet[] = [
   SIEVE_SHEET,
   ATTERBERG_SHEET,
   CBR_SHEET,
+  PLATE_LOAD_SHEET,
 ];
 
 /** صفّ المفاتيح الآلية داخل الملف — العنوان العربي للقراءة، وهذا الصفّ للمطابقة. */

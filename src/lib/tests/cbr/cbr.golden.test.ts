@@ -61,6 +61,30 @@ describe("CBR (ASTM D1883 / AASHTO T193) — known answers", () => {
     expect(trustViolations(r)).toEqual([]);
   });
 
+  /*
+   * ‏الحقلُ الفارغ يُحذف من الكشف — قاعدةٌ تمنع اختراع قيمة. لكنّها هنا تُخرج ورقةً تقول
+   * «SOAKED / مغمورة» ‏ثمّ لا تذكر انتفاخًا، فتُقرأ «مغمورةٌ ولم تنتفخ» لا «لم يُقَس».
+   */
+  it("‏مغمورةٌ بلا تغيّر ارتفاع ⇒ إنذارٌ يراه المعتمِد — ولا إنذار حين سُجِّل", () => {
+    const base = {
+      piston_area_mm2: 1935,
+      points: [
+        { penetration_mm: 0, load_kN: 0 },
+        { penetration_mm: 2.54, load_kN: 6.00361 },
+        { penetration_mm: 5.08, load_kN: 8.00482 },
+      ],
+    };
+    const missing = calcCbr(CbrRawSchema.parse({ ...base, soaked: true }));
+    const g = missing.gates.find((x) => x.id === "swell_missing");
+    expect(g?.severity).toBe("warning");
+    expect(g?.passed).toBe(false);
+    // ‏وسُجِّل ⇒ لا إنذار. وغيرُ مغمورةٍ ⇒ لا إنذار: لا انتفاخ يُنتظر أصلًا.
+    expect(calcCbr(CbrRawSchema.parse({ ...base, soaked: true, swell_change_mm: 2.33 }))
+      .gates.some((x) => x.id === "swell_missing")).toBe(false);
+    expect(calcCbr(CbrRawSchema.parse({ ...base, soaked: false }))
+      .gates.some((x) => x.id === "swell_missing")).toBe(false);
+  });
+
   // INDEPENDENT published cross-check (Class-I anchor): Testbook worked example —
   // load 64.6 kg at 2.5 mm, standard load 1370 kg → CBR = 64.6/1370×100 = 4.71%.
   // The engine uses ASTM's exact 1000 psi reference (= 1360.8 kgf, not the rounded 1370),

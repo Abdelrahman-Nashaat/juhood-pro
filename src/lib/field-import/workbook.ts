@@ -130,6 +130,12 @@ function addDataSheet(wb: ExcelJS.Workbook, sheet: TemplateSheet) {
   ws.columns.forEach((col, i) => {
     const label = sheet.columns[i]?.labelAr ?? "";
     col.width = Math.min(Math.max(label.length + 6, 14), 30);
+    /*
+     * ‏عمودُ النصّ يُنسَّق نصًّا — وليست زينة: من يكتب «6:00» في خانةِ زمنٍ عامّة يُخزّنها
+     * ‏إكسل **وقتًا**، فتعود إلينا تاريخًا لا نصًّا، وتُطبع «1899-12-30» في جدول الفترات
+     * ‏على كشفٍ يُسلَّم. والتنسيقُ هنا يمنع التحويل من أصله، والقارئُ يردّ ما فات منه.
+     */
+    if (sheet.columns[i]?.type === "text") col.numFmt = "@";
   });
   // العمودان الأوّلان يحملان تسميات كتلة الكشف الطويلة أيضًا.
   if (ws.columns[0]) ws.columns[0].width = 30;

@@ -32,6 +32,8 @@ export type ImportSheetReport = {
   error: string | null;
   missingRequiredColumns: string[];
   unknownColumnKeys: string[];
+  /** ‏خاناتٌ في بيانات الكشف ما زالت بقيمة المثال — تُقال ولا تُحذف تخمينًا. */
+  exampleHeaderFields: string[];
   /** ‏معرّف الفحص المُنشَأ — عند التنفيذ فقط. */
   testId?: string;
   sampleCode?: string;
@@ -91,10 +93,26 @@ export async function importFieldDataAction(form: FormData): Promise<ImportResul
       error: null,
       missingRequiredColumns: s.missingRequiredColumns,
       unknownColumnKeys: s.unknownColumnKeys,
+      exampleHeaderFields: s.exampleHeaderFields,
     };
 
     if (s.missingRequiredColumns.length) {
       sheets.push({ ...base, error: `أعمدةٌ إلزامية غير موجودة في الورقة: ${s.missingRequiredColumns.join("، ")}` });
+      continue;
+    }
+
+    /*
+     * ‏**كتلةُ بيانات الكشف لم تُعدَّل — فهي قيمُ المثال لا قياسُ أحد.**
+     *
+     * ‏صفُّ المثال لا يُستورد، وكانت القاعدة على صفوف الجدول وحدها. فمن كتب قراءاته ولم
+     * ‏يلمس الكتلة كان يستورد الكثافةَ الجافة القصوى **1.80** ونسبةَ الدك المطلوبة **95٪**
+     * ‏من مثالٍ لا من بروكتور — وعليهما يقوم حكمُ «مطابق / غير مطابق» في تقريرٍ يُسلَّم.
+     */
+    if (s.headerUntouched) {
+      sheets.push({
+        ...base,
+        error: "كتلة «بيانات الكشف» ما زالت بقيم المثال كلِّها — اكتب فيها بيانات كشفك. لا تُستورد قيمُ المثال ولو صحّت قراءاتُ الجدول.",
+      });
       continue;
     }
 

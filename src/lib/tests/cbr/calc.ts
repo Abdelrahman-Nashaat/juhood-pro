@@ -67,6 +67,25 @@ export function calcCbr(raw: CbrRaw): CalcResult {
   // Swell
   let swell: number | null = null;
   if (raw.soaked && raw.swell_change_mm != null) swell = (raw.swell_change_mm / raw.specimen_height_mm) * 100;
+  /*
+   * ‏**عيّنةٌ مغمورةٌ بلا انتفاخ: الكشف يخرج ناقصًا ولا شيء يقول ذلك.**
+   *
+   * ‏الحقلُ الفارغ يُحذف من الكشف — وهي قاعدةٌ صحيحة تمنع اختراع قيمة. لكنّها هنا تُنتج
+   * ‏ورقةً تقول «SOAKED / مغمورة» ثمّ لا تذكر انتفاخًا، فيقرؤها المستلم «مغمورةٌ ولم
+   * ‏تنتفخ» لا «مغمورةٌ ولم يُقَس انتفاخها». والانتفاخُ يُقاس **قبل** الاختراق في إجراء
+   * ‏الغمر نفسه، فغيابُه مع اختراقٍ تمّ إغفالُ تدوينٍ لا واقعةُ قياس.
+   *
+   * ‏وإنذارٌ لا خطأ: الفنيّ قد يستورد ورقةَ الحقل قبل أن يُدوّن القراءة، فمنعُ الحفظ
+   * ‏يوقف عملًا صحيحًا. أمّا المهندسُ المعتمِد فيراه في لوحة البوابات قبل أن يوقّع.
+   */
+  if (raw.soaked && raw.swell_change_mm == null) {
+    gates.push({
+      id: "swell_missing",
+      labelAr: "العيّنة مغمورة ولم يُسجَّل تغيّر الارتفاع — الكشف يخرج بلا نسبة انتفاخ، وهي من نتائج إجراء الغمر (AASHTO T193 §8.4)",
+      severity: "warning",
+      passed: false,
+    });
+  }
 
   const fields: ComputedField[] = [
     { key: "cbr_0_1", labelAr: "CBR عند 0.1 بوصة (2.54 مم)", value: cbr01 == null ? null : roundTo(cbr01, 1), unit: "%", trust: "A", citation: CITE_CBR, certified: true },

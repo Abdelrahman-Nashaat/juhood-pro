@@ -97,6 +97,10 @@ export function toRawInputs(sheet: TemplateSheet, payload: SheetPayload): Record
   const targets = sheet.rowSplit ? [...new Set(Object.values(sheet.rowSplit.map))] : [sheet.rowsKey];
   for (const t of targets) out[t] = [];
 
+  const nest = sheet.rowNest;
+  /** ‏مجموعاتُ المراحل بترتيب ظهورها: «المصفوفةُ الهدف # رقمُ المرحلة». */
+  const groups = new Map<string, Record<string, unknown>>();
+
   for (const r of payload.rows) {
     if (isBlank(r)) continue;
     const target = splitTarget(sheet, r[sheet.rowSplit?.columnKey ?? ""]);
@@ -109,7 +113,41 @@ export function toRawInputs(sheet: TemplateSheet, payload: SheetPayload): Record
       const value = readCell(col, r[col.key]);
       if (value != null) row[col.key] = value;
     }
-    (out[target] as Record<string, unknown>[]).push(row);
+
+    if (!nest) { (out[target] as Record<string, unknown>[]).push(row); continue; }
+
+    /*
+     * ‏الصفُّ فترةٌ زمنية لا مرحلة. ومفتاحُ المجموعة يحمل المصفوفةَ الهدف معه، وإلّا
+     * ‏لالتقت مرحلةُ تحميلٍ ومرحلةُ تفريغٍ تحملان الرقم نفسه في مرحلةٍ واحدة.
+     */
+    const gid = `${target}#${String(row[nest.groupByKey] ?? "")}`;
+    let stage = groups.get(gid);
+    if (!stage) {
+      stage = { [nest.childKey]: [] as Record<string, unknown>[] };
+      groups.set(gid, stage);
+      (out[target] as Record<string, unknown>[]).push(stage);
+    }
+    // ‏قيمُ المرحلة تُكتب في أوّل صفٍّ من صفوفها عادةً — فتُؤخذ أوّلَ قيمةٍ غير فارغة.
+    for (const k of nest.stageKeys) if (stage[k] == null && row[k] != null) stage[k] = row[k];
+
+    const interval: Record<string, unknown> = {};
+    for (const col of sheet.columns) {
+      if (col.key === nest.groupByKey || col.key === sheet.rowSplit?.columnKey) continue;
+      if (nest.stageKeys.includes(col.key)) continue;
+      if (nest.arrayKey?.from.includes(col.key)) continue;
+      if (row[col.key] != null) interval[col.key] = row[col.key];
+    }
+    if (nest.arrayKey) {
+      /*
+       * ‏العدّاداتُ مصفوفةٌ بترتيب أعمدتها، ويُقتصّ الذيلُ الفارغ: مختبرٌ بعدّادين لا
+       * ‏يُسجَّل له أربعةُ عدّادات أحدُها فارغ. أمّا فراغٌ **بين** قراءتين فيبقى `null`
+       * (‏عدّادٌ لم يُقرأ في تلك الفترة)، ولا يُزاح فيصير عدّادُ ٣ مكانَ عدّادِ ٢.
+       */
+      const g = nest.arrayKey.from.map((k) => (row[k] == null ? null : row[k]));
+      while (g.length && g[g.length - 1] == null) g.pop();
+      if (g.length) interval[nest.arrayKey.key] = g;
+    }
+    (stage[nest.childKey] as Record<string, unknown>[]).push(interval);
   }
 
   return out;
