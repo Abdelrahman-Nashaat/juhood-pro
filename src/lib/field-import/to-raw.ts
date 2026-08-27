@@ -1,4 +1,4 @@
-import type { TemplateSheet } from "./template";
+import { splitTarget, type TemplateColumn, type TemplateSheet } from "./template";
 
 /**
  * تحويل ورقة معبّأة إلى `raw_inputs` — نصف المستورد الذي لا يحتاج تخمينًا.
@@ -50,6 +50,32 @@ function isNumericKey(key: string, unit?: string): boolean {
   return /_(g|mm|m|cm|kg|kn|mpa|kpa|percent|c|g_cm3)$/.test(key) || key.endsWith("_ref");
 }
 
+/**
+ * ‏نعم/لا — بكل ما يكتبه إنسانٌ عربيّ أو إنجليزيّ في خانةٍ كهذه، ومعها ما يُنتجه إكسل
+ * ‏نفسه (`TRUE`/`FALSE` منطقيّان لا نصّان). وما لا يُفهم يعود `null` لا `false`:
+ * ‏كلمةٌ غامضة تُقرأ «لا» تصير ادّعاءً مطبوعًا، وهو ما تمنعه `mustBeAnswered`.
+ */
+const YES = new Set(["نعم", "أجل", "ايوه", "صح", "مغمورة", "yes", "y", "true", "1", "✓"]);
+const NO = new Set(["لا", "كلا", "غيرمغمورة", "no", "n", "false", "0", "✗", "-"]);
+
+export function toBoolean(v: CellValue): boolean | null {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number") return v === 1 ? true : v === 0 ? false : null;
+  const s = String(v ?? "").trim().toLowerCase().replace(/[\sً-ْ]/g, "");
+  if (!s) return null;
+  if (YES.has(s)) return true;
+  if (NO.has(s)) return false;
+  return null;
+}
+
+/** ‏قراءةُ خليةٍ بنوع عمودها. النوعُ المصرَّح مقدَّمٌ على الاستنتاج من الوحدة. */
+function readCell(col: TemplateColumn, v: CellValue): string | number | boolean | null {
+  if (col.type === "boolean") return toBoolean(v);
+  if (col.type === "number") return toNumber(v);
+  if (col.type === "text") return toText(v);
+  return isNumericKey(col.key, col.unit) ? toNumber(v) : toText(v);
+}
+
 /** صفٌّ لا يحمل قيمة واحدة — الصفوف الفارغة المتروكة أسفل الجدول للتعبئة. */
 function isBlank(row: Record<string, CellValue>): boolean {
   return Object.values(row).every((v) => v == null || (typeof v === "string" && !v.trim()));
@@ -59,22 +85,32 @@ export function toRawInputs(sheet: TemplateSheet, payload: SheetPayload): Record
   const out: Record<string, unknown> = {};
 
   for (const col of sheet.header) {
-    const raw = payload.header[col.key];
-    const value = isNumericKey(col.key, col.unit) ? toNumber(raw) : toText(raw);
+    const value = readCell(col, payload.header[col.key]);
     // الحقل غير المعبّأ يُحذف لا يُصفَّر: `null` صريح قد يتجاوز قيمة افتراضية في المخطط.
     if (value != null) out[col.key] = value;
   }
 
-  out[sheet.rowsKey] = payload.rows
-    .filter((r) => !isBlank(r))
-    .map((r) => {
-      const row: Record<string, unknown> = {};
-      for (const col of sheet.columns) {
-        const value = isNumericKey(col.key, col.unit) ? toNumber(r[col.key]) : toText(r[col.key]);
-        if (value != null) row[col.key] = value;
-      }
-      return row;
-    });
+  /*
+   * ‏المصفوفاتُ كلُّها تُنشأ ولو فارغة: ورقةٌ فيها تجاربُ سيولةٍ بلا لدونةٍ يجب أن تُرفض
+   * ‏برسالة المخطّط («أدخل تجربة حدّ لدونة واحدة على الأقل») لا أن تسقط بمفتاحٍ غائب.
+   */
+  const targets = sheet.rowSplit ? [...new Set(Object.values(sheet.rowSplit.map))] : [sheet.rowsKey];
+  for (const t of targets) out[t] = [];
+
+  for (const r of payload.rows) {
+    if (isBlank(r)) continue;
+    const target = splitTarget(sheet, r[sheet.rowSplit?.columnKey ?? ""]);
+    // ‏صفٌّ لا يُعرف مصيره لا يُلحق بمصفوفةٍ تخمينًا — يُبلَّغ عنه في `parse`.
+    if (!target) continue;
+    const row: Record<string, unknown> = {};
+    for (const col of sheet.columns) {
+      // ‏العمودُ الفارز وسمٌ للصفّ لا قراءةٌ فيه — لا يدخل المدخلات الخام.
+      if (col.key === sheet.rowSplit?.columnKey) continue;
+      const value = readCell(col, r[col.key]);
+      if (value != null) row[col.key] = value;
+    }
+    (out[target] as Record<string, unknown>[]).push(row);
+  }
 
   return out;
 }

@@ -1,5 +1,5 @@
-import { TEMPLATE_SHEETS, type TemplateSheet } from "./template";
-import type { CellValue, SheetPayload } from "./to-raw";
+import { splitTarget, TEMPLATE_SHEETS, type TemplateSheet } from "./template";
+import { toBoolean, type CellValue, type SheetPayload } from "./to-raw";
 
 /**
  * ‏**قراءةُ القالب المعبَّأ** — النصف الذي كان ناقصًا.
@@ -28,6 +28,15 @@ export type ParsedSheet = {
   unknownColumnKeys: string[];
   /** ‏أعمدةٌ إلزامية لا وجود لها في صفّ المفاتيح إطلاقًا. */
   missingRequiredColumns: string[];
+  /**
+   * ‏خاناتُ «بيانات الكشف» التي **يُطبَع فراغُها واقعةً** وتُركت فارغة — انظر
+   * `mustBeAnswered`. ‏لا تُملأ بافتراضٍ ولا تمرّ صامتة.
+   */
+  unansweredHeaderFields: string[];
+  /** ‏صفوفٌ في ورقةٍ ذاتِ عمودٍ فارز، لم يُعرف لأيّ تجربةٍ تنتمي. */
+  unroutedRows: number;
+  /** ‏كم عمودًا من أعمدة هذا القالب وُجد في الورقة — به يُرجَّح قالبٌ على قالب. */
+  matchedColumns: number;
 };
 
 export type ParseResult = {
@@ -88,12 +97,15 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
   const keys = sheet.columns.map((c) => c.key);
   const rows: Record<string, CellValue>[] = [];
   let skippedExamples = 0;
+  let unroutedRows = 0;
   for (let i = keyRowIdx + 1; i < grid.rows.length; i++) {
     const r = grid.rows[i] ?? [];
     if (isEmptyRow(r)) continue;
     const rec: Record<string, CellValue> = {};
     for (const [k, idx] of colIndex) rec[k] = r[idx] ?? null;
     if (sheet.exampleRows.some((ex) => sameAsExample(rec, keys, ex))) { skippedExamples++; continue; }
+    // ‏صفٌّ في ورقةٍ ذاتِ عمودٍ فارز بقيمةٍ لا تُعرف: يُعدّ ويُقال، ولا يُلحق بتجربةٍ تخمينًا.
+    if (sheet.rowSplit && !splitTarget(sheet, rec[sheet.rowSplit.columnKey])) { unroutedRows++; continue; }
     rows.push(rec);
   }
 
@@ -101,7 +113,25 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
     .filter((c) => c.required && !colIndex.has(c.key))
     .map((c) => c.labelAr);
 
-  return { sheet, payload: { header, rows }, skippedExamples, unknownColumnKeys, missingRequiredColumns };
+  /*
+   * ‏خانةٌ فارغةٌ يُطبَع فراغُها واقعةً (`soaked` في CBR): تُرفض الورقة ويُسأل عنها. وقراءتُها
+   * ‏بنفس المحوِّل الذي يقرؤها الاستيراد — فكلمةٌ غامضة («ربّما») تُعدّ فراغًا هنا كما تُعدّ
+   * ‏فراغًا هناك، ولا يقع أن يقبل أحدُهما ما يرفضه الآخر.
+   */
+  const unansweredHeaderFields = sheet.header
+    .filter((c) => c.mustBeAnswered && (c.type === "boolean" ? toBoolean(header[c.key]) == null : txt(header[c.key]) === ""))
+    .map((c) => c.labelAr);
+
+  return {
+    sheet,
+    payload: { header, rows },
+    skippedExamples,
+    unknownColumnKeys,
+    missingRequiredColumns,
+    unansweredHeaderFields,
+    unroutedRows,
+    matchedColumns: colIndex.size,
+  };
 }
 
 /**
@@ -116,15 +146,29 @@ export function parseFieldWorkbook(grids: Grid[]): ParseResult {
     // ‏المطابقةُ بالاسم أوّلًا (القالبُ يسمّي الورقة بعنوان الفحص)، ثم بمحتوى صفّ المفاتيح.
     const byName = TEMPLATE_SHEETS.find((s) => s.titleAr === grid.sheetName.trim());
     const candidates = byName ? [byName] : TEMPLATE_SHEETS.filter((s) => !claimed.has(s));
+    /*
+     * ‏**أفضلُ مرشَّحٍ لا أوّلُ مرشَّحٍ ينجح.**
+     *
+     * ‏كان يُؤخذ أوّلُ قالبٍ يقرأ الورقة، فيكفيه مفتاحان. وأعمدةُ العلبة الثلاثة
+     * (`m_c` · `m_cws` · `m_cs`) ‏تتكرّر في الرطوبة وبروكتور وأتربرغ — فورقةُ حدود
+     * ‏أتربرغ أعاد الفنيّ تسميتها تُقرأ **رطوبةً** ويُنشأ لها فحصٌ من نوعٍ آخر، بلا خطأ
+     * ‏ولا إنذار. فصار الاختيارُ بعدد الأعمدة المتطابقة: أتربرغ خمسة والرطوبة ثلاثة.
+     */
     let parsed: ParsedSheet | null = null;
+    let bestScore = -1;
     for (const s of candidates) {
       const p = parseSheet(grid, s);
-      if (p && (p.payload.rows.length > 0 || p.skippedExamples > 0)) { parsed = p; break; }
-      if (p && !parsed) parsed = p;
+      if (!p) continue;
+      const score = p.matchedColumns * 10 + (p.payload.rows.length > 0 || p.skippedExamples > 0 ? 1 : 0);
+      if (score > bestScore) { bestScore = score; parsed = p; }
     }
     if (!parsed) { if (!isGuideSheet(grid)) unrecognizedSheets.push(grid.sheetName); continue; }
-    // ‏ورقةٌ بلا صفٍّ واحدٍ معبَّأ ليست خطأً — هي ورقةُ فحصٍ لم يُجرَ.
-    if (parsed.payload.rows.length === 0) continue;
+    /*
+     * ‏ورقةٌ بلا صفٍّ واحدٍ معبَّأ ليست خطأً — هي ورقةُ فحصٍ لم يُجرَ. **إلّا** أن تكون
+     * ‏صفوفُها موجودةً ومرفوضةً كلُّها لأنّ عمودها الفارز مجهول: هذه ورقةٌ عمِل فيها
+     * ‏الفنيّ ولم يُقرأ منها شيء، وصمتُها عنه أسوأ من رفضها.
+     */
+    if (parsed.payload.rows.length === 0 && parsed.unroutedRows === 0) continue;
     claimed.add(parsed.sheet);
     sheets.push(parsed);
   }

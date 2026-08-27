@@ -98,6 +98,28 @@ export async function importFieldDataAction(form: FormData): Promise<ImportResul
       continue;
     }
 
+    /*
+     * ‏خانةٌ فراغُها يُطبَع واقعةً — تُرفض الورقة ويُسأل عنها بالاسم. «مغمورة؟» في CBR
+     * ‏مثالُها: الفارغُ يصير «UNSOAKED / غير مغمورة» على كشفٍ يُسلَّم للعميل.
+     */
+    if (s.unansweredHeaderFields.length) {
+      sheets.push({
+        ...base,
+        error: `خانةٌ في «بيانات الكشف» تُركت فارغة ولا يصحّ افتراضُ جوابها: ${s.unansweredHeaderFields.join("، ")} — اكتب «نعم» أو «لا» صراحةً.`,
+      });
+      continue;
+    }
+
+    // ‏صفوفٌ لم يُعرف لأيّ تجربةٍ تنتمي: تُقال بعددها وبالقيم المقبولة، ولا تُبتلع.
+    if (s.unroutedRows) {
+      const splitCol = s.sheet.columns.find((c) => c.key === s.sheet.rowSplit?.columnKey);
+      sheets.push({
+        ...base,
+        error: `عددُ الصفوف غير المقروءة: ${s.unroutedRows} — خانةُ «${splitCol?.labelAr ?? s.sheet.rowSplit?.columnKey}» فيها فارغةٌ أو بقيمةٍ غير معروفة. المقبول: ${s.sheet.rowSplit?.acceptedAr ?? ""}.`,
+      });
+      continue;
+    }
+
     const raw = toRawInputs(s.sheet, s.payload);
     const run = runTestCalc(s.sheet.testKey, raw);
     if (!run.ok) { sheets.push({ ...base, error: run.error }); continue; }
