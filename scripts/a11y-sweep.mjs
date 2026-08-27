@@ -113,7 +113,11 @@ const DETAIL_SOURCES = [
  * يُضغط. ⚠️ الحارس هنا **الاسم لا الأثر**: الضغطة تقع قبل أن نعرف أنّ حوارًا سيُفتح.
  * فإن ظهر يومًا زرّ «إضافة …» ينفّذ فورًا بلا حوار، فسيُضغط. أضِفه إلى `CHANGES_STATE`.
  */
-const OPENS_FORM = /(?:جديد|جديدة)$|^إضافة/;
+/*
+ * ‏أفعالُ فتح النماذج. أُضيف «رفع» بعد أن بُني حوارُ «رفع بيانات الحقل» فلم تره الكنسة
+ * ‏إطلاقًا: نظيفةٌ لأنها لم تنظر، لا لأنها لم تجد.
+ */
+const OPENS_FORM = /(?:جديد|جديدة)$|^إضافة|^رفع/;
 /** لا يُضغط أبدًا — الأداة تقرأ ولا تغيّر، وهي تعمل على الإنتاج. */
 const CHANGES_STATE = /حذف|إلغاء|اعتماد|إصدار|رفض|تعطيل|أرشفة|طباعة|تصدير|إرسال|سحب|حفظ|تأكيد/;
 
@@ -236,17 +240,23 @@ const report = (where, r) => {
 async function probeDialog(where) {
   const names = await page.$$eval("main button", (els) =>
     els.map((e) => (e.textContent || "").trim()).filter(Boolean));
-  const target = names.find((n) => OPENS_FORM.test(n) && !CHANGES_STATE.test(n));
-  if (!target) return;
-  try {
-    await page.getByRole("button", { name: target, exact: true }).first().click({ timeout: 5_000 });
-    await page.waitForSelector("[role=dialog]", { timeout: 5_000 });
-    dialogs++;
-    report(`${where} → حوار «${target}»`, await page.evaluate(AUDIT));
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 5_000 });
-  } catch {
-    /* ‏لا حوار خلف الزر، أو لم يُغلق بـEscape — الثانية عيب حقيقي يظهر في مشية يدوية */
+  /*
+   * ‏**كلُّ** حوارٍ في الصفحة لا أوّلُه. كانت تفتح واحدًا وتمضي، فصفحةُ الاختبارات فيها
+   * ‏حواران («اختبار جديد» و«رفع بيانات الحقل») ولم يُكنَس إلا الأوّل — والعدد المطبوع
+   * ‏يبقى كما هو فلا شيء يشي بأنّ شيئًا فات.
+   */
+  const targets = [...new Set(names.filter((n) => OPENS_FORM.test(n) && !CHANGES_STATE.test(n)))];
+  for (const target of targets) {
+    try {
+      await page.getByRole("button", { name: target, exact: true }).first().click({ timeout: 5_000 });
+      await page.waitForSelector("[role=dialog]", { timeout: 5_000 });
+      dialogs++;
+      report(`${where} → حوار «${target}»`, await page.evaluate(AUDIT));
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 5_000 });
+    } catch {
+      /* ‏لا حوار خلف الزر، أو لم يُغلق بـEscape — الثانية عيب حقيقي يظهر في مشية يدوية */
+    }
   }
 }
 
