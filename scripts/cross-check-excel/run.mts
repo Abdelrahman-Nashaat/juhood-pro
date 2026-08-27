@@ -21,87 +21,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve as pathResolve } from "node:path";
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
+import { readFileSync } from "node:fs";
 import { runTestCalc } from "@/lib/tests/run";
 import { buildFormulaSheet, type XlSheet } from "@/lib/tests/xlsx-formulas";
 import { writeFormulaSheet, colLetter } from "@/lib/tests/xlsx-formula-writer";
+import { FORMULA_CASES, type FormulaCase } from "@/lib/tests/xlsx-formulas.cases";
 
 const OUT = "node_modules/.cache/xlsx-witness";
 
 /* ─────────────────────────── ‏الحالات ─────────────────────────── */
-
-type Case = { label: string; testKey: string; raw: unknown; note?: string };
-
-/** ‏ثلاث نقاط من كشف الكحيلي الحقيقي (13/7/2026) — بيانات صدرت فعلًا لعميل. */
-const ALKUHAILI = {
-  method: "sand_cone",
-  standard: "ASTM D1556",
-  mdd_ref: 1.8,
-  required_rc_percent: 95,
-  points: [
-    { point_no: "1", wet_soil_g: 2105, jar_cone_before_g: 6519, jar_cone_after_g: 3040, cone_plate_sand_g: 1457, sand_density_g_cm3: 1.67, can_no: "B-1", wet_soil_can_g: 129.6, dry_soil_can_g: 125.8, can_g: 30.2 },
-    { point_no: "2", wet_soil_g: 2131, jar_cone_before_g: 6455, jar_cone_after_g: 3070, cone_plate_sand_g: 1457, sand_density_g_cm3: 1.64, can_no: "B-2", wet_soil_can_g: 114.7, dry_soil_can_g: 111.5, can_g: 32.5 },
-    { point_no: "3", wet_soil_g: 2180, jar_cone_before_g: 6474, jar_cone_after_g: 3050, cone_plate_sand_g: 1457, sand_density_g_cm3: 1.64, can_no: "B-3", wet_soil_can_g: 114.7, dry_soil_can_g: 111.5, can_g: 32.5 },
-  ],
-};
-
-const CASES: Case[] = [
-  { label: "الكثافة الحقلية — كشف الكحيلي الحقيقي", testKey: "field_density", raw: ALKUHAILI },
-  {
-    label: "محتوى الرطوبة — ASTM D2216",
-    testKey: "moisture",
-    raw: { method: "B", oven_temp_c: 110, determinations: [
-      { container_id: "C-1", m_c: 30.2, m_cws: 129.6, m_cs: 125.8 },
-      { container_id: "C-2", m_c: 32.5, m_cws: 114.7, m_cs: 111.5 },
-    ] },
-  },
-  {
-    label: "بروكتور — أربع نقاط حول الأمثل",
-    testKey: "proctor",
-    raw: {
-      method: "ASTM D1557 (D)", mold_volume_cm3: 2124, mold_mass_g: 4250, gs: 2.7,
-      layers: 5, blows: 56, hammer_mass_kg: 4.536, drop_m: 0.4572,
-      points: [
-        { mold_soil_mass_g: 4250 + 2124 * 2.021, m_c: 30, m_cws: 130, m_cs: 122.0 },
-        { mold_soil_mass_g: 4250 + 2124 * 2.115, m_c: 30, m_cws: 130, m_cs: 119.5 },
-        { mold_soil_mass_g: 4250 + 2124 * 2.148, m_c: 30, m_cws: 130, m_cs: 117.2 },
-        { mold_soil_mass_g: 4250 + 2124 * 2.101, m_c: 30, m_cws: 130, m_cs: 115.0 },
-      ],
-    },
-  },
-  {
-    label: "حدود أتربرغ — متعدّد النقاط (D4318 §12)",
-    testKey: "atterberg",
-    raw: {
-      ll_method: "A",
-      ll_trials: [
-        { blows: 33, m_c: 20.0, m_cws: 45.6, m_cs: 38.2 },
-        { blows: 26, m_c: 20.1, m_cws: 44.9, m_cs: 37.3 },
-        { blows: 18, m_c: 19.8, m_cws: 46.2, m_cs: 38.0 },
-      ],
-      pl_trials: [
-        { m_c: 20.0, m_cws: 32.4, m_cs: 30.2 },
-        { m_c: 20.2, m_cws: 33.1, m_cs: 30.8 },
-      ],
-      organic: false, classify: false,
-    },
-  },
-  {
-    label: "التحليل المنخلي — تدرّج كامل",
-    testKey: "sieve",
-    raw: {
-      mode: "soil", standard: "ASTM D6913", total_mass_g: 1000,
-      sieves: [
-        { label: "3/4\"", opening_mm: 19.0, mass_retained_g: 0 },
-        { label: "3/8\"", opening_mm: 9.5, mass_retained_g: 120 },
-        { label: "No.4", opening_mm: 4.75, mass_retained_g: 180 },
-        { label: "No.10", opening_mm: 2.0, mass_retained_g: 150 },
-        { label: "No.40", opening_mm: 0.425, mass_retained_g: 260 },
-        { label: "No.200", opening_mm: 0.075, mass_retained_g: 200 },
-        { label: "Pan", opening_mm: 0, mass_retained_g: 90 },
-      ],
-    },
-  },
-];
 
 /* ───────────────────── ‏الضبط السالب — عيبُ إكسل المختبر نفسه ───────────────────── */
 
@@ -181,34 +110,61 @@ function libreEngine(): Engine | null {
 
 /* ─────────────────────────── ‏المقارنة ─────────────────────────── */
 
-type Row = { case: string; what: string; ours: number | null; theirs: number | null; tol: number; verdict: "agree" | "differ" | "uncomputed" };
+type Verdict = "agree" | "differ" | "blank";
+type Row = { case: string; what: string; ours: number | null; theirs: number | null; tol: number; verdict: Verdict };
+
+/**
+ * ‏يقرأ القيم التي **كتبها المحرّك** من XML الورقة مباشرة.
+ *
+ * ‏ولماذا لا نقرأها بـExcelJS: محلّلها يُسقط `result` حين تكون القيمة **صفرًا**. فخليّةُ
+ * «٪ المار = ٠» عند القاع — وقد حسبها إكسل فعلًا وكتب `<v>0</v>` — كانت تُقرأ «لم تُحسب».
+ * ‏أي أن أداةَ التحقّق تعمى عن حالةٍ صحيحة تمامًا، وهو خطأٌ في المقياس لا في المُقاس.
+ * ‏وقراءةُ الـXML تفرّق فرقًا حاسمًا: `<v>0</v>` قيمةٌ، وغيابُ `<v>` كليًّا عدمُ حساب.
+ */
+async function engineValues(file: string): Promise<Map<string, number | null>> {
+  const zip = await JSZip.loadAsync(readFileSync(file));
+  const sheets = Object.keys(zip.files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k));
+  if (sheets.length !== 1) throw new Error(`‏توقّعتُ ورقةً واحدة في ملفّ الشاهد، وجدت ${sheets.length}`);
+  const xml = await zip.file(sheets[0])!.async("string");
+  const out = new Map<string, number | null>();
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"[^>]*>([\s\S]*?)<\/c>/g)) {
+    const [, addr, body] = m;
+    if (!/<f[\s>]/.test(body)) continue;          // ‏خلايا المعادلات وحدها
+    const v = body.match(/<v>([^<]*)<\/v>/);
+    const num = v ? Number(v[1]) : NaN;
+    out.set(addr, Number.isFinite(num) ? num : null);
+  }
+  // ‏خلايا القيم المُدخَلة (بلا معادلة) — يحتاجها الشاهد حين يُقارن صفًّا مُدخَلًا.
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"(?![^>]*t="s")[^>]*\/?>(?:<v>([^<]*)<\/v>)?<\/c>/g)) {
+    const [, addr, val] = m;
+    if (out.has(addr) || val == null) continue;
+    const num = Number(val);
+    if (Number.isFinite(num)) out.set(addr, num);
+  }
+  return out;
+}
 
 async function readBack(file: string, sheet: XlSheet, placedRows: Map<string, { row: number; cols: number[] }>, label: string): Promise<Row[]> {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(file);
-  const ws = wb.getWorksheet("الحسابات");
+  const vals = await engineValues(file);
   const out: Row[] = [];
-  if (!ws) return out;
 
   for (const r of sheet.rows) {
-    if (!r.expect) continue;
+    if (!r.expect) continue;                       // ‏صفٌّ لم يُعلَن له نظيرٌ عندنا: لا يُقارَن ولا يُعدّ
     const p = placedRows.get(r.name);
     if (!p) continue;
     r.expect.forEach((ours, i) => {
+      if (ours == null) return;                    // ‏لا قيمةَ عندنا لهذا العمود — ليست فجوةً في المحرّك
       const colIdx = p.cols[i];
       if (colIdx == null) return;
-      const cell = ws.getCell(`${colLetter(colIdx)}${p.row}`);
-      const v = cell.value as unknown;
-      let theirs: number | null = null;
-      if (typeof v === "number") theirs = v;
-      else if (v && typeof v === "object" && "result" in (v as object)) {
-        const res = (v as { result: unknown }).result;
-        if (typeof res === "number" && Number.isFinite(res)) theirs = res;
-      }
-      const tol = r.tol ?? 1e-9;
-      const verdict: Row["verdict"] =
-        theirs == null || ours == null ? "uncomputed"
-          : Math.abs(theirs - ours) <= tol ? "agree" : "differ";
+      const theirs = vals.get(`${colLetter(colIdx)}${p.row}`) ?? null;
+      /*
+       * ‏سماحٌ **نسبيّ** حيث تكبر المقادير: K بحدود ٢×١٠⁵ kN/m³، وورقةُ إكسل تُغذَّى
+       * ‏بالمنحنى المقرَّب (q إلى 0.1 وS إلى 0.01mm) بينما يحسب محرّكنا من غير المقرَّب.
+       * ‏فسماحٌ مطلقٌ ضيّق يُدين اتّفاقًا صحيحًا — وقد أدانه فعلًا في أوّل تشغيل.
+       */
+      const tol = r.relTol != null ? Math.abs(ours) * r.relTol : (r.tol ?? 1e-9);
+      const verdict: Verdict =
+        theirs == null ? "blank" : Math.abs(theirs - ours) <= tol ? "agree" : "differ";
       const col = sheet.columns[i] ?? `#${i + 1}`;
       out.push({ case: label, what: `${r.labelAr} — ${col}`, ours, theirs, tol, verdict });
     });
@@ -216,7 +172,7 @@ async function readBack(file: string, sheet: XlSheet, placedRows: Map<string, { 
   return out;
 }
 
-async function buildFile(c: Case, transform?: (s: XlSheet) => XlSheet, suffix = "") {
+async function buildFile(c: FormulaCase, transform?: (s: XlSheet) => XlSheet, suffix = "") {
   const run = runTestCalc(c.testKey, c.raw);
   if (!run.ok) throw new Error(`‏تعذّر حساب «${c.label}»: ${run.error}`);
   let sheet = buildFormulaSheet(c.testKey, c.raw, run.result);
@@ -248,7 +204,7 @@ async function main() {
     console.log(`\n${"═".repeat(78)}\n‏الشاهد: ${engine.name}\n${"═".repeat(78)}`);
     const rows: Row[] = [];
 
-    for (const c of CASES) {
+    for (const c of FORMULA_CASES) {
       const { sheet, placed, file } = await buildFile(c, undefined, `_${engine.name.split(" ")[0]}`);
       try { engine.recalc(file); }
       catch (e) {
@@ -260,7 +216,7 @@ async function main() {
 
     const agree = rows.filter((r) => r.verdict === "agree").length;
     const differ = rows.filter((r) => r.verdict === "differ");
-    const unc = rows.filter((r) => r.verdict === "uncomputed");
+    const unc = rows.filter((r) => r.verdict === "blank");
 
     for (const r of rows) {
       const mark = r.verdict === "agree" ? "‏✓" : r.verdict === "differ" ? "‏✗" : "‏∅";
@@ -271,7 +227,7 @@ async function main() {
     console.log(`\n  ‏اتّفاق ${agree} · اختلاف ${differ.length} · لم يُحسب ${unc.length}`);
 
     /* ── ‏الضبط السالب ── */
-    const nc = CASES[0];
+    const nc = FORMULA_CASES[0];
     const { sheet, placed, file } = await buildFile(nc, poison, `_${engine.name.split(" ")[0]}_poisoned`);
     let caught = false;
     try {
@@ -296,7 +252,7 @@ async function main() {
         `      ‏المقارنة معطوبة. وعليه: كلُّ «اتّفاق» أعلاه لهذا المحرّك **بلا قيمة**.`,
       );
     }
-    if (differ.length) hardFail = true;
+    if (differ.length || unc.length) hardFail = true;
   }
 
   console.log(

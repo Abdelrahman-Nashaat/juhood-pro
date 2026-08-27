@@ -40,8 +40,10 @@ export type XlRow = {
    * ‏تُترك فارغة لصفٍّ لا يقابله حقلٌ محسوب عندنا.
    */
   expect?: (number | null)[];
-  /** ‏سماحُ المقارنة لهذا الصفّ (محرّكنا يقرّب الوسائط؛ إكسل لا يقرّب). */
+  /** ‏سماحُ المقارنة المطلق لهذا الصفّ (محرّكنا يقرّب الوسائط؛ إكسل لا يقرّب). */
   tol?: number;
+  /** ‏سماحٌ **نسبيّ** — للمقادير الكبيرة حيث يصير السماح المطلق بلا معنى (مثل K بـkN/m³). */
+  relTol?: number;
   /** ‏صفٌّ عنوانٌ فاصل (بلا خلايا). */
   heading?: boolean;
 };
@@ -86,12 +88,12 @@ function formula(
   labelEn: string,
   cols: number,
   f: string,
-  opts: { unit?: string; dp?: number; expect?: (number | null)[]; tol?: number } = {},
+  opts: { unit?: string; dp?: number; expect?: (number | null)[]; tol?: number; relTol?: number } = {},
 ): XlRow {
   return {
     name, labelAr, labelEn, unit: opts.unit, dp: opts.dp,
     cells: arr(cols, () => ({ f })),
-    expect: opts.expect, tol: opts.tol,
+    expect: opts.expect, tol: opts.tol, relTol: opts.relTol,
   };
 }
 
@@ -255,7 +257,16 @@ function proctorSheet(b: Built): XlSheet {
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
       formula("rt", "الكثافة الرطبة ρt = (M−القالب)/V", "Wet density", c, "({mold_soil}-{$mold})/{$V}", { unit: "g/cm³", dp: 3 }),
       formula("w", "نسبة الرطوبة w", "Water content", c, W_FORMULA, { unit: "%", dp: 1 }),
-      formula("rd", "الكثافة الجافة ρd", "Dry density", c, "{rt}/(1+{w}/100)", { unit: "g/cm³", dp: 3 }),
+      formula("rd", "الكثافة الجافة ρd", "Dry density", c, "{rt}/(1+{w}/100)", {
+        unit: "g/cm³", dp: 3, tol: 0.0006,
+        /*
+         * `summary.points` ‏تحوي **النقاط الصالحة وحدها**؛ فإن استُبعدت نقطةٌ اختلّت
+         * ‏المحاذاة مع الأعمدة. عند الاختلاف تُترك المقارنة بلا `expect` — ولا تُزاح.
+         */
+        expect: ((summary.points ?? []) as Record<string, unknown>[]).length === c
+          ? (summary.points as Record<string, unknown>[]).map((p) => n(p.rd))
+          : undefined,
+      }),
       formula("zav", "خط انعدام الهواء ρ_zav", "Zero-air-voids", c, "{$gs}/(1+{w}*{$gs}/100)", { unit: "g/cm³", dp: 3 }),
       heading("h_peak", "ذروة المنحنى (انحدار تربيعي — نفس طريقة المحرّك)"),
       /*
@@ -347,25 +358,39 @@ function atterbergSheet(b: Built): XlSheet {
 /** ‏قرص التحميل — معامل رد الفعل K = P/S. */
 function plateLoadSheet(b: Built): XlSheet {
   const summary = b.result.summary as Record<string, unknown>;
-  const stages = (summary.stages ?? summary.points ?? []) as Record<string, unknown>[];
-  if (!stages.length) return { key: "plate_load", titleAr: "قرص التحميل", columns: [], rows: [] };
-  const c = stages.length;
-  const stress = stages.map((s) => n(s.stress_kpa) ?? n(s.pressure_kpa));
-  const settle = stages.map((s) => n(s.settlement_mm) ?? n(s.ave_settlement_mm));
+  /*
+   * ‏المفتاح `curve` — لا `stages` ولا `points`. كتبتُ الاسمين الأخيرين تخمينًا أوّلَ مرّة
+   * ‏فكانت الورقة تعود فارغة، أي **لا ورقةَ معادلاتٍ أصلًا في تصدير قرص التحميل** بصمت.
+   * ‏وهي الوحدةُ نفسها التي فاتها `dpFromLabel` في الجولة الماضية للسبب نفسه: إصلاحٌ
+   * ‏يُختبر على ورقةٍ ولا يُختبر على أختها. ولذلك صار لها الآن حالةٌ في الشاهد واختبار.
+   */
+  const curve = (summary.curve ?? []) as { q: number | null; s: number | null }[];
+  const c = curve.length;
+  if (!c) return { key: "plate_load", titleAr: "قرص التحميل", columns: [], rows: [] };
+
+  const ksMax = n(summary.ks_max);
+  // ‏K المُبلَّغ هو عند أقصى حمل — أي آخر مرحلةٍ في المنحنى الصاعد.
+  const expectK = arr(c, (i) => (i === c - 1 ? ksMax : null));
 
   return {
     key: "plate_load",
     titleAr: "قرص التحميل — ASTM D1196",
     columns: arr(c, (i) => `مرحلة ${i + 1}`),
     rows: [
-      heading("h_in", "القياسات"),
-      input("p", "الإجهاد المطبَّق P", "Applied stress", stress, "kPa", 1),
-      input("s", "الهبوط المتوسط S", "Average settlement", settle, "mm", 2),
+      heading("h_in", "المنحنى المقاس"),
+      input("p", "الإجهاد المطبَّق q", "Applied stress", curve.map((x) => n(x.q)), "kN/m²", 1),
+      input("s", "الهبوط المتوسط S", "Average settlement", curve.map((x) => n(x.s)), "mm", 2),
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
-      formula("k", "معامل رد الفعل K = P/S", "Modulus of subgrade reaction", c,
-        'IF({s}=0,"—",{p}/{s})', { unit: "kPa/mm", dp: 3 }),
+      // ‏الهبوط بالمليمتر والإجهاد بالكيلونيوتن/م² ⇒ القسمة على (S/1000) تعطي kN/m³.
+      formula("k", "معامل رد الفعل K = q/S", "Modulus of subgrade reaction", c,
+        'IF({s}=0,"—",{p}/({s}/1000))', {
+          unit: "kN/m³", dp: 2, relTol: 0.005, expect: expectK,
+        }),
     ],
-    notes: ["K = P / S — ASTM D1196.  ‏غيّر الهبوط أو الإجهاد وسيتغيّر المعامل فورًا."],
+    notes: [
+      "K = q / S — ASTM D1196.  ‏الوحدات: q بـkN/m² وS بالمليمتر ⇒ K بـkN/m³.",
+      "‏القيمة المعتمدة في التقرير هي K عند أقصى حمل — أي المرحلة الأخيرة.",
+    ],
   };
 }
 
@@ -374,6 +399,8 @@ function sieveSheet(b: Built): XlSheet {
   const sieves = (b.raw.sieves ?? []) as Record<string, unknown>[];
   const c = sieves.length;
   const total = n(b.raw.total_mass_g);
+  // ‏صفٌّ يُرسَم ولا يُقارَن يبدو كصفٍّ متّفق. المار التراكمي يقابله `pct_passing` عندنا.
+  const table = ((b.result.summary.table ?? []) as Record<string, unknown>[]);
 
   return {
     key: "sieve",
@@ -390,11 +417,91 @@ function sieveSheet(b: Built): XlSheet {
       formula("pret", "% المحتجَز", "% retained", c, "{ret}/{$total}*100", { unit: "%", dp: 2 }),
       // ‏التراكمي: مجموع المحتجَز حتى هذا المنخل — مرجعٌ ممتدٌّ من أول عمود إلى العمود الحالي.
       formula("cum", "% المحتجَز التراكمي", "Cumulative % retained", c, "SUM({pret:upto})", { unit: "%", dp: 2 }),
-      formula("pass", "% المار", "% passing", c, "100-{cum}", { unit: "%", dp: 1 }),
+      formula("pass", "% المار", "% passing", c, "100-{cum}", {
+        unit: "%", dp: 1, tol: 0.011,
+        expect: table.map((t) => n(t.pct_passing)),
+      }),
     ],
     notes: [
       "% ‏المار = 100 − مجموع النِسَب المحتجَزة حتى هذا المنخل.  ‏الترتيب من الأكبر فتحةً إلى الأصغر.",
     ],
+  };
+}
+
+/** CBR — ‏إجهاد المكبس عند كل اختراق، ثم النسبة إلى الإجهاد القياسي. */
+function cbrSheet(b: Built): XlSheet {
+  const pts = (b.raw.points ?? []) as Record<string, unknown>[];
+  const loaded = pts.filter((p) => n(p.load_kN) != null);
+  const c = loaded.length;
+  if (c < 2) return { key: "cbr", titleAr: "CBR", columns: [], rows: [] };
+  const area = n(b.raw.piston_area_mm2) ?? 1935;
+  const zero = n(b.raw.zero_offset_mm) ?? 0;
+  const summary = b.result.summary as Record<string, unknown>;
+
+  return {
+    key: "cbr",
+    titleAr: "نسبة تحمّل كاليفورنيا CBR — ASTM D1883",
+    columns: loaded.map((p) => `${n(p.penetration_mm) ?? "—"} mm`),
+    rows: [
+      heading("h_par", "ثوابت المكبس والمعايير"),
+      input("area", "مساحة المكبس", "Piston area", [area], "mm²", 0),
+      input("zero", "تصحيح نقطة الصفر", "Zero offset", [zero], "mm", 2),
+      // ‏1000 psi و1500 psi بالميجاباسكال — ASTM D1883 §9.2.
+      input("std01", "الإجهاد القياسي عند 2.54 مم", "Standard stress @0.1in", [6.894757], "MPa", 6),
+      input("std02", "الإجهاد القياسي عند 5.08 مم", "Standard stress @0.2in", [10.342136], "MPa", 6),
+      heading("h_in", "القياسات المُدخَلة"),
+      input("pen", "الاختراق المقروء", "Penetration", loaded.map((p) => n(p.penetration_mm)), "mm", 2),
+      input("load", "الحمل", "Load", loaded.map((p) => n(p.load_kN)), "kN", 3),
+      heading("h_calc", "المحسوبات (معادلات حيّة)"),
+      formula("pcorr", "الاختراق المصحَّح", "Corrected penetration", c, "{pen}-{$zero}", { unit: "mm", dp: 2 }),
+      formula("stress", "إجهاد المكبس", "Piston stress", c, "{load}*1000/{$area}", { unit: "MPa", dp: 4 }),
+      formula("cbrp", "CBR عند هذا الاختراق", "CBR at this penetration", c,
+        'IF({pcorr}<=2.6,{stress}/{$std01}*100,IF({pcorr}<=5.2,{stress}/{$std02}*100,"—"))',
+        { unit: "%", dp: 1 }),
+      heading("h_out", "القيم المُبلَّغة"),
+      { name: "cbr01", labelAr: "CBR عند 2.54 مم (0.1 بوصة)", labelEn: "CBR @0.1in", unit: "%", dp: 1,
+        /*
+         * ‏استيفاءٌ خطّي **محلّي** بين النقطتين المحيطتين بـ2.54 — لا انحدارٌ على المنحنى كلّه.
+         * ‏وكانت المحاولة الأولى `FORECAST(2.54, كل الإجهادات, كل الاختراقات)`: انحدارٌ
+         * ‏على النقاط الست فأعطى ٤٢٫١٪ بدل ٤٥٫٠٪. لم يكن خطأً في إكسل — بل في صيغتي أنا،
+         * ‏ورصده المحرّكان معًا. MATCH ‏يجد النقطة السابقة، وOFFSET يقتطع زوجًا، وMIN
+         * ‏يمنع تجاوزَ آخر عمود.
+         */
+        cells: [{ f: `FORECAST(2.54,OFFSET({$stress},0,MIN(MATCH(2.54,{pcorr:range},1),${c - 1})-1,1,2),OFFSET({$pcorr},0,MIN(MATCH(2.54,{pcorr:range},1),${c - 1})-1,1,2))/{$std01}*100` }],
+        expect: [n(summary.cbr_0_1)], relTol: 0.005 },
+    ],
+    notes: [
+      "‏إجهاد المكبس = الحمل(kN)×1000 / المساحة(mm²)   ·   CBR = الإجهاد ÷ الإجهاد القياسي × 100.",
+      "‏الإجهاد القياسي: 6.894757 MPa (1000 psi) عند 0.1 بوصة و10.342136 MPa (1500 psi) عند 0.2 بوصة — ASTM D1883 §9.2.",
+      "‏القيمة المعتمدة هي عند 0.1 بوصة، إلّا أن تكون 0.2 أكبر ويُعاد الاختبار مؤكِّدًا — وذلك حكمٌ يبقى في التطبيق.",
+    ],
+  };
+}
+
+/** ‏التحليل الكيميائي — المادة العضوية بالفقد بالحرق (D2974). */
+function chemicalSheet(b: Built): XlSheet {
+  const dry = n(b.raw.organic_oven_dry_g);
+  const ash = n(b.raw.organic_ash_g);
+  // ‏الكبريتات والكلوريد وpH تُدخَل مقيسةً مباشرة: لا معادلةَ لها، ووضعُ خانةٍ لها هنا
+  // ‏يوهم بحسابٍ لا يجري. فالورقة تُبنى للفقد بالحرق وحده — أو لا تُبنى.
+  if (dry == null || ash == null) return { key: "chemical", titleAr: "التحليل الكيميائي", columns: [], rows: [] };
+  const om = b.result.fields.find((f) => f.key === "organic");
+
+  return {
+    key: "chemical",
+    titleAr: "المادة العضوية بالفقد بالحرق — ASTM D2974",
+    columns: ["العيّنة"],
+    rows: [
+      heading("h_in", "القياسات المُدخَلة"),
+      input("dry", "كتلة العيّنة المجفَّفة بالفرن (B)", "Oven-dry mass", [dry], "g", 2),
+      input("ash", "كتلة الرماد بعد الحرق (C)", "Ash mass", [ash], "g", 2),
+      heading("h_calc", "المحسوبات (معادلات حيّة)"),
+      formula("ashpct", "نسبة الرماد", "Ash content", 1, "{ash}/{dry}*100", { unit: "%", dp: 2 }),
+      formula("om", "المادة العضوية = 100 − الرماد", "Organic matter", 1, "100-{ashpct}", {
+        unit: "%", dp: 1, tol: 0.06, expect: [om ? n(om.value) : null],
+      }),
+    ],
+    notes: ["ASTM D2974: ‏المادة العضوية % = 100 − (C/B)×100."],
   };
 }
 
@@ -405,6 +512,8 @@ const BUILDERS: Partial<Record<TestKey, (b: Built) => XlSheet>> = {
   atterberg: atterbergSheet,
   plate_load: plateLoadSheet,
   sieve: sieveSheet,
+  cbr: cbrSheet,
+  chemical: chemicalSheet,
 };
 
 /**

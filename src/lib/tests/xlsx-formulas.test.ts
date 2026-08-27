@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { runTestCalc } from "./run";
 import { buildFormulaSheet, FORMULA_SHEET_KEYS } from "./xlsx-formulas";
 import { writeFormulaSheet } from "./xlsx-formula-writer";
+import { FORMULA_CASES } from "./xlsx-formulas.cases";
 
 const FD = {
   method: "sand_cone", standard: "ASTM D1556", mdd_ref: 1.8, required_rc_percent: 95,
@@ -114,5 +115,45 @@ describe("ورقة المعادلات — الرسم", () => {
     const m = f.match(/LINEST\([^,]+,\$[A-Z]+\$(\d+):\$[A-Z]+\$(\d+)\)/);
     expect(m, `تعذّر قراءة مدى LINEST من ${f}`).not.toBeNull();
     expect(Number(m![2]) - Number(m![1])).toBe(1);
+  });
+});
+
+describe("‏كل وحدةٍ لها ورقةٌ فعليّة — لا `null` صامت", () => {
+  /*
+   * ‏الاختبار الذي كان ينقص: ورقةُ قرص التحميل عادت `null` لأنّ مفاتيح الملخّص خُمِّنت
+   * (`stages`/`points` والصحيح `curve`)، فخرج تصديرُ أهمّ اختبارٍ عند المالك بلا ورقة
+   * ‏معادلاتٍ إطلاقًا — بصمت. وهي الوحدة نفسها التي فاتها `dpFromLabel` قبل جولة.
+   */
+  it("‏لكل مفتاحٍ في السجلّ حالةٌ في الحالات المشتركة", () => {
+    const covered = new Set(FORMULA_CASES.map((c) => c.testKey));
+    for (const k of FORMULA_SHEET_KEYS) {
+      expect(covered.has(k), `الوحدة ${k} لها بانٍ بلا حالةِ تحقّق`).toBe(true);
+    }
+  });
+
+  it.each(FORMULA_CASES)("$label — ورقةٌ بمعادلاتٍ ومقارناتٍ فعليّة", ({ testKey, raw }) => {
+    const sheet = build(testKey, raw);
+    expect(sheet, `الوحدة ${testKey} أعادت null`).not.toBeNull();
+    expect(sheet!.columns.length).toBeGreaterThan(0);
+
+    const formulaCells = sheet!.rows.flatMap((r) => r.cells).filter((c) => c && "f" in c);
+    expect(formulaCells.length, `الوحدة ${testKey} بلا معادلات`).toBeGreaterThan(0);
+
+    // ‏صفٌّ يُرسَم ولا يُقارَن يبدو كصفٍّ متّفق — فكلُّ ورقةٍ تحمل مقارنةً واحدة على الأقل.
+    const compared = sheet!.rows.filter((r) => r.expect?.some((v) => v != null));
+    expect(compared.length, `الوحدة ${testKey} لا تُقارن أيّ قيمةٍ بالمحرّك`).toBeGreaterThan(0);
+  });
+
+  it.each(FORMULA_CASES)("$label — تُرسم بلا #REF! ولا قيمةٍ مخزَّنة", async ({ testKey, raw }) => {
+    const { ws } = await render(testKey, raw);
+    let formulas = 0;
+    ws.eachRow((row) => row.eachCell((cell) => {
+      const v = cell.value as Record<string, unknown> | null;
+      if (!v || typeof v !== "object" || !("formula" in v)) return;
+      formulas++;
+      expect(String(v.formula)).not.toContain("#REF!");
+      expect(v.result, `${testKey}: ${String(v.formula)} تحمل نتيجة مخزَّنة`).toBeUndefined();
+    }));
+    expect(formulas).toBeGreaterThan(0);
   });
 });
