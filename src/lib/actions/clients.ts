@@ -110,15 +110,22 @@ export async function setClientAgreementAction(
 
   const supabase = await createClient();
 
-  // ‏مبلغٌ فارغ = إلغاءُ الاتّفاق. حذفٌ ليّن ليبقى الأثر في سجلّ التدقيق.
+  /*
+   * ‏مبلغٌ فارغ = إلغاءُ الاتّفاق، حذفًا ليّنًا ليبقى الأثر في سجلّ التدقيق.
+   *
+   * ‏ويمرّ بـ`app_soft_delete` لا بتحديثٍ مباشر: قِسْتُه فرسب التحديثُ المباشر بـ42501 —
+   * ‏سياسةُ القراءة تشترط `deleted_at is null`، فالصفُّ **بعد** التحديث يخرج من نطاق
+   * ‏الرؤية فيُرفض. وهو نفسه سببُ وجود هذا الإجراء لبقيّة جداول النظام.
+   */
   if (input.agreed_amount == null) {
-    const { error } = await supabase
+    const { data: row } = await supabase
       .from("client_agreements")
-      .update({ deleted_at: new Date().toISOString() })
-      .eq("client_id", clientId)
-      .is("deleted_at", null);
+      .select("id").eq("client_id", clientId).is("deleted_at", null).maybeSingle();
+    if (!row) return { ok: true, id: clientId };   // ‏لا اتّفاق أصلًا — لا شيء يُحذف.
+    const { error } = await supabase.rpc("app_soft_delete", { p_entity: "client_agreements", p_id: row.id });
     if (error) return { ok: false, error: arDbError(error) };
     revalidatePath(`/clients/${clientId}`);
+    revalidatePath("/clients");
     return { ok: true, id: clientId };
   }
 

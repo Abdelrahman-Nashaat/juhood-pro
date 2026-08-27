@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BadgeCheck,
+  Upload,
   Download,
   FileSpreadsheet,
   Printer,
@@ -237,9 +238,10 @@ function WhatWeNeed() {
           <div className="min-w-0">
             <p className="text-sm font-bold text-navy">ملف الإكسل الذي يعبّئه الفنيّون في الموقع</p>
             <p className="mt-1 text-sm leading-7 text-muted-foreground">
-              أرسلوا نسخة واحدة معبّأة من شغل هذا الأسبوع — ولو بأرقام قديمة. عندها يصير رفع
-              الملف كافيًا لإنشاء العيّنات والفحوص وحسابها دفعةً واحدة، بدل إعادة الإدخال يدويًا.
-              وحتى يصل ملفكم، هذا قالبٌ معبّأ من النظام يوضّح الأعمدة المطلوبة:
+              <b className="text-navy">الرفع يعمل الآن:</b> نزّل القالب، عبّئه في الموقع، وارفعه من
+              صفحة الاختبارات — تُنشأ العيّنات والفحوص <b className="text-navy">محسوبة</b> دفعةً واحدة،
+              ويُعرض عليك ما سيُنشأ قبل أن يُحفظ شيء. وأرسلوا نسخة واحدة معبّأة من ملفكم أنتم — ولو
+              بأرقام قديمة — فنطابق أعمدتنا على ورقتكم بدل أن تغيّروا طريقتكم:
             </p>
             <a
               href="/api/templates/field-data"
@@ -248,6 +250,13 @@ function WhatWeNeed() {
               <Download className="h-4 w-4" aria-hidden />
               نزّل قالب بيانات الحقل (Excel)
             </a>
+            <Link
+              href="/tests"
+              className="mt-2 ms-2 inline-flex items-center gap-2 rounded-lg border border-navy/20 bg-white px-3 py-1.5 text-sm font-medium text-navy transition hover:bg-muted"
+            >
+              <Upload className="h-4 w-4" aria-hidden />
+              ارفع ورقة معبّأة
+            </Link>
           </div>
         </li>
         <li className="flex gap-3.5 p-5">

@@ -39,9 +39,9 @@ export function TestTypePie({ data }: { data: { name: string; value: number }[] 
         option={{
           color: BRAND,
           tooltip: { trigger: "item" },
-          grid: { top: 8, bottom: 24, left: 4, right: 28, containLabel: true },
+          grid: { top: 8, bottom: 24, left: 2, right: 26, containLabel: true },
           xAxis: { type: "value", minInterval: 1, axisLabel: { fontSize: 11 } },
-          yAxis: { type: "category", data: asc.map((d) => d.name), axisLabel: { fontSize: 11, width: 130, overflow: "truncate" } },
+          yAxis: { type: "category", data: asc.map((d) => d.name), axisLabel: { fontSize: 10, width: 150, overflow: "truncate" } },
           series: [{
             type: "bar",
             data: asc.map((d, i) => ({ value: d.value, itemStyle: { color: BRAND[(asc.length - 1 - i) % BRAND.length], borderRadius: [0, 4, 4, 0] } })),

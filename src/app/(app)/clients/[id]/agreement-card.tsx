@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { setClientAgreementAction } from "@/lib/actions/clients";
+import { formatSAR } from "@/lib/utils";
 
 /**
  * ‏**المبلغ المتّفق عليه مع العميل** — طلبُ المالك عبر واتساب نصًّا: «عند إضافة العميل
@@ -27,8 +28,11 @@ type Agreement = {
   notes: string | null;
 } | null;
 
-const money = (n: number) =>
-  new Intl.NumberFormat("ar-SA", { style: "currency", currency: "SAR", maximumFractionDigits: 2 }).format(n);
+/*
+ * ‏مُنسِّقُ المال **واحدٌ في التطبيق كلّه** (`formatSAR`). كنتُ كتبتُ هنا `Intl` بلغة
+ * `ar-SA` ‏فخرجت الأرقام هندية «٤٥٬٥٦١» فوق بطاقاتٍ تعرض «45,561.00» في الشاشة نفسها.
+ * ‏رأيتُه في لقطة، لا في اختبار: لا شيء في المجموعة يقارن شكلَ رقمٍ بشكل جاره.
+ */
 
 export function ClientAgreementCard({
   clientId, agreement, invoicedTotal, paidTotal, canManage,
@@ -113,12 +117,12 @@ export function ClientAgreementCard({
         ) : agreement ? (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Figure label="المتّفق عليه" value={money(agreement.agreed_amount)} tone="text-navy" />
-              <Figure label="المُفوتَر" value={money(invoicedTotal)} tone="text-navy" />
-              <Figure label="المحصَّل" value={money(paidTotal)} tone="text-emerald-700" />
+              <Figure label="المتّفق عليه" value={formatSAR(agreement.agreed_amount)} tone="text-navy" />
+              <Figure label="المُفوتَر" value={formatSAR(invoicedTotal)} tone="text-navy" />
+              <Figure label="المحصَّل" value={formatSAR(paidTotal)} tone="text-emerald-700" />
               <Figure
                 label="المتبقّي على العميل"
-                value={money(remaining ?? 0)}
+                value={formatSAR(remaining ?? 0)}
                 tone={(remaining ?? 0) > 0 ? "text-amber-700" : "text-emerald-700"}
               />
             </div>
@@ -131,8 +135,8 @@ export function ClientAgreementCard({
             {uninvoiced != null && Math.abs(uninvoiced) >= 0.01 && (
               <p className={`rounded-md border px-3 py-2 text-xs ${uninvoiced > 0 ? "border-amber-300 bg-amber-50 text-amber-900" : "border-blue-300 bg-blue-50 text-blue-900"}`}>
                 {uninvoiced > 0
-                  ? `لم تُفتح فاتورة بـ${money(uninvoiced)} من المبلغ المتّفق عليه.`
-                  : `المُفوتَر يزيد على المتّفق عليه بـ${money(-uninvoiced)} — راجع الاتفاق أو الفواتير.`}
+                  ? `لم تُفتح فاتورة بـ${formatSAR(uninvoiced)} من المبلغ المتّفق عليه.`
+                  : `المُفوتَر يزيد على المتّفق عليه بـ${formatSAR(-uninvoiced)} — راجع الاتفاق أو الفواتير.`}
               </p>
             )}
             {agreement.notes && <p className="text-sm text-muted-foreground">{agreement.notes}</p>}

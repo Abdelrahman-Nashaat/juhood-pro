@@ -59,7 +59,26 @@ create policy client_agreements_update on public.client_agreements
   for update using ((select public.has_permission('finance.manage')))
   with check ((select public.has_permission('finance.manage')));
 
--- ‏لا حذفٌ صلب: الحذف تعليمُ `deleted_at` عبر التحديث، فيبقى الأثر في `audit_log`.
+/*
+ * ‏**الحذف يمرّ بـ`app_soft_delete` لا بتحديثٍ مباشر.**
+ *
+ * ‏قِسْتُه ولم أفترضه: تحديثٌ يضع `deleted_at` يرسب بـ42501 «new row violates row-level
+ * ‏security policy» — لأن سياسةَ القراءة تشترط `deleted_at is null`، فالصفُّ **بعد**
+ * ‏التحديث يخرج من نطاق الرؤية. وهذا هو نفسه سلوكُ بقيّة جداول النظام، ولذلك وُجدت
+ * `app_soft_delete` ‏أصلًا. فيُسجَّل الجدول في خريطة الصلاحيات ويُستعمل الإجراءُ نفسه.
+ */
+create or replace function public._entity_delete_perm(p_entity text)
+returns text language sql immutable as $$
+  select case p_entity
+    when 'clients'            then 'clients.manage'
+    when 'projects'           then 'projects.manage'
+    when 'boreholes'          then 'projects.manage'
+    when 'service_requests'   then 'requests.delete'
+    when 'samples'            then 'requests.delete'
+    when 'tests'              then 'requests.delete'
+    when 'client_agreements'  then 'finance.manage'
+  end;
+$$;
 
 comment on table public.client_agreements is
   'المبلغ المتّفق عليه مع العميل وعدد أقساطه — مرئيّ لحاملي finance.view وحدهم (طلب المالك عبر واتساب).';
