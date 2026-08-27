@@ -181,7 +181,7 @@ async function buildFile(c: FormulaCase, transform?: (s: XlSheet) => XlSheet, su
   if (transform) sheet = transform(sheet);
   const wb = new ExcelJS.Workbook();
   wb.creator = "Juhood Pro — witness";
-  const placed = writeFormulaSheet(wb, sheet);
+  const placed = await writeFormulaSheet(wb, sheet);
   const file = join(OUT, `${c.testKey}${suffix}.xlsx`);
   await wb.xlsx.writeFile(file);
   return { sheet, placed, file };

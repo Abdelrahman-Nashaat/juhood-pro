@@ -20,7 +20,7 @@ const numFmt = (dp?: number): string | undefined =>
 /**
  * ‏يكتب الورقة ويُرجع خريطة مواضع الصفوف — يحتاجها الشاهد ليقرأ ما أعاد إكسل حسابه.
  */
-export function writeFormulaSheet(wb: ExcelJS.Workbook, sheet: XlSheet): Placed {
+export async function writeFormulaSheet(wb: ExcelJS.Workbook, sheet: XlSheet): Promise<Placed> {
   /*
    * ‏العناوين والمعادلات المحلولة تأتي من `lib/sheet/layout.ts` — **نفسها** التي يعرضها
    * ‏الجدول الحيّ داخل التطبيق ويقرؤها الشاهد الخارجي. هذا الملفّ لم يعد يحسب موضعًا،
@@ -69,7 +69,12 @@ export function writeFormulaSheet(wb: ExcelJS.Workbook, sheet: XlSheet): Placed 
       if (fmt) target.numFmt = fmt;
       if (!cell) return;
       if (cell.kind === "text") { target.value = cell.t; return; }
-      if (cell.kind === "value") { target.value = cell.v; return; }
+      if (cell.kind === "value") {
+        target.value = cell.v;
+        // ‏خانةُ قياسٍ يحرّرها الفنيّ ⇒ تُفتح. وما عداها يبقى مقفلًا بحماية الورقة أدناه.
+        target.protection = { locked: false };
+        return;
+      }
       /*
        * ⚠️ ‏بلا `result`. المعادلة تُكتب عارية، فمن لا يُعيد الحساب لا يحصل على رقم.
        * ‏لو خزّنّا ناتجنا هنا لقرأه الشاهدُ ظانًّا أنه ناتج إكسل — فيوافق نفسه.
@@ -92,6 +97,26 @@ export function writeFormulaSheet(wb: ExcelJS.Workbook, sheet: XlSheet): Placed 
       ws.mergeCells(nr.number, 1, nr.number, 3 + Math.max(1, sheet.columns.length));
     }
   }
+
+  /*
+   * ‏**قفلُ خلايا المعادلات** — طلبه م. حمزة نصًّا («خانات المعادلات مقفلة»).
+   * ‏بلا هذا يكفي أن يكتب فنيٌّ رقمًا فوق خليّةٍ محسوبة ليصير في الملفّ رقمٌ لا معادلةَ
+   * ‏وراءه، ثم يُنقل إلى النظام كأنّه محسوب. خانات القياس وحدها مفتوحة.
+   *
+   * ‏وبلا كلمة مرور بقصد: الغرضُ منعُ الخطأ لا منعُ المهندس. من أراد الفتح يفتح بنقرة،
+   * ‏وكلمةُ مرورٍ في ملفٍّ يُنزَّل تُنسى فتُعطِّل ورقةً بلا فائدةٍ أمنية.
+   */
+  await ws.protect("", {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatCells: true,
+    formatColumns: true,
+    formatRows: true,
+    insertRows: true,
+    deleteRows: true,
+    sort: true,
+    autoFilter: true,
+  });
 
   return grid.placed;
 }

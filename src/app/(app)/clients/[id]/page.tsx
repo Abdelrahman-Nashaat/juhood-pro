@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/utils";
 import { ClientForm } from "../client-form";
 import { ClientFinancials } from "./client-financials";
 import { AttachmentsCard, type AttachmentItem } from "@/components/attachments-card";
+import { ClientAgreementCard } from "./agreement-card";
 
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/seo/page-title";
@@ -53,6 +54,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   let invoices: Invoice[] = [];
   let payments: Payment[] = [];
   const installmentsByInvoice: Record<string, Installment[]> = {};
+  let agreement: { agreed_amount: number; installments_count: number | null; notes: string | null } | null = null;
   if (canFinance) {
     const [{ data: inv }, { data: pay }] = await Promise.all([
       supabase.from("invoices").select("*").eq("client_id", id).order("created_at", { ascending: false }),
@@ -60,6 +62,15 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     ]);
     invoices = inv ?? [];
     payments = pay ?? [];
+    /*
+     * ‏المبلغ المتّفق عليه — لا يُقرأ إلّا هنا. وRLS يمنعه عمّن لا يملك `finance.view`
+     * ‏حتى لو استُدعي مباشرةً، فالحارسُ في القاعدة والشرطُ هنا اقتصادٌ في الاستعلام لا حماية.
+     */
+    const { data: agr } = await supabase
+      .from("client_agreements")
+      .select("agreed_amount, installments_count, notes")
+      .eq("client_id", id).is("deleted_at", null).maybeSingle();
+    agreement = agr ?? null;
     if (invoices.length) {
       const { data: insts } = await supabase
         .from("installments")
@@ -198,6 +209,15 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
 
         {canFinance && (
           <TabsContent value="finance">
+            <div className="mb-4">
+              <ClientAgreementCard
+                clientId={client.id}
+                agreement={agreement}
+                invoicedTotal={invoices.reduce((t, i) => t + Number(i.total ?? 0), 0)}
+                paidTotal={payments.reduce((t, p) => t + Number(p.amount ?? 0), 0)}
+                canManage={ctx?.can("finance.manage") ?? false}
+              />
+            </div>
             <ClientFinancials
               clientId={client.id}
               invoices={invoices}

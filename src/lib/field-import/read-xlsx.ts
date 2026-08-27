@@ -1,0 +1,46 @@
+import ExcelJS from "exceljs";
+import type { Grid } from "./parse";
+import type { CellValue } from "./to-raw";
+
+/**
+ * ‏تحويلُ مصنَّف ExcelJS إلى شبكاتٍ نقيّة — الحدُّ الوحيد الذي يعرف المكتبة.
+ *
+ * ‏بقيّةُ الاستيراد (`parse` ثم `to-raw`) لا تعرف إكسل إطلاقًا، فتُختبَر بشبكاتٍ مكتوبة
+ * ‏بيدٍ، ويبقى هذا الملفّ وحده هو ما يحتاج ملفًّا حقيقيًّا ليُختبَر.
+ */
+
+/** ‏قيمةُ الخليّة كما يفهمها المستورد: نصّ أو رقم أو تاريخ أو ناتجُ معادلة. */
+function cellValue(v: ExcelJS.CellValue): CellValue {
+  if (v == null) return null;
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return v;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === "object") {
+    const o = v as unknown as Record<string, unknown>;
+    // ‏خليّةُ معادلة: تُؤخذ نتيجتُها المخزَّنة. ولو لم يُخزَّن ناتجٌ فهي فراغٌ لا صفر.
+    if ("result" in o) return cellValue(o.result as ExcelJS.CellValue);
+    if ("text" in o) return String(o.text);
+    if ("richText" in o && Array.isArray(o.richText)) {
+      return (o.richText as { text?: string }[]).map((t) => t.text ?? "").join("");
+    }
+    if ("hyperlink" in o && "text" in o) return String(o.text);
+  }
+  return null;
+}
+
+export async function readWorkbookGrids(data: ArrayBuffer | Buffer): Promise<Grid[]> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(data as ArrayBuffer);
+  const grids: Grid[] = [];
+  wb.eachSheet((ws) => {
+    const rows: CellValue[][] = [];
+    ws.eachRow({ includeEmpty: true }, (row) => {
+      const out: CellValue[] = [];
+      // ‏`row.values` مُزاحةٌ بواحد في ExcelJS؛ الفهرس صفر دائمًا فارغ.
+      const vals = row.values as ExcelJS.CellValue[];
+      for (let c = 1; c < vals.length; c++) out.push(cellValue(vals[c]));
+      rows.push(out);
+    });
+    grids.push({ sheetName: ws.name, rows });
+  });
+  return grids;
+}

@@ -140,16 +140,20 @@ export default async function DashboardPage() {
         <ArrowLeft className="hidden h-5 w-5 shrink-0 text-gold-600 transition group-hover:-translate-x-1 sm:block" aria-hidden />
       </Link>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/*
+        ‏عمودان على الهاتف لا عمودٌ واحد: أربعُ بطاقاتٍ كلٌّ بعرض الشاشة تدفع الرسومَ
+        ‏والنشاطَ تحت الطيّة، فيصير أوّلُ ما يراه الفنيّ على هاتفه أربعةَ أرقامٍ وحدها.
+      */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div key={kpi.label} className="flex items-center justify-between rounded-xl border border-border bg-card p-5 shadow-sm">
-              <div>
-                <p className="text-sm text-muted-foreground">{kpi.label}</p>
-                <p className={`mt-2 font-display text-3xl font-bold ${kpi.tone}`}>{kpi.value}</p>
+            <div key={kpi.label} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="min-w-0">
+                <p className="truncate text-xs text-muted-foreground sm:text-sm">{kpi.label}</p>
+                <p className={`mt-1.5 font-display text-2xl font-bold sm:mt-2 sm:text-3xl ${kpi.tone}`}>{kpi.value}</p>
               </div>
-              <div className={`flex h-11 w-11 items-center justify-center rounded-lg bg-muted ${kpi.tone}`}>
+              <div className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted sm:flex ${kpi.tone}`}>
                 <Icon className="h-5 w-5" />
               </div>
             </div>

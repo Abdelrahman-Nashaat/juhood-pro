@@ -89,3 +89,65 @@ export async function deleteClientAction(id: string): Promise<ActionResult> {
   revalidatePath("/clients");
   return { ok: true, id };
 }
+
+/**
+ * ‏**المبلغ المتّفق عليه مع العميل** — طلبُ المالك عبر واتساب: «عند إضافة العميل يُدخَل
+ * ‏معه المبلغ، ويظهر **للمحاسب فقط**، ويتتبّع النظام الدفعات وعدد الأقساط».
+ *
+ * ‏الحفظُ في `client_agreements` لا في `clients`: «للمحاسب فقط» شرطُ وصولٍ يفرضه RLS على
+ * ‏صفوف جدولٍ مستقلّ، لا إخفاءٌ في الواجهة. انظر الهجرة 0033.
+ *
+ * ‏ولا تُقاس هنا صلاحيةٌ ثانية بعد `finance.manage`: مَن يملكها يملك تعديل الفواتير
+ * ‏والدفعات أصلًا، فاشتراطُ `clients.manage` معها يمنع المحاسبَ من عمله بلا سبب.
+ */
+export async function setClientAgreementAction(
+  clientId: string,
+  input: { agreed_amount: number | null; installments_count?: number | null; notes?: string },
+): Promise<ActionResult> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return { ok: false, error: "غير مصرح." };
+  if (!ctx.can("finance.manage")) return { ok: false, error: "المبلغ المتّفق عليه يديره المحاسب." };
+
+  const supabase = await createClient();
+
+  // ‏مبلغٌ فارغ = إلغاءُ الاتّفاق. حذفٌ ليّن ليبقى الأثر في سجلّ التدقيق.
+  if (input.agreed_amount == null) {
+    const { error } = await supabase
+      .from("client_agreements")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("client_id", clientId)
+      .is("deleted_at", null);
+    if (error) return { ok: false, error: arDbError(error) };
+    revalidatePath(`/clients/${clientId}`);
+    return { ok: true, id: clientId };
+  }
+
+  if (!Number.isFinite(input.agreed_amount) || input.agreed_amount < 0) {
+    return { ok: false, error: "المبلغ يجب أن يكون رقمًا موجبًا." };
+  }
+  const n = input.installments_count ?? null;
+  if (n != null && (!Number.isInteger(n) || n < 1 || n > 60)) {
+    return { ok: false, error: "عدد الأقساط يجب أن يكون بين 1 و 60." };
+  }
+
+  const row = {
+    client_id: clientId,
+    agreed_amount: input.agreed_amount,
+    installments_count: n,
+    notes: input.notes?.trim() || null,
+    created_by: ctx.employee.id,
+  };
+
+  const { data: existing } = await supabase
+    .from("client_agreements")
+    .select("id").eq("client_id", clientId).is("deleted_at", null).maybeSingle();
+
+  const { error } = existing
+    ? await supabase.from("client_agreements").update(row).eq("id", existing.id)
+    : await supabase.from("client_agreements").insert(row);
+  if (error) return { ok: false, error: arDbError(error) };
+
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/clients");
+  return { ok: true, id: clientId };
+}

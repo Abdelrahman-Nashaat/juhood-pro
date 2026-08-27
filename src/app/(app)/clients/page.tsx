@@ -59,6 +59,7 @@ export default async function ClientsPage({
       <PageHeader title="العملاء" description="إدارة عملاء المختبر وبياناتهم وحساباتهم">
         {canManage && (
           <ClientForm
+            canSetAmount={ctx?.can("finance.manage") ?? false}
             trigger={
               <Button>
                 <Plus className="h-4 w-4" /> عميل جديد

@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CLIENT_TYPE_AR, type Client, type ClientType } from "@/lib/types";
-import { createClientAction, updateClientAction, type ClientInput } from "@/lib/actions/clients";
+import { createClientAction, updateClientAction, setClientAgreementAction, type ClientInput } from "@/lib/actions/clients";
 
 type Props = {
   mode?: "create" | "edit";
@@ -34,6 +34,12 @@ type Props = {
   /** Or drive the dialog externally (edit flow from a menu). */
   open?: boolean;
   onOpenChange?: (v: boolean) => void;
+  /**
+   * ‏يُظهر خانةَ **المبلغ المتّفق عليه** عند الإضافة — لحاملي `finance.manage` وحدهم.
+   * ‏طلبُ المالك: «عند إضافة العميل يُدخَل معه المبلغ». وحفظُه يقع في جدولٍ محكومٍ
+   * ‏بـRLS، فغيابُ الخانة هنا اقتصادٌ في العرض لا حماية.
+   */
+  canSetAmount?: boolean;
 };
 
 const FIELDS: { name: keyof ClientInput; label: string; type?: string; dir?: "ltr" | "rtl"; placeholder?: string }[] = [
@@ -49,7 +55,7 @@ const FIELDS: { name: keyof ClientInput; label: string; type?: string; dir?: "lt
   { name: "contact_phone", label: "هاتف مسؤول التواصل", dir: "ltr" },
 ];
 
-export function ClientForm({ mode = "create", client, trigger, open: openProp, onOpenChange }: Props) {
+export function ClientForm({ mode = "create", client, trigger, open: openProp, onOpenChange, canSetAmount = false }: Props) {
   const router = useRouter();
   const [openState, setOpenState] = React.useState(false);
   const isControlled = openProp !== undefined;
@@ -85,6 +91,22 @@ export function ClientForm({ mode = "create", client, trigger, open: openProp, o
         mode === "edit" && client
           ? await updateClientAction(client.id, input)
           : await createClientAction(input);
+      /*
+       * ‏المبلغُ يُحفظ بعد إنشاء العميل لأنه يحتاج معرّفه. وفشلُه لا يُلغي العميل — يُقال
+       * ‏صراحةً ليُعاد من بطاقة «الحساب المالي»، ولا يُبتلع فيظنّ المحاسبُ أنه حُفظ.
+       */
+      if (res.ok && mode === "create" && canSetAmount && res.id) {
+        const raw = String(fd.get("agreed_amount") ?? "").trim();
+        if (raw !== "") {
+          const amount = Number(raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+          const instRaw = String(fd.get("installments_count") ?? "").trim();
+          const agr = await setClientAgreementAction(res.id, {
+            agreed_amount: Number.isFinite(amount) ? amount : null,
+            installments_count: instRaw === "" ? null : Number(instRaw),
+          });
+          if (!agr.ok) toast.error(`أُضيف العميل، ولم يُحفظ المبلغ: ${agr.error}`);
+        }
+      }
       if (res.ok) {
         toast.success(mode === "edit" ? "تم تحديث بيانات العميل" : "تمت إضافة العميل");
         setOpen(false);
@@ -146,6 +168,23 @@ export function ClientForm({ mode = "create", client, trigger, open: openProp, o
             <Label htmlFor="notes">ملاحظات</Label>
             <Textarea id="notes" name="notes" defaultValue={client?.notes ?? ""} />
           </div>
+
+          {/* ‏المبلغ المتّفق عليه — عند الإضافة، ولحاملي صلاحية المال وحدهم. */}
+          {mode === "create" && canSetAmount && (
+            <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:col-span-2 sm:grid-cols-2">
+              <p className="text-xs font-semibold text-navy sm:col-span-2">
+                المبلغ المتّفق عليه — يظهر لحاملي صلاحية الحساب المالي فقط
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="agreed_amount">المبلغ (ريال)</Label>
+                <Input id="agreed_amount" name="agreed_amount" inputMode="decimal" dir="ltr" placeholder="اتركه فارغًا إن لم يُتّفق بعد" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="installments_count">عدد الأقساط</Label>
+                <Input id="installments_count" name="installments_count" inputMode="numeric" dir="ltr" placeholder="دفعة واحدة إن تُرك فارغًا" />
+              </div>
+            </div>
+          )}
 
           <DialogFooter className="sm:col-span-2">
             <Button type="submit" disabled={pending}>

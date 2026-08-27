@@ -20,6 +20,7 @@ import { orIlike } from "@/lib/supabase/filters";
 import { formatDate } from "@/lib/utils";
 import { ListPagination } from "@/components/list-pagination";
 import { NewTestDialog } from "./new-test-dialog";
+import { FieldImportDialog } from "./field-import-dialog";
 import { TestsFilters } from "./tests-filters";
 
 export const metadata = { title: "الاختبارات | جهود برو" };
@@ -151,6 +152,7 @@ export default async function TestsPage({
   return (
     <div>
       <PageHeader title="الاختبارات" description="وحدات الحساب العلمية — إدخال البيانات واعتماد النتائج وفق المعايير القياسية.">
+        {canEnter && <FieldImportDialog requests={requests} />}
         {canEnter && <NewTestDialog requests={requests} samples={samples} boreholes={boreholes} />}
       </PageHeader>
 

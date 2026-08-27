@@ -118,7 +118,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
    */
   if (run.ok) {
     const formulaSheet = buildFormulaSheet(test.test_key, test.raw_inputs, run.result);
-    if (formulaSheet) writeFormulaSheet(wb, formulaSheet);
+    if (formulaSheet) await writeFormulaSheet(wb, formulaSheet);
   }
 
   // ---- Sheet 2: raw inputs (JSON, for archival/audit) ----

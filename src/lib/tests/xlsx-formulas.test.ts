@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { runTestCalc } from "./run";
 import { buildFormulaSheet, FORMULA_SHEET_KEYS } from "./xlsx-formulas";
 import { writeFormulaSheet } from "./xlsx-formula-writer";
+import { FIRST_DATA_COL } from "@/lib/sheet/layout";
 import { FORMULA_CASES } from "./xlsx-formulas.cases";
 
 const FD = {
@@ -22,9 +23,27 @@ const build = (key: string, raw: unknown) => {
 async function render(key: string, raw: unknown) {
   const sheet = build(key, raw)!;
   const wb = new ExcelJS.Workbook();
-  const placed = writeFormulaSheet(wb, sheet);
+  const placed = await writeFormulaSheet(wb, sheet);
   return { sheet, placed, ws: wb.getWorksheet("الحسابات")! };
 }
+
+describe("‏قفلُ خلايا المعادلات في الملفّ المُنزَّل", () => {
+  /*
+   * ‏طلبٌ صريح من م. حمزة: «خانات المعادلات مقفلة». وبلا هذا يكتب فنيٌّ رقمًا فوق خليّةٍ
+   * ‏محسوبة، فيصير في الملفّ رقمٌ لا معادلةَ وراءه — ثم يُنقَل إلى النظام كأنّه محسوب.
+   */
+  it("‏المعادلة مقفلة وخانةُ القياس مفتوحة", async () => {
+    const { ws, placed } = await render("field_density", FD);
+    expect(ws.protect, "‏الورقة غير محميّة أصلًا").toBeDefined();
+    const rowOf = (name: string) => placed.get(name)!.row;
+    // ‏`rd` محسوبة و`wet_soil` قياسٌ يُدخله الفنيّ.
+    const calc = ws.getRow(rowOf("rd")).getCell(FIRST_DATA_COL);
+    const input = ws.getRow(rowOf("wet_soil")).getCell(FIRST_DATA_COL);
+    expect(typeof calc.value === "object" && calc.value !== null && "formula" in calc.value).toBe(true);
+    expect(calc.protection?.locked ?? true, "‏خليّةُ معادلةٍ غيرُ مقفلة").not.toBe(false);
+    expect(input.protection?.locked, "‏خانةُ القياس مقفلة — الفنيّ لا يستطيع الكتابة").toBe(false);
+  });
+});
 
 describe("ورقة المعادلات — البناء", () => {
   it("‏تبني ورقةً للكثافة الحقلية فيها سلسلة الحساب كاملة", () => {
@@ -90,7 +109,7 @@ describe("ورقة المعادلات — الرسم", () => {
     const mdd = sheet.rows.find((r) => r.name === "mdd")!;
     expect(mdd.cells[0]).toEqual({ v: null });
     const wb = new ExcelJS.Workbook();
-    const placed = writeFormulaSheet(wb, sheet);
+    const placed = await writeFormulaSheet(wb, sheet);
     const ws = wb.getWorksheet("الحسابات")!;
     const p = placed.get("mdd")!;
     expect(p.cols).toHaveLength(0);

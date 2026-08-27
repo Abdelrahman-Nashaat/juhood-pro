@@ -10,12 +10,13 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
       accredited_scope: {
         Row: {
+          id: string
           note: string | null
           standard: string | null
           test_key: string
@@ -25,6 +26,7 @@ export type Database = {
           valid_to: string | null
         }
         Insert: {
+          id?: string
           note?: string | null
           standard?: string | null
           test_key: string
@@ -34,6 +36,7 @@ export type Database = {
           valid_to?: string | null
         }
         Update: {
+          id?: string
           note?: string | null
           standard?: string | null
           test_key?: string
@@ -573,6 +576,60 @@ export type Database = {
             columns: ["superseded_by"]
             isOneToOne: false
             referencedRelation: "certificates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_agreements: {
+        Row: {
+          agreed_amount: number
+          client_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          deleted_at: string | null
+          id: string
+          installments_count: number | null
+          notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          agreed_amount: number
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          deleted_at?: string | null
+          id?: string
+          installments_count?: number | null
+          notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agreed_amount?: number
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          deleted_at?: string | null
+          id?: string
+          installments_count?: number | null
+          notes?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_agreements_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_agreements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "employees"
             referencedColumns: ["id"]
           },
         ]
