@@ -276,7 +276,9 @@ test.describe("فحص الصحّة", () => {
     expect(body.status).toBe("ok");
     expect(body.db).toBe(true);
     // لا يكشف شيئًا: أي مفتاح غير المتوقَّع تسريبٌ محتمل.
-    expect(Object.keys(body).sort()).toEqual(["checked_at", "db", "deployment", "latency_ms", "status"]);
+    // ‏`chart_font` أُضيف إلى نقطة الصحّة ولم تُحدَّث القائمة — فكان الفحص أحمرَ في
+    // ‏المستودع. والقائمةُ تبقى محصاةً: أيُّ مفتاحٍ جديد تسريبٌ محتمل حتى يُراجَع.
+    expect(Object.keys(body).sort()).toEqual(["chart_font", "checked_at", "db", "deployment", "latency_ms", "status"]);
   });
 });
 
@@ -531,15 +533,22 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
    */
   test("رابط التحقّق على الكشف المطبوع يحمل الرمز المبهم لا الرقم المتسلسل", async ({ page }) => {
     await loginAs(page, "مدير");
-    await page.goto("/tests");
+    /*
+     * ‏**المُصفّى بالحالة لا أوّلَ ستّةٍ في القائمة.** كان يأخذ أوّل ستّة روابط ثمّ
+     * ‏يشترط أن يكون أحدها مُشهَّدًا — فكفى أن تُزرع بضعةُ اختباراتٍ جديدة حتى تُزيح
+     * ‏المُشهَّد خارج النافذة، فيحمرّ الفحص بلا عطبٍ في المنتج (وقع فعلًا بعد بذر
+     * ‏سبعة أنواع). والشهادة لا تصدر إلّا لمعتمَد، فالتصفية على «معتمد» هي المجموعة
+     * ‏الصحيحة لا صدفةَ الترتيب.
+     */
+    await page.goto("/tests?status=approved");
     const testLink = page.locator('a[href^="/tests/"]').first();
     await testLink.waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
-    skipUnlessWritable((await testLink.count()) === 0, "لا اختبارات في هذه البيئة");
+    skipUnlessWritable((await testLink.count()) === 0, "لا اختبار معتمد في هذه البيئة");
 
     // ‏كل كشفٍ يحمل رابط تحقّق: لا واحد منها يحمل رقمًا متسلسلًا. المرور على أكثر من
     // ‏اختبار لأن المُشهَّد وحده هو من يطبع الرابط، وأول اختبار قد لا يكون مُشهَّدًا.
     const hrefs = await page.locator('a[href^="/tests/"]').evaluateAll((els) =>
-      [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!))].slice(0, 6),
+      [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!))].slice(0, 12),
     );
     let seen = 0;
     for (const href of hrefs) {

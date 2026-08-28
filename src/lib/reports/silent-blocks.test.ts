@@ -6,6 +6,7 @@ import type { ReportType } from "@/lib/types";
 
 const c = (blocks: Block[]): ReportContent => ({ blocks });
 const TID = "11111111-2222-4333-8444-555555555555";
+const TID2 = "22222222-3333-4444-8555-666666666666";
 const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "نصّ" }] }] };
 
 describe("الكتل التي تُطبع فراغًا", () => {
@@ -134,5 +135,31 @@ describe("الكتل التي تُطبع فراغًا", () => {
     const r = pruneSilent(content);
     expect(r.blocks.map((b) => b.type)).toEqual(["heading", "test_results", "signatures"]);
     expect(r.removedAr).toHaveLength(1);
+  });
+  /*
+   * ‏عنوانٌ أعلى تحته عناوينُ فرعية مملوءة **ليس يتيمًا** — وكان يُعدّ كذلك، ثمّ
+   * ‏يُحذف عند الاعتماد. القالبُ المبذور لا يضع عنوانين متجاورين فلم تظهر الحالة
+   * ‏في أيٍّ من فحوصه؛ تظهر في أوّل دراسةٍ يبنيها المهندس بأقسامٍ فرعية.
+   */
+  it("عنوانٌ من المستوى ٢ تحته عناوينُ ٣ ممتلئة لا يُعدّ يتيمًا ولا يُحذف", () => {
+    const content = c([
+      newBlock("heading", { level: 2, textAr: "النتائج" }) as Block,
+      newBlock("heading", { level: 3, textAr: "الكثافة الحقلية" }) as Block,
+      newBlock("test_results", { test_id: TID }) as Block,
+      newBlock("heading", { level: 3, textAr: "بروكتور" }) as Block,
+      newBlock("test_results", { test_id: TID2 }) as Block,
+    ]);
+    expect(orphanHeadings(content)).toEqual([]);
+    expect(pruneSilent(content).blocks).toHaveLength(5);
+  });
+
+  it("وعنوانٌ من المستوى ٢ كلُّ فروعه فارغة يبقى يتيمًا — هو وفروعُه", () => {
+    const content = c([
+      newBlock("heading", { level: 2, textAr: "قسمٌ فارغ" }) as Block,
+      newBlock("heading", { level: 3, textAr: "فرعٌ فارغ" }) as Block,
+      newBlock("richtext", { doc: EMPTY_DOC }) as Block,
+    ]);
+    expect(orphanHeadings(content).map((o) => o.textAr).sort()).toEqual(["فرعٌ فارغ", "قسمٌ فارغ"]);
+    expect(pruneSilent(content).blocks).toEqual([]);
   });
 });

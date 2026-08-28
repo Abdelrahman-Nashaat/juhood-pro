@@ -110,7 +110,14 @@ export function orphanHeadings(content: ReportContent): { id: string; textAr: st
     let printed = false;
     for (let j = i + 1; j < blocks.length; j++) {
       const n = blocks[j];
-      if (n.type === "heading") break;
+      /*
+       * ‏**العنوانُ الأعمق محتوى، لا نهايةُ القسم.** كان أيُّ عنوانٍ يقطع المسح، فعنوانٌ
+       * ‏من المستوى الثاني تحته عناوينُ فرعية مملوءة يُعدّ يتيمًا — ثمّ **يُحذف** عند
+       * ‏الاعتماد. القالبُ المبذور لا يضع عنوانين متجاورين، فالحالة لا تظهر إلّا في
+       * ‏دراسةٍ يبنيها المهندس بيده — وهي أوّلُ ما يصطدم بها.
+       */
+      if (n.type === "heading" && n.level <= h.level) break;
+      if (n.type === "heading") continue;
       if (n.type === "page_break") continue;
       if (!silent.has(n.id)) { printed = true; break; }
     }
