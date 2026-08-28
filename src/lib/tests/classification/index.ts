@@ -38,10 +38,33 @@ const COARSE_NAME: Record<string, string> = {
   GW: "حصى جيّد التدرّج", GP: "حصى رديء التدرّج", GM: "حصى طَميي", GC: "حصى طيني",
   SW: "رمل جيّد التدرّج", SP: "رمل رديء التدرّج", SM: "رمل طَميي", SC: "رمل طيني",
 };
-const FINE_NAME: Record<string, string> = {
-  CL: "طين منخفض اللدونة", CH: "طين عالي اللدونة", ML: "طَمي", MH: "طَمي مرن",
-  "CL-ML": "طين طَميي", OL: "طين/طَمي عضوي", OH: "طين/طَمي عضوي عالي اللدونة", PT: "خُث (Peat)",
+/*
+ * ‏**الاسمِ مفصولٌ إلى موصوفٍ وصفة — لأنَّ العربيّة تؤخّر النعت.**
+ *
+ * ‏كانت الأسماء سلاسلَ واحدةً تُسبَق بـ«رملي » أو «حصوي »، فيخرج على الورقة
+ * ‏«رملي طين منخفض اللدونة» — ترتيبٌ إنجليزيٌّ (`Sandy lean clay`) منقولٌ كما هو،
+ * ‏وليس عربيًّا. والصواب «طين رملي منخفض اللدونة»: النعت بعد منعوته.
+ *
+ * ‏ولم يُرَ الخللُ طوال الوقت لأنَّ الاسم لم يكن يُطبَع أصلًا — صفّا التصنيف كانا
+ * ‏يسقطان من الكشف بصمت. فلمّا ظهَرا ظهَر معهما هذا.
+ */
+const FINE_NAME: Record<string, { head: string; qual?: string }> = {
+  CL: { head: "طين", qual: "منخفض اللدونة" },
+  CH: { head: "طين", qual: "عالي اللدونة" },
+  ML: { head: "طَمي" },
+  MH: { head: "طَمي", qual: "مرن" },
+  "CL-ML": { head: "طين", qual: "طَميي" },
+  OL: { head: "طين/طَمي", qual: "عضوي" },
+  OH: { head: "طين/طَمي", qual: "عضوي عالي اللدونة" },
+  PT: { head: "خُث (Peat)" },
 };
+
+/** ‏يُركّب اسمُ التربة الناعمة والنعتُ بعد منعوته لا قبله. */
+function fineName(symbol: string, coarseAdj?: string): string {
+  const parts = FINE_NAME[symbol];
+  if (!parts) return symbol;
+  return [parts.head, coarseAdj, parts.qual].filter(Boolean).join(" ");
+}
 
 export function classifyUSCS(i: ClassificationInput): { symbol: string; nameAr: string } | null {
   const F = i.fines;
@@ -56,10 +79,12 @@ export function classifyUSCS(i: ClassificationInput): { symbol: string; nameAr: 
     if (i.organic) symbol = ll >= 50 ? "OH" : "OL";
     else if (ll < 50) { const fc = finesClass(ll, pi); symbol = fc === "C" ? "CL" : fc === "CL-ML" ? "CL-ML" : "ML"; }
     else symbol = pi >= aLine(ll) ? "CH" : "MH";
-    let name = FINE_NAME[symbol] ?? symbol;
     // name modifiers from coarse content (tie → sand, per the gravel > sand rule below)
-    if (plus200 >= 30) name = (gravel > sand ? "حصوي " : "رملي ") + name;
-    else if (plus200 >= 15) name += gravel > sand ? " مع حصى" : " مع رمل";
+    let name =
+      plus200 >= 30
+        ? fineName(symbol, gravel > sand ? "حصوي" : "رملي")
+        : fineName(symbol);
+    if (plus200 >= 15 && plus200 < 30) name += gravel > sand ? " مع حصى" : " مع رمل";
     return { symbol, nameAr: name };
   }
 

@@ -72,3 +72,44 @@ describe("USCS classification (ASTM D2487) — known answers", () => {
     expect(r?.symbol).toBe("SC");
   });
 });
+
+/*
+ * ‏**الاسمُ يُطبَع على ورقةِ العميل — فترتيبُ كلماته نتيجةٌ لا زينة.**
+ *
+ * ‏كان يُبنى بإلصاق «رملي » أمام الاسم، فيخرج «رملي طين منخفض اللدونة» —
+ * ‏ترجمةٌ حرفيّة لـ`Sandy lean clay` بترتيبِ الإنجليزيّة، تُقرَأ ركيكةً على من
+ * ‏يقرأ التقرير. والعربيّة تؤخّر النعت: «طين رملي منخفض اللدونة».
+ */
+describe("اسمُ التربة العربيّ — النعت بعد منعوته", () => {
+  it("CL + رمل ≥ ٭٣٠: «طين رملي منخفض اللدونة»", () => {
+    const r = classifyUSCS({ fines: 65, gravel: 5, sand: 30, ll: 35, pi: 13 });
+    expect(r?.symbol).toBe("CL");
+    expect(r?.nameAr).toBe("طين رملي منخفض اللدونة");
+  });
+
+  it("CH + حصى ≥ ٭٣٠: «طين حصوي عالي اللدونة»", () => {
+    const r = classifyUSCS({ fines: 60, gravel: 30, sand: 10, ll: 55, pi: 30 });
+    expect(r?.symbol).toBe("CH");
+    expect(r?.nameAr).toBe("طين حصوي عالي اللدونة");
+  });
+
+  it("ML بلا وصفة يبقى كلمةً واحدة، ومع الرمل يصير «طَمي رملي»", () => {
+    expect(classifyUSCS({ fines: 90, gravel: 0, sand: 10, ll: 30, pi: 3 })?.nameAr).toBe("طَمي");
+    expect(classifyUSCS({ fines: 65, gravel: 5, sand: 30, ll: 30, pi: 3 })?.nameAr).toBe("طَمي رملي");
+  });
+
+  it("بين ٭١٥ و٭٣٠ تبقى صيغةُ «مع رمل» في آخره — وهي عربيّةٌ سليمة", () => {
+    const r = classifyUSCS({ fines: 80, gravel: 0, sand: 20, ll: 35, pi: 13 });
+    expect(r?.nameAr).toBe("طين منخفض اللدونة مع رمل");
+  });
+
+  it("لا يبدأ اسمٌ بـ«رملي» أو «حصوي» أبدًا", () => {
+    for (const g of [[65, 5, 30], [60, 30, 10], [55, 20, 25], [51, 0, 49]]) {
+      for (const [ll, pi] of [[35, 13], [55, 30], [30, 3], [45, 6]]) {
+        const nameAr = classifyUSCS({ fines: g[0], gravel: g[1], sand: g[2], ll, pi })?.nameAr;
+        if (!nameAr) continue;
+        expect(nameAr.startsWith("رملي ") || nameAr.startsWith("حصوي "), nameAr).toBe(false);
+      }
+    }
+  });
+});
