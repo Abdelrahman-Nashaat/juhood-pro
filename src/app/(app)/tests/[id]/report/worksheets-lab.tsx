@@ -1,5 +1,5 @@
 import {
-  WorksheetFrame, WorksheetHeader, ColumnSheet, KeyValueSheet, RefBlock, RemarksBlock,
+  WorksheetFrame, WorksheetHeader, ColumnSheet, KeyValueSheet, NumCell, RefBlock, RemarksBlock,
   thc, td, fmtN, RowLabel, trPrint, n, s, arr,
   type WorksheetProps, type SheetRow,
 } from "./worksheet-kit";
@@ -168,11 +168,11 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
             return (
               <tr key={i} className={trPrint}>
                 <td className={`${td} font-semibold`} dir="ltr">{s(r.label) ?? "—"}</td>
-                <td className={td} dir="ltr">{fmtN(n(r.opening_mm))}</td>
-                <td className={td} dir="ltr">{fmtN(n(r.retained_g))}</td>
-                <td className={td} dir="ltr">{fmtN(n(r.pct_retained))}</td>
-                <td className={td} dir="ltr">{fmtN(n(r.cum_retained))}</td>
-                <td className={`${td} font-bold text-navy`} dir="ltr">{fmtN(n(r.pct_passing))}</td>
+                <NumCell en="OPENING (MM)" value={n(r.opening_mm)} dp={3} />
+                <NumCell en="MASS RETAINED (GM)" value={n(r.retained_g)} />
+                <NumCell en="RETAINED (%)" value={n(r.pct_retained)} />
+                <NumCell en="CUM. RETAINED (%)" value={n(r.cum_retained)} />
+                <NumCell en="PASSING (%)" value={n(r.pct_passing)} bold />
                 {specSets.map((set, si) => {
                   const sp = set.by.get(key);
                   const lo = sp ? n(sp.min) : null;
@@ -193,9 +193,16 @@ export function SieveWorksheet({ summary, ctx }: WorksheetProps) {
       <RefBlock
         title="GRADATION PARAMETERS / معاملات التدرّج"
         items={[
-          { label: "D10 (MM)", value: n(summary.d10) },
-          { label: "D30 (MM)", value: n(summary.d30) },
-          { label: "D60 (MM)", value: n(summary.d60) },
+          /*
+           * ‏ثلاثُ خاناتٍ كما تُبلِّغ الوحدة: قاعدةُ `(MM)` تعطي خانتين — مضبوطةً على
+           * ‏هبوط قرص التحميل — فتُطبع `D10 = 0.144مم` هكذا «0.14» بينما النتائج
+           * ‏المعتمدة تحتها تقول 0.144. والفرقُ ليس تجميلًا: `Cu = D60/D10` مطبوعٌ على
+           * ‏الورقة نفسها، فمن يعيد قسمتَه من الأرقام المطبوعة يخرج بـ3.0 بدل 2.94.
+           * ‏وفتحاتُ المناخل نفسها ثلاثُ خانات (0.075).
+           */
+          { label: "D10 (MM)", value: n(summary.d10), dp: 3 },
+          { label: "D30 (MM)", value: n(summary.d30), dp: 3 },
+          { label: "D60 (MM)", value: n(summary.d60), dp: 3 },
           { label: "Cu", value: n(summary.cu) },
           { label: "Cc", value: n(summary.cc) },
           { label: "GRAVEL (%)", value: n(summary.gravel) },
@@ -317,10 +324,12 @@ export function CbrWorksheet({ summary, ctx }: WorksheetProps) {
             const ratio = st != null && std ? Math.round((st / std) * 1000) / 10 : null;
             return (
               <tr key={i} className={trPrint}>
-                <td className={td} dir="ltr">{fmtN(pen)}</td>
-                <td className={td} dir="ltr">{fmtN(st)}</td>
-                <td className={td} dir="ltr">{fmtN(std)}</td>
-                <td className={`${td} ${ratio != null ? "font-bold text-navy" : ""}`} dir="ltr">{fmtN(ratio)}</td>
+                <NumCell en="PENETRATION (MM)" value={pen} />
+                {/* ‏كان يُطبع خامًا فيخرج «3.3592» بجانب «6.9» — الوحدةُ تحتفظ بأربع
+                    ‏خاناتٍ لرسم المنحنى لا للورقة. الآن خانةٌ واحدة كعمود الإجهاد القياسي. */}
+                <NumCell en="CORRECTED STRESS (MPA)" value={st} />
+                <NumCell en="STANDARD STRESS (MPA)" value={std} />
+                <NumCell en="CBR (%)" value={ratio} bold={ratio != null} />
               </tr>
             );
           })}
@@ -332,7 +341,9 @@ export function CbrWorksheet({ summary, ctx }: WorksheetProps) {
           { label: "CBR AT 2.54 MM (%)", value: n(summary.cbr_0_1) },
           { label: "CBR AT 5.08 MM (%)", value: n(summary.cbr_0_2) },
           { label: "GOVERNING CBR (%)", value: n(summary.cbr) },
-          ...(n(summary.swell) != null ? [{ label: "SWELL AFTER SOAKING (%)", value: n(summary.swell) }] : []),
+          // ‏خانتان كما تُبلِّغ الوحدة (`roundTo(swell, 2)`): بخانةٍ واحدة يطبع الكشف «2.0»
+          // ‏بينما النتائج المعتمدة تحته تقول «1.97» — رقمان للكمّية نفسها على الورقة.
+          ...(n(summary.swell) != null ? [{ label: "SWELL AFTER SOAKING (%)", value: n(summary.swell), dp: 2 }] : []),
           { label: "PISTON AREA (MM2)", value: n(summary.piston_area_mm2) },
           // ‏ASTM D1883: حالة العيّنة من عناصر التقرير الواجبة — انظر تعليق `soaked` في `calc.ts`.
           { label: "SPECIMEN CONDITION", value: typeof summary.soaked === "boolean" ? (summary.soaked ? "SOAKED / مغمورة" : "UNSOAKED / غير مغمورة") : null },
@@ -353,12 +364,23 @@ export function CbrWorksheet({ summary, ctx }: WorksheetProps) {
 // ═════════════════ التحليل الكيميائي — C1580 / D4972 / D2974 ═════════════════
 
 export function ChemicalWorksheet({ summary, ctx }: WorksheetProps) {
+  /*
+   * ‏**خانتان عشريتان للكبريتات والكلوريدات — تصريحًا لا تخمينًا.**
+   *
+   * ‏قاعدةُ الوحدة (`dpFromLabel`) تعطي `(%)` خانةً واحدة، وهي مضبوطةٌ على ورقة
+   * ‏المالك (`4.0` رطوبة و`96.6` نسبة دكّ) — و**خاطئةٌ هنا**: عتباتُ فئة التعرّض
+   * ‏الكبريتي في `ACI 318-19 Table 19.3.1.1` هي 0.10 / 0.20 / 2.00، بخانتين. فطبعُ
+   * ‏خانةٍ واحدة يضع الرقم على الحدّ تمامًا، فيخرج مَن يعيد الاشتقاق من المطبوع بفئةٍ
+   * ‏قد تخالف المطبوعة بجانبها — وعليها يُختار خلطُ الخرسانة. ورُئي على كشفٍ فعليّ:
+   * ‏«WATER-SOLUBLE CHLORIDE = 0.1» والقيمةُ المعتمدة تحته «0.15». و`ASTM C1580`
+   * ‏يُبلِّغ الكبريتات إلى 0.01٪.
+   */
   const rows = [
-    { en: "WATER-SOLUBLE SULFATE, SO4 (%)", ar: "الكبريتات الذائبة", value: n(summary.so4_pct), bold: true },
+    { en: "WATER-SOLUBLE SULFATE, SO4 (%)", ar: "الكبريتات الذائبة", value: n(summary.so4_pct), bold: true, dp: 2 },
     { en: "SULFATE EXPOSURE CLASS", ar: "فئة التعرّض الكبريتي", value: s(summary.exposure_class), bold: true },
-    { en: "WATER-SOLUBLE CHLORIDE (%)", ar: "الكلوريدات الذائبة", value: n(summary.chloride_pct) },
-    { en: "pH", ar: "الأس الهيدروجيني", value: n(summary.ph) },
-    { en: "ORGANIC MATTER (%)", ar: "المادة العضوية", value: n(summary.organic_pct) },
+    { en: "WATER-SOLUBLE CHLORIDE (%)", ar: "الكلوريدات الذائبة", value: n(summary.chloride_pct), dp: 2 },
+    { en: "pH", ar: "الأس الهيدروجيني", value: n(summary.ph), dp: 1 },
+    { en: "ORGANIC MATTER (%)", ar: "المادة العضوية", value: n(summary.organic_pct), dp: 1 },
   ].filter((r) => r.value != null);
   if (!rows.length) return null;
 
@@ -402,10 +424,10 @@ export function SptWorksheet({ summary, ctx }: WorksheetProps) {
           {ivs.map((iv, i) => (
             <tr key={i} className={trPrint}>
               <td className={td} dir="ltr">{fmtN(n(iv.depth_from_m))}–{fmtN(n(iv.depth_to_m))}</td>
-              <td className={td} dir="ltr">{fmtN(n(iv.total_blows))}</td>
+              <NumCell en="TOTAL BLOWS" value={n(iv.total_blows)} />
               <td className={`${td} font-bold ${iv.refusal ? "text-red-700" : "text-navy"}`} dir="ltr">{fmtN(s(iv.n_display))}</td>
-              <td className={td} dir="ltr">{fmtN(n(iv.n60))}</td>
-              <td className={td} dir="ltr">{fmtN(n(iv.n1_60))}</td>
+              <NumCell en="N60" value={n(iv.n60)} />
+              <NumCell en="(N1)60" value={n(iv.n1_60)} />
               <td className="border border-navy/40 p-1.5 text-start">
                 {s(iv.uscs) && <bdi className="font-mono font-bold">{s(iv.uscs)}</bdi>}{" "}
                 {s(iv.description_ar) ?? "—"}
