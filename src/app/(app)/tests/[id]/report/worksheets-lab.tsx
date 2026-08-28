@@ -1,6 +1,6 @@
 import {
   WorksheetFrame, WorksheetHeader, ColumnSheet, KeyValueSheet, NumCell, RefBlock, RemarksBlock,
-  thc, td, fmtN, RowLabel, trPrint, n, s, arr,
+  thc, td, fmtN, RowLabel, trPrint, n, s, sIn, arr,
   type WorksheetProps, type SheetRow,
 } from "./worksheet-kit";
 
@@ -233,6 +233,11 @@ export function AtterbergWorksheet({ summary, raw, ctx }: WorksheetProps) {
   const rawPL = arr(raw?.pl_trials);
   const llAligned = rawLL.length === llT.length;
   const plAligned = rawPL.length === plW.length;
+  // ‏`summary.uscs` كائنٌ `{ symbol, nameAr }` لا سلسلة — انظر `sIn` في worksheet-kit.
+  const uscsSym = sIn(summary.uscs, "symbol");
+  const uscsName = sIn(summary.uscs, "nameAr");
+  const aashtoGrp = sIn(summary.aashto, "group");
+  const aashtoRating = sIn(summary.aashto, "ratingAr");
 
   const llRows: SheetRow[] = [
     { en: "NO. OF BLOWS", ar: "عدد الطرقات", values: llT.map((t) => n(t.blows)) },
@@ -279,8 +284,8 @@ export function AtterbergWorksheet({ summary, raw, ctx }: WorksheetProps) {
           { label: "PLASTIC LIMIT, PL (%)", value: n(summary.pl) },
           { label: "PLASTICITY INDEX, PI (%)", value: typeof pi === "string" ? pi : n(pi) },
           ...(n(summary.flow_index) != null ? [{ label: "FLOW INDEX", value: n(summary.flow_index) }] : []),
-          ...(s(summary.uscs) ? [{ label: "USCS CLASSIFICATION", value: s(summary.uscs) }] : []),
-          ...(s(summary.aashto) ? [{ label: "AASHTO CLASSIFICATION", value: s(summary.aashto) }] : []),
+          ...(uscsSym ? [{ label: "USCS CLASSIFICATION", value: uscsSym }] : []),
+          ...(aashtoGrp ? [{ label: "AASHTO CLASSIFICATION", value: aashtoGrp }] : []),
         ]}
       />
       <RemarksBlock
@@ -293,6 +298,29 @@ export function AtterbergWorksheet({ summary, raw, ctx }: WorksheetProps) {
           "A-line: PI = 0.73 (LL − 20)   ·   U-line: PI = 0.9 (LL − 8)   —   ASTM D2487",
         ]}
         passed={ctx.passed}
+        extra={
+          uscsSym || aashtoGrp ? (
+            /*
+             * ‏الاسمُ العربيّ للتصنيف داخل `bdi`: الفقرةُ يساريةـية، وحقنُ نصٍّ عربيّ
+             * ‏فيها بلا عزلٍ يُطيِّر الشرطةَ إلى الطرف الخطأ — وقع مثلُه في هاتف الترويسة.
+             */
+            <p className="mt-0.5">
+              {uscsSym && (
+                <span dir="ltr">
+                  <span className="font-semibold">USCS</span> = {uscsSym}
+                  {uscsName ? <> — <bdi>{uscsName}</bdi></> : null}
+                </span>
+              )}
+              {uscsSym && aashtoGrp ? <span>{" · "}</span> : null}
+              {aashtoGrp && (
+                <span dir="ltr">
+                  <span className="font-semibold">AASHTO</span> = {aashtoGrp}
+                  {aashtoRating ? <> — <bdi>{aashtoRating}</bdi></> : null}
+                </span>
+              )}
+            </p>
+          ) : undefined
+        }
       />
     </WorksheetFrame>
   );

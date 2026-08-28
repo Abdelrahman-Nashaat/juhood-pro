@@ -72,6 +72,14 @@ export const KNOWN_FIXTURES: Record<TestKey, KnownFixture> = {
       ll_method: "A",
       ll_trials: [{ blows: 15, ...w(39.0) }, { blows: 25, ...w(35.38) }, { blows: 35, ...w(33.0) }],
       pl_trials: [w(22), w(22)],
+      /*
+       * ‏والتصنيفُ مُفعَّل بنسب تدرّجٍ حقيقية: طلبُ المالك رقم ٢٠ («تصنيف USCS/AASHTO
+       * ‏تلقائيًّا») كان دليلُه «محرّكٌ باختباراتٍ مرجعية» — أي قراءةَ كود لا نظرًا في
+       * ‏ورقة. بهذه النسب (نعومات ٦٥٪ · LL 35 · PI 13، فوق الخطّ A) يخرج الرمز على
+       * ‏الكشف المطبوع فيُرى.
+       */
+      classify: true,
+      gradation: { fines: 65, sand: 30, gravel: 5 },
     },
   },
 

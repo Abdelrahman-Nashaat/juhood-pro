@@ -50,6 +50,25 @@ describe("الكشف المطبوع لا يناقض النتائج المعتم�
       );
       expect(html.length, `${key}: الكشف لم يُصيَّر`).toBeGreaterThan(200);
 
+      /*
+       * ‏**والحقلُ النصّيُّ المعتمَد يجب أن يظهر بنصّه.** الأرقامُ وحدَها لا تكفي مقياسًا:
+       * ‏كشفُ أتربرغ كان يقرأ `s(summary.uscs)`، و`summary.uscs` كائنٌ لا سلسلة، فكان
+       * ‏صفَّا «USCS CLASSIFICATION» و«AASHTO CLASSIFICATION» **يسقطان دائمًا بصمت** —
+       * ‏وهو نفسُه طلبُ المالك رقم ٢٠. اختباراتُ محرّك التصنيف المرجعية كانت خضراء طوال
+       * ‏ذلك، لأنّها تسأل المحرّك ولا تنظر في الورقة.
+       *
+       * ‏والحقولُ النصّيةُ المعتمَدة قليلةٌ ومقصودةُ الظهور (رمزُ USCS، مجموعةُ AASHTO،
+       * ‏فئةُ التعرّض الكبريتيّ) — فالشرطُ هنا مطلقٌ بلا استثناء، بخلاف الأرقام.
+       */
+      const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+      for (const f of run.result.fields) {
+        if (!f.certified || typeof f.value !== "string") continue;
+        expect(
+          text.includes(f.value),
+          `${key}/${f.key}: القيمة المعتمدة «${f.value}» لا تظهر على الكشف المطبوع`,
+        ).toBe(true);
+      }
+
       const printed = numbersIn(html);
       for (const f of run.result.fields) {
         if (!f.certified || typeof f.value !== "number") continue;

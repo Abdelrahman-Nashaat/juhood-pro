@@ -373,6 +373,19 @@ export function n(v: unknown): number | null {
 export function s(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
+
+/**
+ * ‏قراءةُ سلسلةٍ من **كائنٍ متداخل** في الملخّص — و`s()` وحدَها تُرجع `null` لأيّ كائن.
+ *
+ * ‏وهذه ليست تحسينَ ذوق: كشفُ حدود أتربرغ كان يكتب `s(summary.uscs)`، و`summary.uscs`
+ * ‏كائنٌ `{ symbol, nameAr }` لا سلسلة — فكان الشرطُ يسقط دائمًا و**صفَّا التصنيف لا
+ * ‏يُطبعان قطّ**. وطلبُ المالك رقم ٢٠ هو التصنيف التلقائيّ نفسُه: المحرّك يحسبه،
+ * ‏واختباراتُه المرجعية خضراء، والورقةُ التي يراها العميل خاليةٌ منه. لا يظهر عيبٌ
+ * ‏كهذا في اختبارِ وحدةٍ للمحرّك؛ يظهر حين يُصيَّر الكشفُ ويُقرأ نصُّه.
+ */
+export function sIn(v: unknown, key: string): string | null {
+  return v && typeof v === "object" ? s((v as Record<string, unknown>)[key]) : null;
+}
 export function arr(v: unknown): Record<string, unknown>[] {
   return Array.isArray(v) ? (v.filter((x) => x && typeof x === "object") as Record<string, unknown>[]) : [];
 }
