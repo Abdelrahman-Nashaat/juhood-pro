@@ -123,7 +123,13 @@ export default async function DashboardPage() {
   if (recent.error) noteFailure("أحدث الطلبات", "dashboard.recent_requests_query_failed", recent.error);
 
   const failedAr = failures.map((f) => f.labelAr);
-  const refs = await Promise.all(
+  /*
+   * ‏`allSettled` لا `all`: مُبلِغٌ يُسقِط الصفحةَ التي يُبلِغ عنها أسوأ من غياب البلاغ
+   * ‏كلّه — وهي عبارةُ `log.ts` عن نفسه. و`reportError` تبدو غيرَ راميةٍ اليوم
+   * ‏(عملُ القاعدة داخل `try`)، لكنَّ `Promise.all` يجعل مصيرَ اللوحة معلّقًا على بقاء
+   * ‏ذلك صحيحًا — فتصير لوحةٌ **معطوبة** لوحةً **منهارة**. والبديل بلا ثمن.
+   */
+  const settled = await Promise.allSettled(
     failures.map((f) =>
       reportError({
         source: "request", event: f.event, error: f.error, route: "/dashboard",
@@ -131,7 +137,7 @@ export default async function DashboardPage() {
       }),
     ),
   );
-  const firstRef = refs[0] ?? null;
+  const firstRef = settled.find((r) => r.status === "fulfilled")?.value ?? null;
 
   // ── Charts data (approved prototype: dashPie + dashBar) ──
   const testCounts = new Map<string, number>();
