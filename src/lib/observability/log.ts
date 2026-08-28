@@ -72,12 +72,40 @@ export function redact(value: unknown, depth = 0): unknown {
 export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message || err.name;
   if (typeof err === "string") return err;
-  if (err && typeof err === "object" && "message" in err) return String((err as { message: unknown }).message);
+  /*
+   * ‏**رسالةٌ فارغة ليست رسالة.** استعلامُ عدٍّ بـ`head: true` لا يُرجع جسمًا، فلا يجد
+   * ‏`supabase-js` ما يفكّه عند الخطأ ويُخرج `{ message: "" }` وحدَها — بلا `code` ولا
+   * ‏`details`. فكانت الحادثة تصل صندوق `/audit/errors` **بسطرٍ فارغ**: يعرف المدير أنّ
+   * ‏شيئًا وقع في `/dashboard` ولا يعرف ماذا. (نفسُ الاستعلام بجسمٍ يُخرج
+   * ‏`column … does not exist` كاملة — فالفراغُ خاصّيةُ `head` لا خاصّيةُ الخطأ.)
+   * ‏فإن خلا الحقل نزلنا إلى تمثيل الكائن، ثم إلى `String`.
+   */
+  if (err && typeof err === "object" && "message" in err) {
+    const m = String((err as { message: unknown }).message ?? "").trim();
+    if (m) return m;
+  }
   try {
     return JSON.stringify(err) ?? String(err);
   } catch {
     return String(err);
   }
+}
+
+/**
+ * ‏**خطأُ ردٍّ من Supabase موصوفًا بما يكفي للتصرّف.**
+ *
+ * ‏استعلامُ عدٍّ بـ`head: true` لا جسمَ له، فخطؤه `{ message: "" }` بلا `code` ولا
+ * ‏`details` — و«حدث خطأ» بلا وصفٍ في صندوق `/audit/errors` لا يقود إلى شيء. والحالةُ
+ * ‏وحدَها تفصل ما يجب أن يُفصَل: **٤٠١/٤٠٣ منعٌ بـRLS** (صلاحيةٌ ناقصة يُصلحها المدير
+ * ‏بنقرة)، **٤٠٠ استعلامٌ خاطئ** (عيبُ برمجة)، **5xx عطلُ قاعدة** (يمرّ من تلقائه).
+ * ‏فحين تخلو الرسالة تُبنى من الحالة، وتُلحَق بها دائمًا.
+ */
+export function describeDbError(res: { error: unknown; status?: number; statusText?: string }): Error {
+  const raw = errorMessage(res.error);
+  const empty = !raw || raw === '{"message":""}' || raw === "{}";
+  const where = res.status ? `${res.status}${res.statusText ? ` ${res.statusText}` : ""}` : "بلا حالة";
+  const what = empty ? `استعلامٌ فشل بلا رسالة — الحالة ${where}` : `${raw} — الحالة ${where}`;
+  return new Error(what);
 }
 
 export function errorStack(err: unknown): string | null {

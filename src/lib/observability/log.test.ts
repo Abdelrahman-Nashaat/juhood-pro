@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { errorMessage, errorStack, log, redact, truncate } from "./log";
+import { describeDbError, errorMessage, errorStack, log, redact, truncate } from "./log";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -94,6 +94,32 @@ describe("errorMessage / errorStack / truncate", () => {
     expect(errorMessage("b")).toBe("b");
     expect(errorMessage({ message: "c" })).toBe("c");
     expect(errorMessage({ x: 1 })).toBe('{"x":1}');
+  });
+
+  /*
+   * ‏استعلامُ العدّ بـ`head: true` لا يُرجع جسمًا، فيُخرج `supabase-js` عند الخطأ
+   * ‏`{ message: "" }` وحدَها. وكانت الحادثة تصل صندوق الأخطاء **بسطرٍ فارغ**، فيعلم
+   * ‏المدير أنّ شيئًا وقع ولا يعلم ماذا. القاعدة: رسالةٌ فارغة ليست رسالة.
+   */
+  it("رسالةٌ فارغة تنزل إلى تمثيل الكائن — لا تُعاد فراغًا", () => {
+    expect(errorMessage({ message: "" })).toBe('{"message":""}');
+    expect(errorMessage({ message: "   " })).toBe('{"message":"   "}');
+    expect(errorMessage({ message: "", code: "42703" })).toBe('{"message":"","code":"42703"}');
+    expect(errorMessage({ message: null })).toBe('{"message":null}');
+  });
+
+  /*
+   * ‏صندوقُ الأخطاء يُقرأ ليُتصرَّف: «منعٌ بصلاحية» يُصلحه المدير بنقرة، و«عطلُ قاعدة»
+   * ‏يمرّ من تلقائه، و«استعلامٌ خاطئ» عيبُ برمجةٍ يُبلَّغ. والحالةُ وحدَها تفصلها حين
+   * ‏يخلو خطأُ `head: true` من رسالة.
+   */
+  it("خطأُ القاعدة يحمل حالتَه — ولا يُترك «بلا رسالة»", () => {
+    expect(describeDbError({ error: { message: "" }, status: 403, statusText: "Forbidden" }).message)
+      .toBe("استعلامٌ فشل بلا رسالة — الحالة 403 Forbidden");
+    expect(describeDbError({ error: { message: "" } }).message)
+      .toBe("استعلامٌ فشل بلا رسالة — الحالة بلا حالة");
+    expect(describeDbError({ error: { message: "column x does not exist" }, status: 400, statusText: "Bad Request" }).message)
+      .toBe("column x does not exist — الحالة 400 Bad Request");
   });
 
   it("لا مكدّس لما ليس Error", () => {

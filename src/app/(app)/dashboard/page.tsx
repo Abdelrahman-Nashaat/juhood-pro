@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2, Activity, Compass, ArrowLeft } from "lucide-react";
+import { ClipboardList, Users, CalendarRange, Wallet, CheckCircle2, Activity, Compass, ArrowLeft, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { reportError } from "@/lib/observability/report";
+import { describeDbError } from "@/lib/observability/log";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,29 +55,83 @@ export default async function DashboardPage() {
     supabase.from("audit_log").select("id, actor_id, action, entity_type, entity_id, summary, created_at").order("created_at", { ascending: false }).limit(8),
   ]);
 
+  /*
+   * ‏**قراءةٌ تفشل لا تصير صفرًا.**
+   *
+   * ‏كان كلُّ مؤشّرٍ يُكتب `String(x.count ?? 0)` ويُهمَل `x.error`. فإن رفضت `RLS`
+   * ‏القراءة، أو تعذّرت القاعدة لحظةً، ظهرت أوّلُ شاشةٍ بعد الدخول تقول
+   * ‏«العملاء: ٠» و«المبالغ المستحقة: ٠.٠٠ ر.س» — **رقمٌ خاطئٌ واثق** لا يفرّق قارئُه
+   * ‏بينه وبين الحقيقة، وأسوأُه الماليّ: مدينٌ يُقرَأ مخلّصًا. وقاعدتُنا المكتوبة:
+   * ‏**حقلٌ ناقصٌ يُحذف ولا يُملأ بقيمةٍ افتراضية**.
+   *
+   * ‏فالآن: المؤشّر «—»، وشريطٌ يسمّي ما تعذّر ويحمل رقمَ الحادثة،
+   * ‏والخطأ يُرسَل إلى صندوق `/audit/errors` فيُرى بلا شكوى على واتساب.
+   */
+  /*
+   * ‏البلاغات تُجمَع أوّلًا ثم تُرسَل **دفعةً واحدة**. الترتيب ليس ذوقًا: حين تسقط
+   * ‏القاعدة تسقط القراءات السبع معًا، وإرسالٌ متسلسلٌ يضيف إلى صفحةٍ معطوبة أصلًا
+   * ‏سبعَ رحلاتٍ متتابعة (لكلٍّ مهلةُ ٢٫٥ ثانية) — فيصير علاجُ الرؤية سببَ بطءٍ في
+   * ‏أسوأ لحظة. والتجميع يجعل الأسوأ رحلةً واحدة.
+   */
+  type Failure = { labelAr: string; event: string; error: unknown; context?: Record<string, unknown> };
+  const failures: Failure[] = [];
+  const noteFailure = (labelAr: string, event: string, error: unknown) => { failures.push({ labelAr, event, error }); };
+  const num = (
+    res: { count: number | null; error: unknown; status?: number; statusText?: string },
+    labelAr: string,
+    event: string,
+  ): string => {
+    if (!res.error) return String(res.count ?? 0);
+    // ‏`head: true` لا يُرجع جسمًا، فخطؤه بلا `code` ولا `details` — والحالةُ هي كلُّ
+    // ‏ما يميّز منعًا بـRLS (401/403) من استعلامٍ خاطئ (400) من عطلِ قاعدة (5xx).
+    failures.push({
+      labelAr, event, error: describeDbError(res),
+      context: { status: res.status ?? null, status_text: res.statusText ?? null },
+    });
+    return "—";
+  };
+
   let financeValue = "—";
   let financeLabel = "الطلبات المكتملة";
   if (canFinance) {
-    const { data: inv } = await supabase
+    const { data: inv, error: invErr } = await supabase
       .from("invoices")
       .select("total, paid_amount, status, zatca_status, note_type");
-    const { outstanding } = receivablesKpis(inv ?? [], riyadhTodayIso());
-    financeValue = formatSAR(outstanding);
     financeLabel = "المبالغ المستحقة";
+    if (invErr) noteFailure(financeLabel, "dashboard.invoices_query_failed", invErr);
+    else financeValue = formatSAR(receivablesKpis(inv ?? [], riyadhTodayIso()).outstanding);
   } else {
-    const { count } = await supabase
-      .from("service_requests")
-      .select("*", { count: "exact", head: true })
-      .in("status", ["completed", "delivered"]);
-    financeValue = String(count ?? 0);
+    financeValue = num(
+      await supabase.from("service_requests").select("*", { count: "exact", head: true }).in("status", ["completed", "delivered"]),
+      financeLabel,
+      "dashboard.completed_requests_query_failed",
+    );
   }
 
   const kpis = [
-    { label: "طلبات نشطة", value: String(activeReq.count ?? 0), icon: ClipboardList, tone: "text-blue-600" },
-    { label: "العملاء", value: String(clientsCount.count ?? 0), icon: Users, tone: "text-green-700" },
-    { label: "طلبات هذا الشهر", value: String(monthReq.count ?? 0), icon: CalendarRange, tone: "text-gold-600" },
+    { label: "طلبات نشطة", value: num(activeReq, "طلبات نشطة", "dashboard.active_requests_query_failed"), icon: ClipboardList, tone: "text-blue-600" },
+    { label: "العملاء", value: num(clientsCount, "العملاء", "dashboard.clients_query_failed"), icon: Users, tone: "text-green-700" },
+    { label: "طلبات هذا الشهر", value: num(monthReq, "طلبات هذا الشهر", "dashboard.month_requests_query_failed"), icon: CalendarRange, tone: "text-gold-600" },
     { label: financeLabel, value: financeValue, icon: canFinance ? Wallet : CheckCircle2, tone: "text-navy" },
   ];
+
+  // ‏والرسوم والنشاط مثلُها: رسمٌ فارغٌ يُقرَأ «لا فحوص هذا الشهر» لا «تعذّرت القراءة».
+  if (testRows.error) noteFailure("توزيع الفحوص", "dashboard.tests_query_failed", testRows.error);
+  if (reqDates.error) noteFailure("منحنى الطلبات", "dashboard.request_dates_query_failed", reqDates.error);
+  if (repDates.error) noteFailure("منحنى التقارير", "dashboard.report_dates_query_failed", repDates.error);
+  if (auditRes.error) noteFailure("سجلّ النشاط", "dashboard.audit_query_failed", auditRes.error);
+  if (recent.error) noteFailure("أحدث الطلبات", "dashboard.recent_requests_query_failed", recent.error);
+
+  const failedAr = failures.map((f) => f.labelAr);
+  const refs = await Promise.all(
+    failures.map((f) =>
+      reportError({
+        source: "request", event: f.event, error: f.error, route: "/dashboard",
+        employeeId: employee?.id ?? null, context: f.context,
+      }),
+    ),
+  );
+  const firstRef = refs[0] ?? null;
 
   // ── Charts data (approved prototype: dashPie + dashBar) ──
   const testCounts = new Map<string, number>();
@@ -110,6 +166,17 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {failedAr.length > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <p>
+            <span className="font-bold">تعذّرت قراءة {failedAr.length === 1 ? "مؤشّر" : "مؤشّرات"}:</span>{" "}
+            {failedAr.join(" · ")}. ما تعذّر معروضٌ «—» وليس صفرًا — والرقمُ صفرٌ لو كان صفرًا حقًّا.
+            {firstRef ? <> رقم الحادثة: <span dir="ltr" className="font-mono">{firstRef}</span>.</> : null}
+          </p>
+        </div>
+      )}
+
       <div>
         <h1 className="font-display text-2xl font-bold text-navy">أهلاً، {employee?.full_name} 👋</h1>
         <p className="mt-1 text-sm text-muted-foreground">
