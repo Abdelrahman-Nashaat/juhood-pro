@@ -2528,6 +2528,7 @@ export type Database = {
         Args: { p_invoice: string }
         Returns: undefined
       }
+      riyadh_today: { Args: never; Returns: string }
       revoke_certificate: {
         Args: { p_id: string; p_reason: string }
         Returns: {
