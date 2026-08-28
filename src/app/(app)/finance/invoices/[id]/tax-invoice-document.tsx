@@ -9,6 +9,18 @@ type Props = {
   buyer: any;
   seller: any;
   qrDataUrl: string | null;
+  /**
+   * ‏رمزُ التتبّع الداخليّ — يُطبع **بديلًا** لا مرافقًا.
+   *
+   * ‏الجدول الذي وافق عليه م. حمزة يسمّي الفاتورة إحدى ثلاث معاملاتٍ لكلٍّ منها QR،
+   * ‏وسطرُها فيه: «🧾 الفواتير — QR للتحقق من صحة الفاتورة + بيانات الدفع». وكانت
+   * ‏الفاتورةُ الوحيدة بلا رمزٍ إطلاقًا: `zatca_qr` فارغٌ (وZATCA خارج النطاق بأمر
+   * ‏المالك)، فلا يُطبع شيء.
+   *
+   * ‏**ولا يجتمعان على ورقةٍ واحدة**: مربّعان على فاتورةٍ ضريبية يجعل القارئ يمسح
+   * ‏الخطأ ويظنّ أنه تحقّق من الزكاة. فإن وُجد رمزُ الزكاة فهو وحده.
+   */
+  trackQrDataUrl: string | null;
   originalNumber: string | null;
 };
 
@@ -19,7 +31,10 @@ const NOTE_TITLE: Record<string, { ar: string; en: string }> = {
 
 /** A4 tax invoice (فاتورة ضريبية) — bilingual, ZATCA-aligned (seller/buyer VAT, VAT breakdown,
  *  QR, amount in words). Print isolation via #invoice (see globals.css @media print). */
-export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, originalNumber }: Props) {
+export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, trackQrDataUrl, originalNumber }: Props) {
+  const paid = Number(invoice.paid_amount ?? 0);
+  const total = Number(invoice.total ?? 0);
+  const outstanding = Math.max(0, total - paid);
   const isSimplified = invoice.invoice_type === "simplified";
   const title = invoice.note_type ? NOTE_TITLE[invoice.note_type] : { ar: isSimplified ? "فاتورة ضريبية مبسطة" : "فاتورة ضريبية", en: isSimplified ? "Simplified Tax Invoice" : "Tax Invoice" };
   const sellerName = seller?.name_ar || seller?.name_en || "شركة جهود برو المحدودة";
@@ -102,18 +117,38 @@ export function TaxInvoiceDocument({ invoice, items, buyer, seller, qrDataUrl, o
       {/* Totals + QR */}
       <div className="mt-4 flex items-start justify-between gap-4">
         <div className="flex flex-col items-center gap-1">
-          {qrDataUrl && (
+          {qrDataUrl ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={qrDataUrl} alt="رمز QR المعتمد من هيئة الزكاة" width={130} height={130} />
               <p className="text-[9px] text-muted-foreground">امسح للتحقق / Scan to verify</p>
             </>
-          )}
+          ) : trackQrDataUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={trackQrDataUrl} alt={`رمز تتبّع الفاتورة ${invoice.invoice_number ?? ""}`} width={130} height={130} />
+              {/* ‏يقول ما هو: رمزُ تتبّعٍ داخليّ لا رمزُ اعتمادٍ ضريبيّ. والخلطُ بينهما
+                  ‏يكسر قاعدة «بلا QR صالح = غير معتمد» من طرفها الآخر. */}
+              <p className="text-[9px] text-muted-foreground">تتبّع داخليّ / Internal tracking</p>
+            </>
+          ) : null}
         </div>
         <div className="w-64 text-sm">
           <TotalRow label="المجموع قبل الضريبة / Subtotal" value={formatSAR(invoice.subtotal)} />
           <TotalRow label="ضريبة القيمة المضافة / VAT" value={formatSAR(invoice.vat_amount)} />
           <TotalRow label="الإجمالي شامل الضريبة / Total" value={formatSAR(invoice.total)} bold />
+          {/*
+            ‏**بيانات الدفع تُطبع حين تكون هناك دفعة.** طلبُ المالك يقرن بالفاتورة
+            ‏«بيانات الدفع»، وكان المدفوعُ والمتبقّي داخل التطبيق للمحاسب وحده —
+            ‏والعميلُ الذي دفع دفعةً يستلم ورقةً تقول الإجمالَ وكأنه لم يدفع.
+            ‏وفاتورةٌ لم يُدفع منها شيء تبقى كما كانت بالضبط، فلا سطرَ زائد بلا معنى.
+          */}
+          {paid > 0 && (
+            <>
+              <TotalRow label="المدفوع / Paid" value={formatSAR(paid)} />
+              <TotalRow label="المتبقّي / Outstanding" value={formatSAR(outstanding)} bold />
+            </>
+          )}
         </div>
       </div>
       <p className="mt-3 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-center text-xs font-medium">{tafqitSAR(Number(invoice.total))}</p>

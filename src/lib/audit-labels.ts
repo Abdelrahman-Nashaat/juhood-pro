@@ -14,6 +14,7 @@ export const AUDIT_ACTION_AR: Record<string, string> = {
   report_export_xlsx: "تصدير تقرير Excel",
   report_print: "طباعة تقرير",
   test_print: "طباعة كشف اختبار",
+  invoice_print: "طباعة فاتورة",
   traceability_correction: "تصحيح أثر القياس بعد الاعتماد",
 };
 

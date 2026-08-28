@@ -12,6 +12,8 @@ const REAL: [string, ScanKind][] = [
   ["JPR-CERT-2026-00009", "certificate"],
   ["JPR-P-2026-00003", "project"],
   ["JPR-C-00001", "client"],
+  // ‏والفاتورة ببادئةٍ أخرى تمامًا (`assign_invoice_number` ⇐ `gen_serial_year('INV','invoice')`)
+  ["INV-2026-00001", "invoice"],
 ];
 
 describe("classifyScanCode", () => {
@@ -48,7 +50,7 @@ describe("classifyScanCode", () => {
   });
 
   it("‏أشكالٌ مشوّهة تبقى مجهولة ولا تُقرَّب إلى أقرب نوع", () => {
-    for (const bad of ["JPR-2026", "JPR-X-2026-1", "2026-00001", "JPR--2026-1", "JPR-CERT-26-1"]) {
+    for (const bad of ["JPR-2026", "JPR-X-2026-1", "2026-00001", "JPR--2026-1", "JPR-CERT-26-1", "INV-2026", "INV-26-1", "INVOICE-2026-1"]) {
       expect(classifyScanCode(bad).kind, bad).toBe("unknown");
     }
   });

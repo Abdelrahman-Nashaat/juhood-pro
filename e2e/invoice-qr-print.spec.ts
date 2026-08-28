@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+import { describeWrites } from "./guard";
+import { loginAs, openDialog, pickOption } from "./fixtures";
+
+/**
+ * ‏**الفاتورة معاملةٌ لها رمزٌ وأثرٌ — كالطلب والتقرير.**
+ *
+ * ‏الجدول الذي وافق عليه م. حمزة في المحادثة يقول: «كل معاملة (طلب اختبار، تقرير،
+ * ‏**فاتورة**) تحصل تلقائياً على رقم تسلسلي فريد + QR Code»، وله سطرٌ خاصّ:
+ * ‏«🧾 الفواتير — QR للتحقق من صحة الفاتورة + **بيانات الدفع**»، ويختم بـ«سجل كامل
+ * ‏لكل من فتح أو **طبع** الوثيقة».
+ *
+ * ‏وكانت الفاتورةُ وحدَها خارج الثلاثة كلِّها:
+ *   • لا رمز — `zatca_qr` فارغٌ (وZATCA خارج النطاق بأمر المالك) فلا يُطبع مربّعٌ أصلًا.
+ *   • لا تصنيف — بادئتُها `INV-` لا `JPR-`، فالماسحُ يردّ «كود غير معروف».
+ *   • لا أثر — زرُّ الطباعة بلا معرّف، فتخرج وثيقةٌ ضريبية للعميل بلا سطرٍ في التدقيق.
+ *
+ * ‏تكتب في القاعدة ⇒ لا تعمل إلا على مرجع مذكور في `E2E_ALLOWED_SUPABASE_REFS`.
+ */
+
+describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة", () => {
+  test("المحاسب يُنشئ فاتورة، فتحمل رمزًا يُمسح فيفتحها، وطباعتُها تُسجَّل", async ({ page }) => {
+    test.setTimeout(240_000);
+    // ‏٣٩٠ بكسل: المحاسب على هاتفه، كبقيّة رحلات المال.
+    await page.setViewportSize({ width: 390, height: 900 });
+    await loginAs(page, "محاسب");
+
+    // ── ١. فاتورة جديدة ──
+    const marker = `خدمة اختبار آلية — ${new Date().toISOString().slice(11, 23)}`;
+    await page.goto("/finance");
+    const dlg = await openDialog(page, "فاتورة جديدة");
+    await pickOption(page, "العميل");                       // أوّل عميل متاح
+    await dlg.getByPlaceholder("وصف الخدمة").first().fill(marker);
+    /*
+     * ‏الخانات الرقمية بلا تسمياتٍ مستقلّة (الترويسة صفٌّ واحد فوق الجدول)، فيُرسى
+     * ‏على ترتيبها داخل الصفّ: الكمية ثمّ سعر الوحدة ثمّ نسبة الضريبة.
+     */
+    const nums = dlg.locator('input[type="number"]');
+    await nums.nth(0).fill("1");
+    await nums.nth(1).fill("1000");
+    await dlg.getByRole("button", { name: "إنشاء الفاتورة" }).click();
+    await expect(dlg).toBeHidden({ timeout: 60_000 });
+
+    // ── ٢. الرقم التسلسليّ بشكله المعلن ──
+    const row = page.getByRole("row").filter({ hasText: marker }).first();
+    const link = (await row.count())
+      ? row.locator('a[href^="/finance/invoices/"]').first()
+      : page.locator('a[href^="/finance/invoices/"]').first();
+    await expect(link, "الفاتورة المُنشأة لم تظهر في القائمة").toBeVisible({ timeout: 60_000 });
+    const number = (await link.innerText()).trim();
+    expect(number, `رقم الفاتورة «${number}» لا يطابق INV-YYYY-NNNNN`).toMatch(/^INV-\d{4}-\d+$/);
+    const invoiceHref = (await link.getAttribute("href"))!;
+
+    // ── ٣. الورقة المطبوعة: رمزٌ حاضر، ولا رمزَ زكاةٍ بجانبه ──
+    await page.goto(`${invoiceHref}/print`);
+    const doc = page.locator("#invoice");
+    await expect(doc, "وثيقة الفاتورة لم تُصيَّر").toBeVisible();
+    await expect(doc.getByText(number, { exact: false }).first()).toBeVisible();
+
+    const track = doc.getByAltText(`رمز تتبّع الفاتورة ${number}`);
+    await expect(track, "الفاتورة تُطبع بلا أيّ رمز").toBeVisible();
+    // ‏ولا يجتمعان: مربّعان على فاتورةٍ ضريبية يجعل القارئ يمسح الخطأ ويظنّ أنه
+    // ‏تحقّق من الزكاة. فما دام لا رمزَ زكاةٍ، الرمزُ المطبوع واحدٌ يقول ما هو.
+    await expect(doc.getByAltText("رمز QR المعتمد من هيئة الزكاة")).toHaveCount(0);
+    await expect(doc.getByText("تتبّع داخليّ", { exact: false })).toBeVisible();
+
+    // ── ٤. مسحُ الرقم يفتح الفاتورة نفسها ──
+    await page.goto(`/s/${number}`);
+    await expect(page, "مسح رقم الفاتورة لم يفتحها").toHaveURL(new RegExp(`${invoiceHref}$`));
+
+    // ── ٥. الطباعة تُسجَّل — والأثر يُقرأ من سجلّ التدقيق لا من نيّة الزرّ ──
+    await page.goto(`${invoiceHref}/print`);
+    /*
+     * ‏`window.print()` يحجب الخيط في متصفّحٍ حقيقيّ، فيُعطَّل قبل النقر. والمقيس هنا
+     * ‏هو ما **يسبقه**: تسجيلُ الطباعة. وهو الترتيب نفسه الذي أُصلح في `PrintButton`
+     * ‏(كان يُطلق التسجيل ولا ينتظره، فيموت الطلب مع حجب الطباعة).
+     */
+    await page.addInitScript(() => { window.print = () => {}; });
+    await page.reload();
+    await page.getByRole("button", { name: /طباعة \/ PDF/ }).click();
+    await expect(page.getByRole("button", { name: /طباعة \/ PDF/ })).toBeEnabled({ timeout: 30_000 });
+
+    await loginAs(page, "مدير");
+    await page.goto("/audit");
+    /*
+     * ‏**الصفُّ لا نصُّ الصفحة.** أوّل صيغةٍ كتبتُها `getByText("طباعة فاتورة").first()`
+     * ‏فالتقطت `<option>` داخل مُنتقي «العملية» — عنصرًا مخفيًّا في قائمة تصفية، لا
+     * ‏سجلًّا. ومطابقةٌ حرّة على صفحةٍ فيها مُنتقٍ بأسماء العمليات كلِّها تجد اسمَ أيّ
+     * ‏عمليةٍ سواءٌ وقعت أم لم تقع.
+     */
+    /*
+     * ‏**ومربوطٌ بهذه الفاتورة بالذات.** صيغةٌ تبحث عن أيّ سطرِ «طباعة فاتورة» تمرّ
+     * ‏بسطرٍ خلّفه تشغيلٌ سابق — فتبدو خضراء والطباعةُ في هذا التشغيل لم تُسجَّل.
+     * ‏وعمودُ المعرّف يعرض أوّل ثماني خاناتٍ من `entity_id`، فبها يُقيَّد.
+     */
+    const invoiceId = invoiceHref.split("/").pop()!;
+    const auditRow = page
+      .getByRole("row")
+      .filter({ hasText: "طباعة / حفظ PDF للفاتورة الضريبية" })
+      .filter({ hasText: invoiceId.slice(0, 8) })
+      .first();
+    await expect(
+      auditRow,
+      "لا سطرَ طباعةٍ للفاتورة في سجلّ التدقيق — الوثيقة خرجت بلا أثر",
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(auditRow.getByText("طباعة فاتورة"), "السطر بلا تسمية عربية للعملية").toBeVisible();
+    await expect(auditRow.getByText("فاتورة", { exact: true }), "السطر لا ينسب الأثر إلى الفواتير").toBeVisible();
+  });
+});

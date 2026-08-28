@@ -5,10 +5,11 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logReportPrintAction } from "@/lib/actions/reports";
 import { logTestPrintAction } from "@/lib/actions/tests";
+import { logInvoicePrintAction } from "@/lib/actions/finance";
 import { logError } from "@/lib/observability/log";
 
 /**
- * Print/PDF button. When `reportId` or `testId` is set, the print is audit-logged
+ * Print/PDF button. When `reportId` or `testId` or `invoiceId` is set, the print is audit-logged
  * (spec §4: distribution traceability).
  *
  * ‏**ثلاثة أشياء تغيّرت هنا، وكلّها عن الفرق بين «سُجِّل» و«ظنّ أنه سُجِّل»:**
@@ -26,7 +27,7 @@ import { logError } from "@/lib/observability/log";
  *    ‏لا تُمنع بحال** — منعُ موظّفٍ من طباعة وثيقةٍ لأن سطر تدقيقٍ تعثّر خطأٌ في الاتجاه
  *    ‏الآخر، والمطلوب أن يُرى العطب لا أن يُوقف العمل.
  */
-export function PrintButton({ reportId, testId }: { reportId?: string; testId?: string }) {
+export function PrintButton({ reportId, testId, invoiceId }: { reportId?: string; testId?: string; invoiceId?: string }) {
   const [busy, setBusy] = React.useState(false);
 
   const onClick = async () => {
@@ -35,8 +36,10 @@ export function PrintButton({ reportId, testId }: { reportId?: string; testId?: 
     try {
       if (reportId) await logReportPrintAction(reportId);
       else if (testId) await logTestPrintAction(testId);
+      // ‏والفاتورة: وثيقةٌ ضريبية تخرج للعميل، وكانت تُطبع بلا أثر.
+      else if (invoiceId) await logInvoicePrintAction(invoiceId);
     } catch (error) {
-      logError("print.audit_failed", { reportId, testId, error });
+      logError("print.audit_failed", { reportId, testId, invoiceId, error });
     } finally {
       setBusy(false);
       window.print();

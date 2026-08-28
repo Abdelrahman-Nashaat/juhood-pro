@@ -43,6 +43,7 @@ const ROUTES: Partial<Record<ScanKind, { to: (id: string) => string; list: strin
   certificate: { to: (id) => `/certificates/${id}`, list: "/certificates" },
   project: { to: (id) => `/projects/${id}`, list: "/projects" },
   client: { to: (id) => `/clients/${id}`, list: "/clients" },
+  invoice: { to: (id) => `/finance/invoices/${id}`, list: "/finance" },
 };
 
 /*
@@ -70,6 +71,8 @@ async function findId(
       return done(await supabase.from("projects").select("id").eq("code", code).is("deleted_at", null).maybeSingle());
     case "client":
       return done(await supabase.from("clients").select("id").eq("code", code).is("deleted_at", null).maybeSingle());
+    case "invoice":
+      return done(await supabase.from("invoices").select("id").eq("invoice_number", code).is("deleted_at", null).maybeSingle());
     default:
       return { id: null, failed: false };
   }
@@ -113,7 +116,7 @@ export default async function ScanPage({ params }: { params: Promise<{ code: str
                  ‏النظام، والثاني رقمٌ صحيح الشكل بلا سجلّ. والفرق يغيّر ما يفعله القارئ. */
               <p>
                 الكود <span dir="ltr" className="font-mono text-navy">{code}</span> لا يطابق شكل أي
-                رقم تسلسليّ يُصدره النظام (طلب، عيّنة، تقرير، شهادة، مشروع، عميل).
+                رقم تسلسليّ يُصدره النظام (طلب، عيّنة، تقرير، شهادة، مشروع، عميل، فاتورة).
               </p>
             )}
             <p className="mt-1">

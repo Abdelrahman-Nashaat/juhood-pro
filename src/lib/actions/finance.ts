@@ -11,6 +11,40 @@ import { reportError } from "@/lib/observability/report";
 import { formatSAR } from "@/lib/utils";
 import type { ActionResult } from "./clients";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * ‏**من طبع الفاتورة يُسجَّل — كما يُسجَّل من طبع التقرير والكشف والشهادة.**
+ *
+ * ‏الجدول الذي وافق عليه م. حمزة يختم بـ«سجل كامل لكل من فتح أو **طبع** الوثيقة»،
+ * ‏والفاتورةُ إحدى المعاملات الثلاث المسمّاة فيه. وكان زرُّ الطباعة هنا بلا معرّف
+ * ‏فتخرج فاتورةٌ ضريبية إلى العميل **بلا أثر** — وهي أكثر وثائق المختبر حساسيةً
+ * ‏من جهة المحاسبة.
+ *
+ * ‏ويتحقّق أوّلًا أن المستدعي **يقرأ** الفاتورة فعلًا قبل الكتابة بعميل الإدارة الذي
+ * ‏يتخطّى RLS: بلا ذلك يصير سجلّ التدقيق قابلًا لأن يُبذَر بوقائع مُختلَقة. ويرمي عند
+ * ‏الفشل بدل أن يبتلع — والزرّ يلتقط الرمية ويُبلّغها إلى صندوق الأخطاء.
+ */
+export async function logInvoicePrintAction(invoiceId: string): Promise<void> {
+  const ctx = await getEmployeeContext();
+  if (!ctx) return;
+  if (!UUID.test(invoiceId)) return;
+
+  const supabase = await createClient();
+  const { data: visible } = await supabase.from("invoices").select("id").eq("id", invoiceId).maybeSingle();
+  if (!visible) return;
+
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { error } = await createAdminClient().from("audit_log").insert({
+    actor_id: ctx.employee.id,
+    action: "invoice_print",
+    entity_type: "invoices",
+    entity_id: invoiceId,
+    summary: "طباعة / حفظ PDF للفاتورة الضريبية",
+  });
+  if (error) throw new Error(arDbError(error));
+}
+
 const ItemSchema = z.object({
   description: z.string().trim().min(1, "وصف البند مطلوب"),
   test_key: z.string().trim().optional(),

@@ -13,6 +13,7 @@
  *   `JPR-CERT-2026-00001` ← شهادة
  *   `JPR-P-2026-00001`    ← مشروع
  *   `JPR-C-00001`         ← عميل      (مسطّح بلا سنة)
+ *   `INV-2026-00001`      ← فاتورة    (بادئةٌ أخرى — `assign_invoice_number`)
  *
  * ⚠️ **الفخّ الذي تُبنى عليه اختبارات هذا الملفّ:** نمط الطلب `JPR-<سنة>-<رقم>` يبتلع
  * ‏البقيّةَ كلَّها إن كُتب `JPR-.*-\d+`. والفرق حرفٌ واحد: بعد `JPR-` **رقمٌ** لا حرف.
@@ -22,10 +23,17 @@
  * ‏صفحة التحقّق العامّة وحدها.
  */
 
-export type ScanKind = "request" | "sample" | "report" | "certificate" | "project" | "client" | "unknown";
+export type ScanKind = "request" | "sample" | "report" | "certificate" | "project" | "client" | "invoice" | "unknown";
 
 /** ‏الترتيب مقصود: الأخصّ أولًا، والطلبُ آخرَ ما يُجرَّب لأن نمطه الأوسع. */
 const PATTERNS: [RegExp, ScanKind][] = [
+  /*
+   * ‏**والفاتورة معاملةٌ مثلُها.** الجدول الذي وافق عليه م. حمزة يسمّي ثلاثًا:
+   * ‏«كل معاملة (طلب اختبار، تقرير، **فاتورة**)»، وله فيه سطرٌ خاصّ: «🧾 الفواتير —
+   * ‏QR للتحقق من صحة الفاتورة + بيانات الدفع». وكانت وحدَها خارج المسح: بادئتُها
+   * `INV-` ‏لا `JPR-`، فلم تُشبه شيئًا من الأنماط ورجعت «غير معروف».
+   */
+  [/^INV-\d{4}-\d+$/, "invoice"],
   [/^JPR-CERT-\d{4}-\d+$/, "certificate"],
   [/^JPR-RPT-\d{4}-\d+$/, "report"],
   [/^JPR-S-\d{4}-\d+$/, "sample"],
@@ -51,5 +59,6 @@ export const SCAN_KIND_AR: Record<ScanKind, string> = {
   certificate: "شهادة اعتماد",
   project: "مشروع",
   client: "عميل",
+  invoice: "فاتورة",
   unknown: "غير معروف",
 };
