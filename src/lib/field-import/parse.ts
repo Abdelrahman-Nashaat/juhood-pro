@@ -142,11 +142,20 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
    */
   const exampleHeaderFields: string[] = [];
   let filled = 0;
+  let atExample = 0;
   sheet.header.forEach((col, i) => {
     const v = header[col.key];
     if (txt(v) === "") return;
     filled++;
-    if (txt(v) === txt(sheet.headerExample[i] ?? null)) exampleHeaderFields.push(col.labelAr);
+    if (txt(v) !== txt(sheet.headerExample[i] ?? null)) return;
+    // ‏حكمُ «لم تُمَسّ الكتلة» يَعُدّ كلَّ خانةٍ بما فيها الضبط — فنسيانُها كلِّها نسيانٌ تامّ.
+    atExample++;
+    /*
+     * ‏وضبطُ الأجهزة لا يُنبَّه عليه: لوحةُ قرص التحميل 0.30 م دائرية بعدّادَين في كلّ
+     * ‏فحصٍ يجرونه، والمكبسُ 1935 مم² في كلّ CBR. فلو نُبِّه عليها لصرخ التنبيهُ في كلّ
+     * ‏استيرادٍ صحيح — وحين يصرخ دائمًا لا يُقرأ حين يُسمّي «الكثافة الجافة القصوى».
+     */
+    if (!col.standardSetting) exampleHeaderFields.push(col.labelAr);
   });
 
   return {
@@ -158,7 +167,7 @@ function parseSheet(grid: Grid, sheet: TemplateSheet): ParsedSheet | null {
     unansweredHeaderFields,
     unroutedRows,
     exampleHeaderFields,
-    headerUntouched: filled > 1 && exampleHeaderFields.length === filled,
+    headerUntouched: filled > 1 && atExample === filled,
     matchedColumns: colIndex.size,
   };
 }

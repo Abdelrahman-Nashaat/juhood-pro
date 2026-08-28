@@ -48,6 +48,15 @@ export type TemplateColumn = {
    * ‏الناقص يُحذف ولا يُملأ بقيمة. فما كان فراغُه يصير ادّعاءً مطبوعًا يُرفَض ويُسأل عنه.
    */
   mustBeAnswered?: boolean;
+  /**
+   * ‏**ضبطُ جهازٍ لا قراءةُ قياس** — فمساواتُه لقيمة المثال لا تعني شيئًا.
+   *
+   * ‏تنبيهُ «ما زالت بقيمة المثال» وُضع ليمسك كثافةً قصوى ونسبةَ دكٍّ نُسختا من مثال.
+   * ‏لكنّ لوحة قرص التحميل قياسُها 0.30 م دائرية بعدّادَين في كلّ فحصٍ يجرونه — فلو نُبِّه
+   * ‏عليها لصرخ التنبيهُ في كلّ استيرادٍ صحيح، وحين يصرخ دائمًا لا يُقرأ حين يجب.
+   * ‏فالثوابتُ المعيارية وضبطُ الأجهزة تُستثنى، والقراءاتُ لا تُستثنى.
+   */
+  standardSetting?: boolean;
   /** ملاحظة تُكتب في تعليق الخلية لتشرح متى يُملأ الحقل. */
   hint?: string;
 };
@@ -121,7 +130,7 @@ export const FIELD_DENSITY_SHEET: TemplateSheet = {
   header: [
     { key: "description", labelAr: "وصف العمل", labelEn: "DESCRIPTION", required: true },
     { key: "location", labelAr: "الموقع", labelEn: "LOCATION", required: true },
-    { key: "method", labelAr: "الطريقة", labelEn: "METHOD", hint: "sand_cone أو nuclear" },
+    { key: "method", labelAr: "الطريقة", labelEn: "METHOD", standardSetting: true, hint: "sand_cone أو nuclear" },
     { key: "mdd_ref", labelAr: "الكثافة الجافة القصوى", labelEn: "MAX. DRY DENSITY", unit: "جم/سم³", required: true, hint: "من بروكتور معتمد. اتركه فارغًا واربط اختبار بروكتور من داخل النظام لتوثيق المصدر." },
     { key: "omc_ref", labelAr: "الرطوبة المثلى", labelEn: "OPT. MOISTURE", unit: "٪" },
     { key: "proctor_method", labelAr: "طريقة بروكتور المرجعية", labelEn: "PROCTOR METHOD" },
@@ -170,8 +179,8 @@ export const MOISTURE_SHEET: TemplateSheet = {
   rowMeaningAr: "صفّ لكل قراءة (علبة).",
   rowsKey: "determinations",
   header: [
-    { key: "method", labelAr: "طريقة التقرير", labelEn: "METHOD", hint: "A (تقريب 1٪) أو B (تقريب 0.1٪)" },
-    { key: "oven_temp_c", labelAr: "حرارة الفرن", labelEn: "OVEN TEMP.", unit: "°م" },
+    { key: "method", labelAr: "طريقة التقرير", labelEn: "METHOD", standardSetting: true, hint: "A (تقريب 1٪) أو B (تقريب 0.1٪)" },
+    { key: "oven_temp_c", labelAr: "حرارة الفرن", labelEn: "OVEN TEMP.", unit: "°م", standardSetting: true },
   ],
   headerExample: ["B", 110],
   columns: [
@@ -232,7 +241,7 @@ export const SIEVE_SHEET: TemplateSheet = {
     { key: "description", labelAr: "وصف العيّنة", labelEn: "DESCRIPTION", type: "text", required: true },
     { key: "location", labelAr: "الموقع / مصدر العيّنة", labelEn: "LOCATION", type: "text", required: true },
     {
-      key: "mode", labelAr: "نوع المادة", labelEn: "MATERIAL TYPE", type: "text", required: true,
+      key: "mode", labelAr: "نوع المادة", labelEn: "MATERIAL TYPE", type: "text", required: true, standardSetting: true,
       hint: "soil (تربة) أو aggregate (ركام). ليست تسميةً فقط: تختلف بها حدودُ التحقّق وحسابُ النعومات — فلا تُترك فارغة.",
     },
     {
@@ -291,7 +300,7 @@ export const ATTERBERG_SHEET: TemplateSheet = {
     { key: "description", labelAr: "وصف العيّنة", labelEn: "DESCRIPTION", type: "text", required: true },
     { key: "location", labelAr: "الموقع / مصدر العيّنة", labelEn: "LOCATION", type: "text", required: true },
     {
-      key: "ll_method", labelAr: "طريقة حدّ السيولة", labelEn: "LL METHOD", type: "text", required: true,
+      key: "ll_method", labelAr: "طريقة حدّ السيولة", labelEn: "LL METHOD", type: "text", required: true, standardSetting: true,
       hint: "A = متعدّد النقاط (ثلاث تجارب أو أكثر) · B = نقطة واحدة. الطريقة A هي المرجعية في D4318.",
     },
     {
@@ -337,13 +346,13 @@ export const CBR_SHEET: TemplateSheet = {
       hint: "نعم / لا. **لا تُترك فارغة:** الفارغُ يُقرأ «غير مغمورة» ويُطبع على الكشف — و«CBR = 45٪» بلا حالتها الصحيحة تُقرأ قراءتين متناقضتين.",
     },
     { key: "swell_change_mm", labelAr: "تغيّر الارتفاع بالانتفاخ", labelEn: "SWELL ΔL", unit: "مم", type: "number", hint: "للعيّنة المغمورة وحدها (بعد 96 ساعة)." },
-    { key: "specimen_height_mm", labelAr: "ارتفاع العيّنة الأصلي", labelEn: "SPECIMEN HEIGHT", unit: "مم", type: "number", hint: "قياسيّ 116.43 مم — يُترك فارغًا إن كان كذلك." },
-    { key: "piston_area_mm2", labelAr: "مساحة المكبس", labelEn: "PISTON AREA", unit: "مم²", type: "number", hint: "قياسيّ 1935 مم² (3 بوصة²) — يُترك فارغًا إن كان كذلك." },
+    { key: "specimen_height_mm", labelAr: "ارتفاع العيّنة الأصلي", labelEn: "SPECIMEN HEIGHT", unit: "مم", type: "number", standardSetting: true, hint: "قياسيّ 116.43 مم — يُترك فارغًا إن كان كذلك." },
+    { key: "piston_area_mm2", labelAr: "مساحة المكبس", labelEn: "PISTON AREA", unit: "مم²", type: "number", standardSetting: true, hint: "قياسيّ 1935 مم² (3 بوصة²) — يُترك فارغًا إن كان كذلك." },
     {
-      key: "ring_factor_kN_per_div", labelAr: "معامل حلقة القياس", labelEn: "RING FACTOR", unit: "ك.ن/تدريجة", type: "number",
+      key: "ring_factor_kN_per_div", labelAr: "معامل حلقة القياس", labelEn: "RING FACTOR", unit: "ك.ن/تدريجة", type: "number", standardSetting: true,
       hint: "من شهادة معايرة الحلقة. يلزم إن كتبتَ التدريجات بدل الحمل.",
     },
-    { key: "zero_offset_mm", labelAr: "تصحيح نقطة الصفر", labelEn: "ZERO OFFSET", unit: "مم", type: "number", hint: "إزاحةُ المماس عند تقعّر بداية المنحنى (D1883 §10). يُترك فارغًا إن لا تصحيح." },
+    { key: "zero_offset_mm", labelAr: "تصحيح نقطة الصفر", labelEn: "ZERO OFFSET", unit: "مم", type: "number", standardSetting: true, hint: "إزاحةُ المماس عند تقعّر بداية المنحنى (D1883 §10). يُترك فارغًا إن لا تصحيح." },
   ],
   headerExample: ["عيّنة CBR — مثال منشور", "مسألة مرجعية (ASTM D1883)", "نعم", 2.33, 116.43, 1935, null, null],
   columns: [
@@ -397,16 +406,16 @@ export const PLATE_LOAD_SHEET: TemplateSheet = {
     { key: "description", labelAr: "وصف العمل", labelEn: "DESCRIPTION", type: "text", required: true },
     { key: "location", labelAr: "الموقع", labelEn: "LOCATION", type: "text", required: true },
     { key: "point_no", labelAr: "رقم النقطة", labelEn: "POINT No.", type: "text" },
-    { key: "plate_size_m", labelAr: "مقاس اللوحة", labelEn: "PLATE SIZE", unit: "م", type: "number", required: true, hint: "القطر للدائرية والضلع للمربّعة. القياسيّ 0.30 م." },
-    { key: "plate_shape", labelAr: "شكل اللوحة", labelEn: "PLATE SHAPE", type: "text", hint: "circular (دائرية) أو square (مربّعة)." },
-    { key: "gauge_count", labelAr: "عدد عدّادات الهبوط", labelEn: "GAUGES", type: "number", hint: "عادةً 2. يُقارَن بعدد الأعمدة المعبّأة." },
+    { key: "plate_size_m", labelAr: "مقاس اللوحة", labelEn: "PLATE SIZE", unit: "م", type: "number", required: true, standardSetting: true, hint: "القطر للدائرية والضلع للمربّعة. القياسيّ 0.30 م." },
+    { key: "plate_shape", labelAr: "شكل اللوحة", labelEn: "PLATE SHAPE", type: "text", standardSetting: true, hint: "circular (دائرية) أو square (مربّعة)." },
+    { key: "gauge_count", labelAr: "عدد عدّادات الهبوط", labelEn: "GAUGES", type: "number", standardSetting: true, hint: "عادةً 2. يُقارَن بعدد الأعمدة المعبّأة." },
     {
-      key: "jack_factor_kn_per_mpa", labelAr: "معامل الجاك", labelEn: "JACK FACTOR", unit: "ك.ن/ميجاباسكال", type: "number",
+      key: "jack_factor_kn_per_mpa", labelAr: "معامل الجاك", labelEn: "JACK FACTOR", unit: "ك.ن/ميجاباسكال", type: "number", standardSetting: true,
       hint: "لتحويل ضغط الجاك إلى حمل. اتركه فارغًا إن كتبتَ الحمل مباشرةً في عمود الحمل.",
     },
-    { key: "jack_correction_kn", labelAr: "تصحيح الجاك", labelEn: "JACK CORRECTION", unit: "ك.ن", type: "number", hint: "يُطرح من الحمل لإظهار «القوة المصحّحة على اللوحة» كما في ورقتكم." },
-    { key: "ring_factor_kN_per_div", labelAr: "معامل حلقة القياس", labelEn: "RING FACTOR", unit: "ك.ن/تدريجة", type: "number", hint: "من شهادة المعايرة. يلزم إن كتبتَ التدريجات." },
-    { key: "procedure", labelAr: "إجراء التحميل", labelEn: "PROCEDURE", type: "text", hint: "slow (حملٌ مُثبَّت بقراءاتٍ زمنية) أو quick." },
+    { key: "jack_correction_kn", labelAr: "تصحيح الجاك", labelEn: "JACK CORRECTION", unit: "ك.ن", type: "number", standardSetting: true, hint: "يُطرح من الحمل لإظهار «القوة المصحّحة على اللوحة» كما في ورقتكم." },
+    { key: "ring_factor_kN_per_div", labelAr: "معامل حلقة القياس", labelEn: "RING FACTOR", unit: "ك.ن/تدريجة", type: "number", standardSetting: true, hint: "من شهادة المعايرة. يلزم إن كتبتَ التدريجات." },
+    { key: "procedure", labelAr: "إجراء التحميل", labelEn: "PROCEDURE", type: "text", standardSetting: true, hint: "slow (حملٌ مُثبَّت بقراءاتٍ زمنية) أو quick." },
     { key: "soil_desc", labelAr: "وصف التربة", labelEn: "TYPE OF SOIL", type: "text" },
     { key: "weather", labelAr: "حالة الجوّ", labelEn: "WEATHER", type: "text" },
     { key: "easting", labelAr: "الإحداثي الشرقي", labelEn: "EASTING", type: "text", hint: "يشترطه SAES-A-114 §5.2.1 في مشاريع أرامكو." },
