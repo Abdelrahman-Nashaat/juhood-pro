@@ -459,13 +459,21 @@ test.describe("أثر المعايرة — بتاريخ التنفيذ لا بت
    */
   test("اختبار معتمد ناقص الأثر: لا وعدَ بإصدارٍ سيُرفض، ولا حقلٌ مقفلٌ بلا سبب", async ({ page }) => {
     await loginAs(page, "مدير");
-    await page.goto("/tests");
+    /*
+     * ‏**المُصفّى بالحالة لا أوّلَ ثمانيةٍ في القائمة** — وهو الإصلاح نفسُه الذي جاره
+     * ‏(«رابط التحقّق على الكشف المطبوع») كُتب فيه بعد أن أزاح بذرُ سبعة أنواعٍ هدفَه
+     * ‏خارج النافذة. بقي هذا على `slice(0, 8)` فسقط عند أوّل رحلةٍ جديدة تُنشئ اختبارًا:
+     * ‏ثمانيةُ الصدارة صارت كلُّها غيرَ معتمدة، فرمى `skipUnlessWritable` بلا عطبٍ في
+     * ‏المنتج. سقفٌ مختارٌ بلا قياس ينكسر عند أوّل تغيّرٍ في البيانات — وقياسُه هنا أن
+     * ‏المجموعة الصحيحة هي «المعتمَدة»، لا صدفةُ الترتيب.
+     */
+    await page.goto("/tests?status=approved");
     const links = page.locator('a[href^="/tests/"]');
     await links.first().waitFor({ state: "attached", timeout: 20_000 }).catch(() => {});
     const hrefs = (await links.evaluateAll((els) =>
-      els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!),
-    )).filter((h) => /^\/tests\/[0-9a-f-]{36}$/.test(h)).slice(0, 8);
-    skipUnlessWritable(hrefs.length === 0, "لا اختبارات في هذه البيئة");
+      [...new Set(els.map((e) => (e as HTMLAnchorElement).getAttribute("href")!))],
+    )).filter((h) => /^\/tests\/[0-9a-f-]{36}$/.test(h)).slice(0, 12);
+    skipUnlessWritable(hrefs.length === 0, "لا اختبار معتمد في هذه البيئة");
 
     const main = page.locator("main");
     let approvedSeen = false;
