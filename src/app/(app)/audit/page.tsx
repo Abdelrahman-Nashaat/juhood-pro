@@ -156,7 +156,7 @@ export default async function AuditPage({
                       )}
                     </TableCell>
                     <TableCell className="max-w-[28rem] text-xs text-muted-foreground">
-                      {r.summary ? <span title={r.summary}>{r.summary}</span> : <span className="sr-only">لا وصف</span>}
+                      {r.summary ? <span title={r.summary}>{r.summary}</span> : "—"}
                     </TableCell>
                   </TableRow>
                 );

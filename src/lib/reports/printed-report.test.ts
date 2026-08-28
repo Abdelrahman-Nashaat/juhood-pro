@@ -92,6 +92,50 @@ function exportModel(status: ReportStatus, stampUrl: string | null): ExportModel
   } as ExportModel;
 }
 
+/*
+ * ‏**كتلةُ «الأكواد المرجعية» على السطحين معًا.**
+ *
+ * ‏السطحان يرسمانها بيدين مختلفتين (React للشاشة/الطباعة، وHTML لتصدير Word)، ومصدرُ
+ * ‏المحتوى واحد (`autoReferences`). وهذا بالضبط شكلُ عطب سجلّ المخطّطات: خريطةٌ
+ * ‏مكتوبةٌ مرّتين تتباعد فتخرج إحدى القناتين ناقصةً بلا رسالة. ولم يكن في قوالب هذا
+ * ‏الملفّ كتلةُ مراجع أصلًا، فمسارُ Word لم يُنفَّذ في أيّ اختبار.
+ */
+const TEST_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const REF_CONTENT = {
+  blocks: [
+    { id: "r1", type: "test_results" as const, test_id: TEST_ID, fields: "all" as const, layout: "table" as const, showPassFail: true },
+    { id: "r2", type: "references" as const, items: [] },
+  ],
+};
+const REF_META = new Map([[TEST_ID, { test_key: "proctor", standard: "ASTM D698 (A)", sample_code: "JPR-S-1" }]]);
+
+describe("الأكواد المرجعية — الشاشة وWord يقولان الشيء نفسه", () => {
+  const screen = () =>
+    renderToStaticMarkup(createElement(ReportDocument, {
+      model: { ...docModel("approved", null), content: REF_CONTENT, testMeta: REF_META } as ReportModel,
+    }));
+  const word = () =>
+    reportToHtml({ ...exportModel("approved", null), content: REF_CONTENT, testMeta: REF_META } as unknown as ExportModel).body;
+
+  it("‏كلاهما يطبع المعيار **ووصفَه** — لا رمزًا عاريًا", () => {
+    for (const [name, html] of [["الشاشة", screen()], ["Word", word()]] as const) {
+      expect(html, `${name}: لا يذكر ASTM D698`).toContain("ASTM D698");
+      expect(html, `${name}: لا وصفَ للمعيار`).toContain("طاقة الدمك القياسية");
+      expect(html, `${name}: لا دورَ للمرجع`).toContain("طريقة الفحص");
+    }
+  });
+
+  it("‏ولا يُطبع المعيار نفسه سطرين — وهو ما كان يحدث لبروكتور ثلاث مرّات", () => {
+    for (const [name, html] of [["الشاشة", screen()], ["Word", word()]] as const) {
+      // ‏«ASTM D698» تظهر مرّةً في سطرها ومرّةً داخل «ASTM D698 / D1557»؟ لا:
+      // ‏السجلّ يفصل D698 عن D1557، فكلٌّ سطرُه. والمواصفة المسجَّلة «(A)» لا تضيف ثالثًا.
+      const rows = html.split(/<li|<\/li>/).filter((x) => x.includes("ASTM D698") && !x.includes("D1557"));
+      expect(rows.length, `${name}: تكرّر ⇒ ${rows.length}`).toBeLessThanOrEqual(2);
+      expect(html.includes("ASTM D698 (A)"), `${name}: طُبعت المواصفة بلاحقة الطريقة سطرًا مستقلًّا`).toBe(false);
+    }
+  });
+});
+
 describe("التقرير المطبوع — الختم في التذييل الجاري", () => {
   it("‏تقرير معتمد + ختمٌ مرفوع ⇒ يُطبع الختم", () => {
     const html = renderToStaticMarkup(createElement(ReportDocument, { model: docModel("approved", STAMP) }));

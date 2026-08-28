@@ -407,16 +407,6 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
    */
   const pruned = pruneSilent(parsed.data);
   const content = { blocks: pruned.blocks };
-  if (pruned.removedAr.length) {
-    const { error: pErr } = await supabase.from("reports").update({ content: content as unknown as Json }).eq("id", reportId);
-    if (pErr) return { ok: false, error: arDbError(pErr) };
-    // ‏أثرٌ مقروء: أيُّ كتلةٍ حُذفت ولماذا. الحذفُ الصامت هو ما نمنعه أصلًا.
-    await createAdminClient().from("audit_log").insert({
-      actor_id: ctx.employee.id, action: "update", entity_type: "reports", entity_id: reportId,
-      summary: `حُذف عند الاعتماد ما لا يُطبع (${pruned.removedAr.length}): ${pruned.removedAr.join("؛ ")}`,
-      after: { pruned: pruned.removedAr },
-    });
-  }
   report.content = content as unknown as typeof report.content;
 
   // Freeze recomputed Tier-A numbers + narrative at approval (decision F). Throws in Arabic when
@@ -429,7 +419,15 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
     return { ok: false, error: e instanceof Error ? e.message : "تعذّر بناء لقطة الاعتماد." };
   }
 
+  /*
+   * ‏**كتابةُ المحتوى المشذَّب مع الاعتماد نفسه لا قبله.**
+   *
+   * ‏كانت تُكتب قبل بناء اللقطة، فلو رمَت اللقطةُ لبقيت الكتلُ محذوفةً وفي سجلّ التدقيق
+   * ‏قيدُ حذفٍ لاعتمادٍ لم يقع. الأثرُ صغير (المحذوفُ كان يخرج فراغًا)، والصواب أصغر
+   * ‏كلفة: تحديثٌ واحد يحمل الحالةَ واللقطةَ والمحتوى معًا.
+   */
   const { error } = await supabase.from("reports").update({
+    content: content as unknown as Json,
     status: "approved",
     approved_by: ctx.employee.id, approved_at: now,
     reviewed_by: report.reviewed_by ?? ctx.employee.id, reviewed_at: now,
@@ -439,6 +437,15 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
   if (error) {
     if (/forbidden/i.test(error.message)) return { ok: false, error: "ليست لديك صلاحية اعتماد التقارير." };
     return { ok: false, error: arDbError(error) };
+  }
+
+  // ‏أثرٌ مقروء بعد نجاح الاعتماد: أيُّ كتلةٍ حُذفت ولماذا. الحذفُ الصامت هو ما نمنعه أصلًا.
+  if (pruned.removedAr.length) {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "update", entity_type: "reports", entity_id: reportId,
+      summary: `حُذف عند الاعتماد ما لا يُطبع (${pruned.removedAr.length}): ${pruned.removedAr.join("؛ ")}`,
+      after: { pruned: pruned.removedAr },
+    });
   }
 
   // Bell: the author hears the approval.
