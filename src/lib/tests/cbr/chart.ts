@@ -10,7 +10,7 @@ export function cbrChartOption(summary: Summary): EChartsOption {
     grid: { left: 56, right: 18, top: 30, bottom: 44 },
     tooltip: { trigger: "axis" },
     xAxis: { type: "value", name: "الاختراق (مم)", nameLocation: "middle", nameGap: 26 },
-    yAxis: { type: "value", name: "الإجهاد (MPa)", nameGap: 36, scale: true },
+    yAxis: { type: "value", name: "الإجهاد (MPa)", nameLocation: "middle", nameGap: 40, scale: true },
     series: [
       {
         name: "منحنى الإجهاد–الاختراق", type: "line", data, smooth: true, symbolSize: 6,

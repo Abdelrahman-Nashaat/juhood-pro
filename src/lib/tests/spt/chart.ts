@@ -57,7 +57,7 @@ export function sptProfileChartOption(summary: Summary): EChartsOption {
     tooltip: { trigger: "axis" },
     legend: n60Data.length ? arLegend() : undefined,
     xAxis: { type: "value", name: "عدد الضربات N", nameLocation: "middle", nameGap: 26, min: 0, position: "top" },
-    yAxis: { type: "value", name: "العمق (م)", inverse: true, min: 0, nameGap: 36 },
+    yAxis: { type: "value", name: "العمق (م)", inverse: true, min: 0, nameLocation: "middle", nameGap: 40 },
     series,
   } as EChartsOption;
 }

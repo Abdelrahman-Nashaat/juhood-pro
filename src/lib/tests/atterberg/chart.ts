@@ -18,12 +18,24 @@ export function plasticityChartOption(summary: Summary): EChartsOption {
     grid: { left: 48, right: 16, top: 28, bottom: 44 },
     legend: arLegend(),
     tooltip: { trigger: "item" },
-    xAxis: { type: "value", name: "حد السيولة LL", min: 0, max: 100, nameLocation: "middle", nameGap: 26 },
-    yAxis: { type: "value", name: "معامل اللدونة PI", min: 0, max: 60, nameGap: 30 },
+    /*
+     * ‏`showMaxLabel`: عند عرض الطباعة يُخفي echarts آخرَ تسميةٍ إن ضاقت — فاختفى
+     * ‏«100» من محور حد السيولة على الورقة، وهو حدُّ المحور المعلَن.
+     */
+    xAxis: { type: "value", name: "حد السيولة LL", min: 0, max: 100, nameLocation: "middle", nameGap: 26, axisLabel: { showMaxLabel: true } },
+    yAxis: { type: "value", name: "معامل اللدونة PI", min: 0, max: 60, nameLocation: "middle", nameGap: 34, axisLabel: { showMaxLabel: true } },
+    /*
+     * ‏**أسماءٌ قصيرة في وسيلة الإيضاح — والمعادلتان في ملاحظات الكشف.**
+     *
+     * ‏كانت «خط A: PI=0.73(LL−20)» و«خط U: PI=0.9(LL−8)»، وأربعةُ بنودٍ بهذا الطول لا
+     * ‏تسع عرضَ المخطّط عند الطباعة (٣٤٠ بكسل بدل ٣٦٩)، فيُسقط echarts البندَ الرابع
+     * ‏بلا إنذار: «LL=50» موجودٌ على الشاشة وغائبٌ عن الورقة — تحقّقتُ بأن نصّه ليس في
+     * ‏ملفّ الـPDF أصلًا. والمعادلتان لا تضيعان: تُطبعان نصًّا في كتلة الملاحظات.
+     */
     series: [
-      { name: "خط A: PI=0.73(LL−20)", type: "line", showSymbol: false, data: [[20, 0], [100, 58.4]], lineStyle: { color: NAVY, width: 2 } },
-      { name: "خط U: PI=0.9(LL−8)", type: "line", showSymbol: false, data: [[8, 0], [75.5, 60.75]], lineStyle: { color: "#e65100", type: "dashed", width: 1.4 } },
-      { name: "LL=50", type: "line", showSymbol: false, data: [[50, 0], [50, 60]], lineStyle: { color: "#9aa6b2", type: "dotted", width: 1 } },
+      { name: "خط A", type: "line", showSymbol: false, data: [[20, 0], [100, 58.4]], lineStyle: { color: NAVY, width: 2 } },
+      { name: "خط U", type: "line", showSymbol: false, data: [[8, 0], [75.5, 60.75]], lineStyle: { color: "#e65100", type: "dashed", width: 1.4 } },
+      { name: "LL = 50", type: "line", showSymbol: false, data: [[50, 0], [50, 60]], lineStyle: { color: "#9aa6b2", type: "dotted", width: 1 } },
       ...(ll != null && pi != null
         ? [{ name: "العينة", type: "scatter" as const, symbol: "diamond", symbolSize: 14, data: [[ll, pi]], itemStyle: { color: GOLD } }]
         : []),
@@ -45,10 +57,19 @@ export function flowChartOption(summary: Summary): EChartsOption | null {
     legend: arLegend(),
     tooltip: { trigger: "item" },
     xAxis: { type: "log", name: "عدد الضربات N", nameLocation: "middle", nameGap: 26 },
-    yAxis: { type: "value", name: "المحتوى الرطوبي w (%)", scale: true, nameGap: 32 },
+    yAxis: { type: "value", name: "المحتوى الرطوبي w (%)", scale: true, nameLocation: "middle", nameGap: 36 },
     series: [
       { name: "خط السيولة", type: "line", showSymbol: false, data: line, lineStyle: { color: NAVY, width: 2 },
-        markLine: { silent: true, symbol: "none", lineStyle: { color: GOLD, type: "dashed" }, data: [{ xAxis: 25 }], label: { formatter: "N=25" } } },
+        /*
+         * ‏تسميةُ خطّ N=25 **داخل الرسم أسفله** لا فوقه: موضعُها الافتراضي أعلى
+         * ‏الخطّ، وهو الشريطُ نفسه الذي تشغله وسيلةُ الإيضاح — فطُبعت على الورقة
+         * ‏فوق كلمة «خط السيولة».
+         */
+        markLine: {
+          silent: true, symbol: "none", lineStyle: { color: GOLD, type: "dashed" },
+          data: [{ xAxis: 25 }],
+          label: { formatter: "N=25", position: "insideEndBottom", color: "#8a6d1f", fontSize: 10 },
+        } },
       { name: "التجارب", type: "scatter", symbolSize: 9, data: trials.map((t) => [t.blows, t.w]), itemStyle: { color: GOLD } },
     ],
   } as EChartsOption;

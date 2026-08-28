@@ -33,7 +33,7 @@ export function plateLoadChartOption(summary: Summary): EChartsOption {
     tooltip: { trigger: "axis" },
     legend: unload.length ? arLegend() : undefined,
     xAxis: { type: "value", name: "الضغط q (kN/m²)", nameLocation: "middle", nameGap: 28, scale: true, position: "top" },
-    yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameGap: 34, scale: true },
+    yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameLocation: "middle", nameGap: 38, scale: true },
     series,
   } as EChartsOption;
 }
@@ -47,7 +47,7 @@ export function plateLoadKsChartOption(summary: Summary): EChartsOption {
     grid: { left: 70, right: 18, top: 30, bottom: 46 },
     tooltip: { trigger: "axis" },
     xAxis: { type: "value", name: "الضغط q (kN/m²)", nameLocation: "middle", nameGap: 28, scale: true },
-    yAxis: { type: "value", name: "Ks (kN/m³)", nameGap: 48, scale: true },
+    yAxis: { type: "value", name: "Ks (kN/m³)", nameLocation: "middle", nameGap: 52, scale: true },
     series: [{
       name: "معامل رد الفعل عند كل مرحلة", type: "line", data, symbolSize: 7,
       lineStyle: { color: GOLD, width: 2.5 }, itemStyle: { color: NAVY },

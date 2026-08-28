@@ -78,7 +78,7 @@ export function sieveChartOption(summary: SieveChartSummary): EChartsOption {
       type: "log", inverse: true, name: "قطر الحبيبة (mm)", nameLocation: "middle", nameGap: 28,
       axisLabel: { formatter: (v: number) => (v >= 1 ? String(v) : v.toFixed(3)) },
     },
-    yAxis: { type: "value", name: "% المار", min: 0, max: 100, nameGap: 30 },
+    yAxis: { type: "value", name: "% المار", min: 0, max: 100, nameLocation: "middle", nameGap: 34 },
     series,
   } as EChartsOption;
 }

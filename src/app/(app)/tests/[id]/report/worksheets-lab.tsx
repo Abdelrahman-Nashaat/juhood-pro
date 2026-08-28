@@ -288,6 +288,9 @@ export function AtterbergWorksheet({ summary, raw, ctx }: WorksheetProps) {
           ...(summary.on_above_aline == null
             ? []
             : [summary.on_above_aline ? "Plots on/above the A-line (Casagrande chart)." : "Plots below the A-line (Casagrande chart)."]),
+          // ‏معادلتا الخطّين نصًّا: وسيلةُ الإيضاح تحمل الاسم القصير فقط لتسعَ عرضَ
+          // ‏الورقة، والمعادلة تُقرأ هنا حيث تُقرأ بقيّةُ حدود المواصفة.
+          "A-line: PI = 0.73 (LL − 20)   ·   U-line: PI = 0.9 (LL − 8)   —   ASTM D2487",
         ]}
         passed={ctx.passed}
       />

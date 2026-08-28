@@ -31,6 +31,8 @@ export function EChart({
   const ref = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<echarts.ECharts | null>(null);
   const [font, setFont] = React.useState<string>();
+  // ‏مرجعٌ حتى يقرأه تأثيرُ التركيب (الذي لا يعتمد على شيء) بلا إعادة تركيب.
+  const makeScalableRef = React.useRef<(() => void) | null>(null);
 
   React.useEffect(() => {
     if (!ref.current) return;
@@ -45,8 +47,9 @@ export function EChart({
       if (disposed) return;
       setFont(getComputedStyle(ref.current!).fontFamily);
       chart.resize();
+      makeScalableRef.current?.();
     });
-    const ro = new ResizeObserver(() => chart.resize());
+    const ro = new ResizeObserver(() => { chart.resize(); makeScalableRef.current?.(); });
     ro.observe(ref.current);
     return () => {
       disposed = true;
@@ -56,9 +59,42 @@ export function EChart({
     };
   }, []);
 
+  /*
+   * ‏**المخطّط يتمدّد مع الورقة — لا يبقى بعرض الشاشة.**
+   *
+   * ‏echarts يكتب `width`/`height` بالبكسل على الـSVG بحسب عرض الحاوية **لحظة
+   * ‏الرسم**. وعند الطباعة تضيق الصفحة إلى ٢١٠مم، فيبقى المخطّط بعرض الشاشة
+   * ‏ويُقصّ عند حافّة الورق. و`ResizeObserver` موصولٌ فعلًا، لكنّ ردّه غير متزامن
+   * ‏ومسار طباعة Chrome لا ينتظره.
+   *
+   * ‏رُئي على ورقة حدود أتربرغ المطبوعة: مخطّطُ كازاجراندي مقصوصٌ عند الحافّة —
+   * ‏محورُه ينتهي عند 80 بدل 100 وبند «LL=50» في وسيلة الإيضاح مقطوعٌ إلى «LI».
+   * ‏والمخطّطُ المنفرد (منحنى الدك) سليم، لأنه بعرض الصفحة أصلًا — فالعطب يظهر حيث
+   * ‏يكون المخطّطان في عمودين.
+   *
+   * ‏والعلاج بـ`viewBox`: يصير الرسم قابلًا للتحجيم كأي صورة متّجهة، فيملأ حاويته
+   * ‏مهما تغيّرت — بلا انتظار جافاسكربت.
+   */
+  const makeScalable = React.useCallback(() => {
+    const svg = ref.current?.querySelector("svg");
+    if (!svg) return;
+    const w = svg.getAttribute("width");
+    const h = svg.getAttribute("height");
+    if (!w || !h) return;
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.removeAttribute("width");
+    svg.removeAttribute("height");
+    svg.style.width = "100%";
+    svg.style.height = "100%";
+  }, []);
+
   React.useEffect(() => {
     chartRef.current?.setOption(font ? { textStyle: { fontFamily: font }, ...option } : option, true);
-  }, [option, font]);
+    makeScalable();
+  }, [option, font, makeScalable]);
+
+  React.useEffect(() => { makeScalableRef.current = makeScalable; }, [makeScalable]);
 
   // Spec §4.3 «export PNG»: the on-screen chart stays SVG (crisp print); the PNG is produced by a
   // throwaway canvas instance, so CanvasRenderer only loads when someone actually clicks download.
