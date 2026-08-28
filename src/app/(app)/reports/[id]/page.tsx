@@ -15,6 +15,7 @@ import {
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
 import type { ReportTestSource } from "@/lib/reports/resolve";
 import { makeTestResolver } from "@/lib/reports/resolve";
+import { silentBlocks, orphanHeadings } from "@/lib/reports/silent-blocks";
 import { accreditationClaim } from "@/lib/company/accreditation";
 import { PrintButton } from "@/components/reports/print-button";
 import { ReportApprovalActions } from "./report-approval-actions";
@@ -177,6 +178,24 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
           <PrintButton reportId={id} />
         </div>
       </div>
+
+      {/* ‏**ما لن يُطبع — يُقال قبل الاعتماد لا عنده.** الاعتماد يرفض هذه الحالة، لكنّ
+          ‏رفضًا بلا سابق إنذارٍ يُقرأ عطبًا. فالقائمة هنا بأسماء الكتل وسببِ كلٍّ،
+          ‏وتختفي متى صارت الوثيقة كلُّها تُطبع. */}
+      {report.status !== "approved" && silentBlocks(content).length + orphanHeadings(content).length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
+          <p className="font-semibold">كتلٌ في هذا التقرير لن يُطبع منها شيء — وتُحذف تلقائيًّا عند الاعتماد (ويُقيَّد حذفُها في سجلّ التدقيق):</p>
+          <ul className="mt-1.5 list-inside list-disc space-y-0.5 text-xs">
+            {silentBlocks(content).map((s) => (
+              <li key={s.id}><b>{s.labelAr}</b> — {s.whyAr}</li>
+            ))}
+            {orphanHeadings(content).map((o) => (
+              <li key={o.id}>عنوان «{o.textAr}» — لا محتوى تحته حتى العنوان التالي</li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs">إن كان فيها ما يجب أن يظهر، املأها من <b>تحرير التقرير</b> قبل الاعتماد.</p>
+        </div>
+      )}
 
       {/* ‏تحذير النطاق الميّت كان على صفحة الشهادة والإعدادات وحدهما — وهذه وثيقةٌ
           ‏تُطبع وتُسلّم وعليها رمز. والعطب الذي شُحن شهورًا كان بالضبط: ورقةٌ

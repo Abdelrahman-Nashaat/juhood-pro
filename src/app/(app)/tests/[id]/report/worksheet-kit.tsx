@@ -51,17 +51,40 @@ export function dpFromLabel(en: string): number | undefined {
 export const trPrint = "break-inside-avoid";
 
 /**
- * ‏تنسيق قيمة الخانة. و`dp` ليست زينة: ورقةُ المالك تطبع `4.0` و`1.80` و`97.0`، وكنّا
- * ‏نطبع `4` و`1.8` و`97` لأن `String(97.0)` يحذف الصفر. وحذفُ الصفر العشريّ في كشف
- * ‏مختبر **يمحو دقّة القياس**: `1.8` تعني «قيست لخانةٍ واحدة» و`1.80` تعني خانتين.
- * ‏فهذا تصحيحُ معنًى قبل أن يكون تصحيحَ شكل — وهو أظهرُ ما تبقّى يقول «مخرَجُ برنامج».
+ * ‏عددُ الخانات العشرية التي **قِيست فعلًا** في القيمة كما أخرجَتها وحدةُ الحساب.
  *
- * ‏ولا يُضاف رقمٌ لم يُقَس: `toFixed` لا يخترع خانةً، بل يُظهر الصفر الذي كان هناك.
- * ‏والقيمة غير الرقمية (رقم العلبة «B-1») تمرّ كما هي.
+ * ‏وأكثرُ من ستٍّ ليس قياسًا بل أثرُ فاصلةٍ عائمة (`0.30000000000000004`)، فيُهمَل
+ * ‏ويُترك الحكم لقاعدة التسمية.
+ */
+function measuredDecimals(v: number): number {
+  const s = String(v);
+  const i = s.indexOf(".");
+  if (i < 0) return 0;
+  const d = s.length - i - 1;
+  return d > 6 ? 0 : d;
+}
+
+/**
+ * ‏تنسيق قيمة الخانة — و`dp` **حدٌّ أدنى لا سقف**.
+ *
+ * ‏كان سقفًا، وقاعدةُ التسمية تعطي `(%)` خانةً واحدة — مضبوطةً على ورقة المالك
+ * ‏(‏`4.0` رطوبة و`96.6` نسبة دكّ). فلمّا طُبِّقت على التحليل الكيميائي طبع الكشفُ
+ * ‏**كلوريدًا 0.1٪ بينما القيمة المعتمدة 0.15٪** — رقمان مختلفان للكمّية نفسها على
+ * ‏الصفحة نفسها. (رُئي بالعين في كشف `JPR-S-2026-00001`.)
+ *
+ * ‏وفي الكبريتات الأثرُ أخطر من التناقض: عتباتُ فئة التعرّض في
+ * ‏`ACI 318-19 Table 19.3.1.1` هي **0.10 / 0.20 / 2.00 ٪** — بخانتين. فطبعُ خانةٍ
+ * ‏واحدة يضع الرقم على الحدّ تمامًا، فيعيد المهندسُ الاشتقاق من المطبوع فيخرج بفئةٍ
+ * ‏تخالف الفئة المطبوعة بجانبه، وعليها يُختار خلط الخرسانة.
+ *
+ * ‏فالقاعدة الآن: لا تُحذف خانةٌ قاسها الحساب، ويبقى الصفرُ اللاحق الذي تطلبه ورقة
+ * ‏المالك (`4` ⇐ `4.0`). الحدُّ الأدنى يُظهر ما لم يُقَس؛ ولا شيء يُخفي ما قِيس.
  */
 export const fmtN = (v: number | string | null | undefined, dp?: number) => {
   if (v == null || v === "") return "—";
-  if (dp != null && typeof v === "number" && Number.isFinite(v)) return v.toFixed(dp);
+  if (dp != null && typeof v === "number" && Number.isFinite(v)) {
+    return v.toFixed(Math.max(dp, measuredDecimals(v)));
+  }
   return String(v);
 };
 
@@ -277,14 +300,20 @@ export function KeyValueSheet({ rows }: { rows: { en: string; ar: string; value:
 }
 
 /** صندوق مرجعي (مثل كتلة بروكتور أسفل كشف الكثافة الحقلية). */
-export function RefBlock({ title, items }: { title: string; items: { label: string; value: string | number | null | undefined; unit?: string }[] }) {
+/*
+ * ‏`dpFromLabel` هنا أيضًا — وكان الصندوق المرجعيّ **الوحيد** من الثلاثة الذي لا
+ * ‏يمرّر خانات. فجدولُ الكشف يطبع `1.80` بينما صندوقُه أسفلَه يطبع `1.8` للقيمة
+ * ‏نفسها؛ وورقةُ المالك تكتب `1.80`. وهو ثالثُ موضعٍ ينسخ «كيف يُنسَّق رقمٌ على
+ * ‏الكشف» — والثالثةُ هي التي تتأخّر دائمًا.
+ */
+export function RefBlock({ title, items }: { title: string; items: { label: string; value: string | number | null | undefined; unit?: string; dp?: number }[] }) {
   return (
     <div className="border-t-2 border-navy px-2 py-1 text-[10px] break-inside-avoid">
       <p className="font-bold text-navy" dir="ltr">{title}</p>
       <div className="mt-1 grid grid-cols-2 gap-2">
         {items.map((it, i) => (
           <p key={i} dir="ltr">
-            <span className="font-semibold">{it.label}</span> = {fmtN(it.value)}{it.value != null && it.unit ? ` ${it.unit}` : ""}
+            <span className="font-semibold">{it.label}</span> = {fmtN(it.value, it.dp ?? dpFromLabel(it.label))}{it.value != null && it.unit ? ` ${it.unit}` : ""}
           </p>
         ))}
       </div>

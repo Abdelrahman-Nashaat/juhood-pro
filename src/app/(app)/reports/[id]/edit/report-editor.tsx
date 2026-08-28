@@ -82,12 +82,23 @@ export function ReportEditor({
       return;
     }
     const init = SINGLE_TEST_BOUND.has(type) ? { test_id: tests[0].id } : {};
+    /*
+     * ‏الكتلة تُبنى **قبل** مُحدِّث الحالة لا داخله.
+     *
+     * ‏كانت `newBlock` تُستدعى داخل `setBlocks(bs => …)`، والمُحدِّث يُنفَّذ لاحقًا في
+     * ‏دورة React — أي **خارج `try`**. فرميةُ التحقّق كانت تهرب إلى حدّ الخطأ وتُسقط
+     * ‏صفحة التحرير كلَّها بدل أن تُظهر رسالة. مقيسٌ بالنقر: زرّ «صورة» كان يُخرج
+     * ‏«تعذّر عرض الصفحة» ويضيّع ما لم يُحفظ.
+     */
+    let block: Block;
     try {
-      touch();
-      setBlocks((bs) => [...bs, newBlock(type, init)]);
+      block = newBlock(type, init);
     } catch {
-      toast.error("تعذّرت إضافة الكتلة.");
+      toast.error("تعذّرت إضافة الكتلة — أبلِغ الدعم.");
+      return;
     }
+    touch();
+    setBlocks((bs) => [...bs, block]);
   };
 
   const save = (then?: () => void) =>

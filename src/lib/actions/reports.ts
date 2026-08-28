@@ -10,6 +10,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
 import { reportError } from "@/lib/observability/report";
 import { ReportContentSchema, blockTestIds } from "@/lib/reports/blocks";
+import { pruneSilent } from "@/lib/reports/silent-blocks";
 import { buildReportSkeleton } from "@/lib/reports/study";
 import { buildApprovalSnapshot } from "@/lib/reports/snapshot";
 import { TEST_KEY_AR, type ReportType, type TestKey } from "@/lib/types";
@@ -394,12 +395,36 @@ export async function approveReportAction(reportId: string): Promise<ActionResul
   const parsed = ReportContentSchema.safeParse(report.content);
   if (!parsed.success) return { ok: false, error: "محتوى التقرير غير صالح." };
 
+  /*
+   * ‏**ما لا يُطبع يُحذف عند الاعتماد — ولا يُمنع الاعتماد بسببه.**
+   *
+   * ‏القالبُ المبذور يضع كتلًا فارغةً لتُملأ، والعارضُ يُسقطها بصمت: صحيحٌ للمسودّة،
+   * ‏وكارثةٌ في وثيقةٍ تُسلَّم. قِيس تقريرٌ حقيقيّ ففيه **ستُّ كتلٍ ارتفاعُها صفر**
+   * ‏وثلاثةُ عناوينَ تَعِد بقسمٍ لا يأتي.
+   *
+   * ‏والمنعُ كان خطأً: النظام يزرعها ثمّ يرفضها — عطبُ «البوابة تطلب ما جمّدَتْه»
+   * ‏نفسه. فتُحذف وتُقيَّد بالاسم. والمطبوع لا يتغيّر حرفًا: المحذوفُ كان فراغًا.
+   */
+  const pruned = pruneSilent(parsed.data);
+  const content = { blocks: pruned.blocks };
+  if (pruned.removedAr.length) {
+    const { error: pErr } = await supabase.from("reports").update({ content: content as unknown as Json }).eq("id", reportId);
+    if (pErr) return { ok: false, error: arDbError(pErr) };
+    // ‏أثرٌ مقروء: أيُّ كتلةٍ حُذفت ولماذا. الحذفُ الصامت هو ما نمنعه أصلًا.
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "update", entity_type: "reports", entity_id: reportId,
+      summary: `حُذف عند الاعتماد ما لا يُطبع (${pruned.removedAr.length}): ${pruned.removedAr.join("؛ ")}`,
+      after: { pruned: pruned.removedAr },
+    });
+  }
+  report.content = content as unknown as typeof report.content;
+
   // Freeze recomputed Tier-A numbers + narrative at approval (decision F). Throws in Arabic when
   // the snapshot would be incomplete (query failure / deleted test / failed recompute).
   const now = new Date().toISOString();
   let snapshot: Awaited<ReturnType<typeof buildApprovalSnapshot>>;
   try {
-    snapshot = await buildApprovalSnapshot(supabase, report, parsed.data, now);
+    snapshot = await buildApprovalSnapshot(supabase, report, content, now);
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "تعذّر بناء لقطة الاعتماد." };
   }

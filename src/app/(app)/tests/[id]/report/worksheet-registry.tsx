@@ -41,7 +41,12 @@ function PlateLoadAdapter({ summary, ctx }: WorksheetProps) {
   );
 }
 
-export const WORKSHEETS: Partial<Record<TestKey, ComponentType<WorksheetProps>>> = {
+/*
+ * ‏السجلُّ **غيرُ جزئيّ** بقصد: وحدةُ فحصٍ جديدة تُضاف إلى `TestKey` تكسر البناء حتى
+ * ‏يُكتب كشفُها. الجزئيّة هنا كانت تسمح بوحدةٍ تُحسب وتُعتمد ولا كشفَ لها — وهو عين
+ * ‏عطب سجلّ المخطّطات: أربعةُ مخطّطات كُتبت ولا تصل إليها الوثيقة.
+ */
+export const WORKSHEETS: Record<TestKey, ComponentType<WorksheetProps>> = {
   field_density: FieldDensityAdapter,
   plate_load: PlateLoadAdapter,
   moisture: MoistureWorksheet,

@@ -127,10 +127,17 @@ export default async function AuditPage({
                 <TableHead>العملية</TableHead>
                 <TableHead>الكيان</TableHead>
                 <TableHead>المعرّف</TableHead>
+                {/*
+                  ‏**الوصف** — كان يُقرأ من القاعدة و**يُبحث فيه**، ولا يُعرض. فالسجلّ يقول
+                  ‏«مَن» و«أيّ نوع عملية» ولا يقول **ماذا**؛ وأوّلُ سؤال المدقّق: ماذا تغيّر.
+                  ‏والكودُ يكتب فيه جملًا مفيدة («رُفض: لا صلاحية اعتماد» · «طباعة/حفظ PDF» ·
+                  ‏«حُذف عند الاعتماد ما لا يُطبع») — كانت تُكتب ولا تُقرأ.
+                */}
+                <TableHead>الوصف</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(!rows || rows.length === 0) && <TableEmpty colSpan={5}>لا توجد سجلات مطابقة.</TableEmpty>}
+              {(!rows || rows.length === 0) && <TableEmpty colSpan={6}>لا توجد سجلات مطابقة.</TableEmpty>}
               {rows?.map((r) => {
                 const href = auditEntityHref(r.entity_type, r.entity_id);
                 return (
@@ -147,6 +154,9 @@ export default async function AuditPage({
                       ) : (
                         <span className="text-muted-foreground">{r.entity_id ? `${r.entity_id.slice(0, 8)}…` : "—"}</span>
                       )}
+                    </TableCell>
+                    <TableCell className="max-w-[28rem] text-xs text-muted-foreground">
+                      {r.summary ? <span title={r.summary}>{r.summary}</span> : <span aria-hidden>—</span>}
                     </TableCell>
                   </TableRow>
                 );

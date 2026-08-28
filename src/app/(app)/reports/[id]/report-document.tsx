@@ -9,6 +9,7 @@ import { formatDate, formatHijri } from "@/lib/utils";
 import { verifyHomeLabel } from "@/lib/cert/site-url";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "@/lib/reports/sanitize";
 import { equationsFor } from "@/lib/reports/equations";
+import { autoReferences } from "@/lib/reports/references";
 import { selectFields, type ResolvedTest } from "@/lib/reports/resolve";
 import type { Block, ReportContent, TiptapDoc } from "@/lib/reports/blocks";
 import { blockTestIds } from "@/lib/reports/blocks";
@@ -516,16 +517,19 @@ function BoreholeLog({ block }: { block: Extract<Block, { type: "borehole_log" }
 }
 
 function References({ block, m }: { block: Extract<Block, { type: "references" }>; m: ReportModel }) {
-  let items = block.items;
+  // ‏قائمةٌ كُتبت باليد تسبق التلقائية. وإلّا: سجلُّ `references.ts` — لا مجموعةُ
+  // ‏نصوص `ref` من المعادلات، فتلك كانت تطبع المعيار نفسه ثلاثة أسطر بلا وصف.
+  let items: { code: string; descAr?: string; roleAr?: string }[] = block.items;
   if (!items.length) {
-    // Auto mode: derive from linked tests' standards + method-equation refs.
-    const codes = new Set<string>();
+    const keys: string[] = [];
+    const applied: string[] = [];
     for (const b of m.content.blocks) for (const tid of blockTestIds(b)) {
       const meta = m.testMeta.get(tid);
-      if (meta?.standard) codes.add(meta.standard);
-      if (meta) for (const e of equationsFor(meta.test_key)) codes.add(e.ref);
+      if (!meta) continue;
+      keys.push(meta.test_key);
+      if (meta.standard) applied.push(meta.standard);
     }
-    items = [...codes].map((code) => ({ code }));
+    items = autoReferences(keys, applied).map((r) => ({ code: r.code, descAr: r.titleAr, roleAr: r.roleAr }));
   }
   if (!items.length) return null;
   return (
@@ -534,8 +538,11 @@ function References({ block, m }: { block: Extract<Block, { type: "references" }
       <ul className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
         {items.map((it, i) => (
           <li key={i} className="flex gap-2">
-            <span className="font-mono font-semibold text-gold-600" dir="ltr">{it.code}</span>
+            {/* ‏`whitespace-nowrap`: بلا هذا يُكسر رمزُ المعيار سطرين على الورق —
+                «ASTM» ثمّ «D698» — ورمزٌ مقطوعٌ في وثيقةٍ تُسلَّم لا يُقرأ رمزًا. */}
+            <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-gold-600" dir="ltr">{it.code}</span>
             {it.descAr && <span className="text-muted-foreground">— {it.descAr}</span>}
+            {it.roleAr && <span className="whitespace-nowrap text-[10px] text-muted-foreground/70">({it.roleAr})</span>}
           </li>
         ))}
       </ul>

@@ -23,7 +23,24 @@ describe("report block schema", () => {
 
   it("rejects an unknown block type and a malformed block", () => {
     expect(BlockSchema.safeParse({ id: "x", type: "nope" }).success).toBe(false);
-    expect(BlockSchema.safeParse({ id: "x", type: "image" }).success).toBe(false); // missing path
+    expect(BlockSchema.safeParse({ id: "x", type: "image", path: 7 }).success).toBe(false);
+  });
+
+  /*
+   * ‏كلُّ زرٍّ في لوحة الكتل يُنشئ كتلته فعلًا.
+   *
+   * ‏كان هنا اختبارٌ يُثبِّت العكس: «كتلةُ صورةٍ بلا مسار تُرفَض». وكان صحيحًا في
+   * ‏الشكل، وقاتلًا في الاستعمال — لأن القيمة الافتراضية للمسار سلسلةٌ فارغة، فكلُّ
+   * ‏ضغطةٍ على «صورة» ترمي وتُسقط صفحة التحرير كلَّها. والاختبارُ الذي كان يجاوره
+   * ‏يفحص أن لكلّ زرٍّ **نوعًا في المخطّط** — لا أن ضغطَه يعمل. فبقي الطلب الحرفيّ
+   * ‏«اقدر اضيف صور» معطَّلًا وكلُّ اختباراتنا خضراء.
+   */
+  it("كلّ زرٍّ في لوحة الكتل يُنشئ كتلته — لا يرمي", () => {
+    const boundToTest = new Set(["test_results", "test_chart", "classification", "method_equation"]);
+    for (const def of BLOCK_DEFS) {
+      const init = boundToTest.has(def.type) ? { test_id: TEST_UUID } : {};
+      expect(() => newBlock(def.type, init), `الزرّ «${def.labelAr}» يرمي`).not.toThrow();
+    }
   });
 
   it("ReportContentSchema parses an ordered blocks array and defaults empty", () => {

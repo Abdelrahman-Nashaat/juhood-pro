@@ -9,6 +9,7 @@ import { printedStamp, STAMP_ALT_AR } from "@/lib/company/stamp";
 import { logWarn } from "@/lib/observability/log";
 import { renderTiptapToSafeHtml, tiptapHasContent } from "./sanitize-core";
 import { equationsFor } from "./equations";
+import { autoReferences } from "./references";
 import type { AccreditationClaim } from "@/lib/company/accreditation";
 import { DECISION_RULE_AR, DECISION_RULE_EN, DECISION_RULE_CITATION } from "@/lib/reports/decision-rule";
 import { blockTestIds, type Block, type ReportContent } from "./blocks";
@@ -263,14 +264,21 @@ function renderBlock(b: Block, m: ExportModel): string {
       return sectionH(b.titleAr ?? "سجلّ الجسّة / المقطع الطبقي") + wt + tbl;
     }
     case "references": {
-      let items = b.items;
+      // ‏نفس مصدر الشاشة بالضبط (`autoReferences`) — لا اشتقاقٌ ثانٍ هنا. عارضان
+      // ‏يشتقّان الخريطة نفسها يتباعدان، وقد حدث ذلك في سجلّ المخطّطات.
+      let items: { code: string; descAr?: string; roleAr?: string }[] = b.items;
       if (!items.length) {
-        const codes = new Set<string>();
-        for (const bl of m.content.blocks) for (const tid of blockTestIds(bl)) { const meta = m.testMeta.get(tid); if (meta?.standard) codes.add(meta.standard); if (meta) for (const e of equationsFor(meta.test_key)) codes.add(e.ref); }
-        items = [...codes].map((code) => ({ code }));
+        const keys: string[] = []; const applied: string[] = [];
+        for (const bl of m.content.blocks) for (const tid of blockTestIds(bl)) {
+          const meta = m.testMeta.get(tid);
+          if (!meta) continue;
+          keys.push(meta.test_key);
+          if (meta.standard) applied.push(meta.standard);
+        }
+        items = autoReferences(keys, applied).map((r) => ({ code: r.code, descAr: r.titleAr, roleAr: r.roleAr }));
       }
       if (!items.length) return "";
-      return sectionH("الأكواد المرجعية") + `<ul style="font-size:11px">${items.map((it) => `<li><b dir="ltr">${esc(it.code)}</b>${it.descAr ? ` — ${esc(it.descAr)}` : ""}</li>`).join("")}</ul>`;
+      return sectionH("الأكواد المرجعية") + `<ul style="font-size:11px">${items.map((it) => `<li><b dir="ltr" style="white-space:nowrap">${esc(it.code)}</b>${it.descAr ? ` — ${esc(it.descAr)}` : ""}${it.roleAr ? ` <span style="color:#888">(${esc(it.roleAr)})</span>` : ""}</li>`).join("")}</ul>`;
     }
     case "image": {
       const uri = m.imageDataUris.get(b.path); if (!uri) return "";

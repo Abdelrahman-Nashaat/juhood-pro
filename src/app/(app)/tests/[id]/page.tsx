@@ -374,6 +374,24 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             title="صور الاختبار ومرفقاته"
           />
 
+          {/*
+            ‏**الكشف يُفتح قبل الاعتماد لا بعده فقط.**
+
+            ‏كان رابطُ «عرض / طباعة التقرير» داخل بطاقة «معتمد» وحدها. فالمراجعُ الذي
+            ‏يضغط «اعتماد» لا يستطيع أن يفتح الورقة التي يعتمدها — يحكم على جدول
+            ‏الإدخال لا على المستند. و`ISO 17025 §7.8` المراجعةُ فيه مراجعةُ التقرير.
+            ‏(رُئي بالنقر: صفحةُ فحصٍ قيد المراجعة لا تحمل رابطًا واحدًا إلى كشفها،
+            ‏وما وصلتُ إليه إلّا بكتابة المسار بيدي.)
+          */}
+          {!["pending", "approved"].includes(test.status) && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" asChild>
+                <Link href={`/tests/${test.id}/report`}>عرض الكشف كما سيُطبع</Link>
+              </Button>
+              <span className="text-xs text-muted-foreground">مسودّة — يظهر عليها أنها غير معتمدة.</span>
+            </div>
+          )}
+
           {reviewable && <ReviewActions testId={test.id} />}
 
           {test.status === "approved" && (

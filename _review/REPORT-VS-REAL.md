@@ -85,7 +85,7 @@ PERCENT COMPACTION         96.6       96.8       97.0
 ### ما قِيس فيها فعلًا (2026-08-22)
 
 التخطيط استنتاج، **لكن الطباعة لم تعد كذلك**. زُرع على بيئة الاختبار اختبارٌ من كل نوع
-بمدخلات فحوص «الجواب المعروف» (`scripts/staging-seed-all-test-types.mjs`)، ثم طُبعت
+بمدخلات فحوص «الجواب المعروف» (`scripts/staging-seed-all-test-types.mts`)، ثم طُبعت
 التسعة إلى PDF بمقاس A4 وقِيس أوسع عنصر في كل ورقة
 (`scripts/print-overflow-check.mjs`):
 

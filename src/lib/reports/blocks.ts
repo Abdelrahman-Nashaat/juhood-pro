@@ -70,7 +70,21 @@ export const HeadingBlock = z.object({
 export const RichTextBlock = z.object({ id, type: z.literal("richtext"), doc: TiptapDocSchema });
 export const ImageBlock = z.object({
   id, type: z.literal("image"),
-  path: z.string().min(1),              // storage path in the report-assets bucket
+  /*
+   * ‏مسارُ الملفّ في مخزن `report-assets` — **ويبدأ فارغًا بقصد**.
+   *
+   * ‏كان `min(1)`، وقيمتُه الافتراضية في `DEFAULTS` سلسلةٌ فارغة. فكلُّ ضغطةٍ على
+   * ‏«صورة» في لوحة الكتل ترمي من `newBlock` — والرمي يقع **داخل مُحدِّث الحالة**
+   * ‏(‏`setBlocks(bs => …)`) أي بعد خروج `try/catch`، فيهرب إلى حدّ الخطأ ويُسقط
+   * ‏صفحة التحرير كلَّها: «تعذّر عرض الصفحة»، ومعها كلُّ تحريرٍ لم يُحفظ.
+   *
+   * ‏قِيس بالنقر لا بالقراءة. ومعناه أنّ «اقدر اضيف صور» — وهو طلبٌ حرفيّ للمالك —
+   * ‏لم يكن يعمل قطّ رغم أنّ محرّر الصورة ورفعَها مبنيّان بالكامل.
+   *
+   * ‏والكتلةُ الفارغة الآن مشروعةٌ في المسودّة (موضعٌ ينتظر الرفع)، ويمنعها
+   * ‏`silent-blocks.ts` من العبور إلى الاعتماد بلا ملفّ.
+   */
+  path: z.string().default(""),
   captionAr: z.string().optional(),
   widthPct: z.number().min(10).max(100).default(100),
 });
