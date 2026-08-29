@@ -12,7 +12,7 @@ import {
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
-import { staticLegendOption } from "@/lib/reports/chart-legend";
+import { staticLegendOption, legendExtraHeight } from "@/lib/reports/chart-legend";
 
 echarts.use([
   LineChart, ScatterChart, BarChart, PieChart,
@@ -71,9 +71,17 @@ export function EChart({
     };
   }, []);
 
+  /*
+   * ‏الارتفاعُ يكبر بقدر أسطر الإيضاح الزائدة. بغيره ينزل `grid.top` داخل ارتفاعٍ
+   * ‏ثابت **فتنضغط منطقة الرسم** — قِيس بالعين: خمسةُ بنودٍ في ثلاثة أسطر جعلت منحنى
+   * ‏الهبوط شريطًا لا يُقرأ في PDF.
+   */
+  const [extraH, setExtraH] = React.useState(0);
+
   React.useEffect(() => {
     const w = ref.current?.clientWidth || 640;
     const opt = printedDoc ? staticLegendOption(option, w) : option;
+    setExtraH(printedDoc ? legendExtraHeight(option, w) : 0);
     chartRef.current?.setOption(font ? { textStyle: { fontFamily: font }, ...opt } : opt, true);
   }, [option, font, printedDoc]);
 
@@ -124,7 +132,7 @@ export function EChart({
         ‏والكلمات العربية نفسها تبقى سليمة: تشكيلها ثنائيّ الاتجاه داخل النصّ الواحد،
         ‏ولا شأن له باتجاه الحاوية.
       */}
-      <div ref={ref} dir="ltr" style={{ height }} className={className} />
+      <div ref={ref} dir="ltr" style={{ height: height + extraH }} className={className} />
     </div>
   );
 }

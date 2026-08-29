@@ -47,6 +47,21 @@ export function legendRows(names: string[], legendWidth: number): number {
 }
 
 /**
+ * ‏كم بكسلًا تحتاجه اللوحة **زيادةً** حين يلتفّ الإيضاح؟
+ *
+ * ‏تنزيلُ `grid.top` وحدَه داخل ارتفاعٍ ثابت **يضغط منطقة الرسم**: رأيتُها بعيني في
+ * ‏PDF بعد إزالة المصفِّح — خمسةُ بنودٍ في ثلاثة أسطر، والمنحنى انضغط في شريطٍ لا
+ * ‏يُقرأ. فالأسطرُ الزائدة تُضاف إلى **ارتفاع الحاوية** لا إلى إزاحة الشبكة وحدها.
+ */
+export function legendExtraHeight(option: EChartsOption, width: number): number {
+  const o = option as Record<string, unknown>;
+  const legend = o.legend as Record<string, unknown> | undefined;
+  if (!legend) return 0;
+  const rows = legendRows(legendNames(o, legend), Math.max(120, width - 40));
+  return Math.max(0, rows - 1) * 27;
+}
+
+/**
  * ‏يُعيد الخيار وقد صار إيضاحُه ساكنًا كاملًا، ومنطقةُ الرسم منزَّلةً بقدر أسطره.
  * ‏وبلا `legend` يُعاد الخيار كما هو — لا تُخترع وسيلةُ إيضاحٍ لمخطّطٍ لا يريدها.
  */
