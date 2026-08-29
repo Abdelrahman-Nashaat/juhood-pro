@@ -13,6 +13,7 @@ import {
   type AppRole, type CompanySettings, type ReportStatus,
 } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
+import { resolveDisplayParty } from "@/lib/reports/party";
 import type { ReportTestSource } from "@/lib/reports/resolve";
 import { makeTestResolver } from "@/lib/reports/resolve";
 import { silentBlocks, orphanHeadings } from "@/lib/reports/silent-blocks";
@@ -55,11 +56,18 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     ...(joinRows ?? []).map((r) => r.test_id),
   ])];
 
+  /*
+   * ‏الطرفُ للعرض: عمودُ التقرير إن كان مملوءًا، وإلّا اشتقاقٌ حيٌّ من اختباراته.
+   * ‏وبغيره تخرج الوثيقة بـ«العميل: —» وهو عنصرٌ يوجبه ISO 17025 §7.8.2.1(e) —
+   * ‏قيسَ بالنظر في PDF `JPR-RPT-2026-00016`. ولا كتابةَ هنا: العرضُ لا يغيّر بيانات.
+   */
+  const party = await resolveDisplayParty(supabase, report, testIds);
+
   const [{ data: company }, { data: client }, { data: project }, { data: request }, { data: tests }, { data: eqLinks }] =
     await Promise.all([
       supabase.from("company_settings").select("*").maybeSingle(),
-      report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
-      report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
+      party.clientId ? supabase.from("clients").select("name_ar").eq("id", party.clientId).maybeSingle() : Promise.resolve({ data: null }),
+      party.projectId ? supabase.from("projects").select("name_ar").eq("id", party.projectId).maybeSingle() : Promise.resolve({ data: null }),
       report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
       testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date, samples(code)").in("id", testIds) : Promise.resolve({ data: [] }),
       testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))").in("test_id", testIds) : Promise.resolve({ data: [] }),

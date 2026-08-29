@@ -9,6 +9,7 @@ import type { AppRole, CompanySettings } from "@/lib/types";
 import { ReportContentSchema, blockTestIds, type Block } from "@/lib/reports/blocks";
 import { accreditationClaim } from "@/lib/company/accreditation";
 import { makeTestResolver, type ReportTestSource } from "@/lib/reports/resolve";
+import { resolveDisplayParty } from "@/lib/reports/party";
 import { reportToHtml, type ExportEq, type ExportModel } from "@/lib/reports/report-html";
 import { fixDocxRtlTables } from "@/lib/reports/docx-postprocess";
 import { exportErrorResponse } from "@/lib/export-error";
@@ -33,10 +34,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const content = parsed.data;
   const testIds = [...new Set(content.blocks.flatMap(blockTestIds))];
 
+  // ‏نفسُ اشتقاق صفحة التقرير — دالّةٌ واحدة، فلا يحمل Word اسمًا ولا تحمله الشاشة.
+  const party = await resolveDisplayParty(supabase, report, testIds);
+
   const [{ data: company }, { data: client }, { data: project }, { data: request }, { data: tests, error: testsErr }, { data: eqLinks }] = await Promise.all([
     supabase.from("company_settings").select("*").maybeSingle(),
-    report.client_id ? supabase.from("clients").select("name_ar").eq("id", report.client_id).maybeSingle() : Promise.resolve({ data: null }),
-    report.project_id ? supabase.from("projects").select("name_ar").eq("id", report.project_id).maybeSingle() : Promise.resolve({ data: null }),
+    party.clientId ? supabase.from("clients").select("name_ar").eq("id", party.clientId).maybeSingle() : Promise.resolve({ data: null }),
+    party.projectId ? supabase.from("projects").select("name_ar").eq("id", party.projectId).maybeSingle() : Promise.resolve({ data: null }),
     report.request_id ? supabase.from("service_requests").select("serial").eq("id", report.request_id).maybeSingle() : Promise.resolve({ data: null }),
     testIds.length ? supabase.from("tests").select("id, test_key, standard, raw_inputs, performed_date").in("id", testIds) : Promise.resolve({ data: [], error: null }),
     testIds.length ? supabase.from("test_equipment").select("test_id, equipment:equipment_id(code, name_ar, category, requires_calibration, calibrations(calibrated_at, due_at, certificate_no))").in("test_id", testIds) : Promise.resolve({ data: [] }),

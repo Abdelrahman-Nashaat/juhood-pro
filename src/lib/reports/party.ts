@@ -1,3 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
+
 /**
  * ‏من أيّ عميلٍ تقريرٌ لم يُربط بعميل عند إنشائه.
  *
@@ -31,4 +34,38 @@ export function pickReportParty(candidates: PartyCandidate[]): PartyPick {
     clientId: clients[0] ?? null,
     projectId: projects.length === 1 ? projects[0] : null,
   };
+}
+
+/**
+ * ‏**الطرفُ المعروضُ الآن، لا وقتَ الإصدار وحدَه.**
+ *
+ * `pickReportParty` ‏كانت تُستدعى في مسار إصدار الشهادة فقط، فتُثبّت العميل على التقرير
+ * ‏عندها. والنتيجة أنّ **التقرير المطبوع قبل شهادته** يظهر بـ«العميل: —» وهو عنصرٌ
+ * ‏يوجبه ISO 17025 §7.8.2.1(e) — وقيسَ على الإنتاج بالنظر في PDF الصادر عن
+ * `JPR-RPT-2026-00016`: ‏الوثيقةُ كاملةٌ إلّا اسم العميل، وهو **مشتقٌّ بلا لبس** من
+ * ‏اختباراتها.
+ *
+ * ‏فتُشتقّ هنا للعرض والتصدير معًا، من المصدر الأوّلي نفسِه (اختبار ← طلب ← عميل)،
+ * ‏بلا كتابةٍ في القاعدة: العرضُ لا يغيّر بيانات. وتضاربُ العملاء يُترك فراغًا ولا
+ * ‏يُختار منه واحد — وثيقةٌ تشهد لأحد عميلَين تكذب.
+ */
+export async function resolveDisplayParty(
+  supabase: SupabaseClient<Database>,
+  report: { client_id: string | null; project_id: string | null },
+  testIds: string[],
+): Promise<{ clientId: string | null; projectId: string | null }> {
+  if (report.client_id || testIds.length === 0) {
+    return { clientId: report.client_id, projectId: report.project_id };
+  }
+  const { data, error } = await supabase
+    .from("tests").select("service_requests(client_id, project_id)").in("id", testIds).is("deleted_at", null);
+  // ‏تعذّرُ القراءة يُترك فراغًا كما هو: لا اسمَ مخترعًا على وثيقة.
+  if (error) return { clientId: report.client_id, projectId: report.project_id };
+  const picked = pickReportParty(
+    (data ?? [])
+      .map((r) => (r as { service_requests: PartyCandidate | null }).service_requests)
+      .filter((v): v is PartyCandidate => !!v),
+  );
+  if (!picked.ok) return { clientId: null, projectId: report.project_id };
+  return { clientId: picked.clientId, projectId: report.project_id ?? picked.projectId };
 }
