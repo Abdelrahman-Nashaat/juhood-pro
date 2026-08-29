@@ -151,7 +151,7 @@ export default async function ReportViewPage({ params }: { params: Promise<{ id:
     company: (company ?? {}) as Partial<CompanySettings>,
     clientName: (client as { name_ar?: string } | null)?.name_ar ?? null,
     projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
-    requestSerial: (request as { serial?: string } | null)?.serial ?? null,
+    requestSerial: (request as { serial?: string } | null)?.serial ?? party.requestSerial,
     actors: { performed: actorOf(report.performed_by), reviewed: actorOf(report.reviewed_by), approved: actorOf(report.approved_by) },
     resolveTest, testMeta, equipmentByTest, signedUrls, cert: certModel, trackCode,
     claim: accreditationClaim(

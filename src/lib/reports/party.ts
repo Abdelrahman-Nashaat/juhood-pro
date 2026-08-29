@@ -18,7 +18,7 @@ import type { Database } from "@/lib/supabase/database.types";
  * ‏وثيقةٌ تكذب. أمّا المشروع فقد يتعدّد في دراسةٍ واحدة بحقّ، فيُترك فارغًا عند التعدّد.
  */
 
-export type PartyCandidate = { client_id: string | null; project_id: string | null };
+export type PartyCandidate = { id?: string | null; client_id: string | null; project_id: string | null };
 
 export type PartyPick =
   | { ok: true; clientId: string | null; projectId: string | null }
@@ -53,19 +53,26 @@ export async function resolveDisplayParty(
   supabase: SupabaseClient<Database>,
   report: { client_id: string | null; project_id: string | null },
   testIds: string[],
-): Promise<{ clientId: string | null; projectId: string | null }> {
-  if (report.client_id || testIds.length === 0) {
-    return { clientId: report.client_id, projectId: report.project_id };
-  }
+): Promise<{ clientId: string | null; projectId: string | null; requestSerial: string | null }> {
+  const stored = { clientId: report.client_id, projectId: report.project_id, requestSerial: null };
+  if (report.client_id || testIds.length === 0) return stored;
   const { data, error } = await supabase
-    .from("tests").select("service_requests(client_id, project_id)").in("id", testIds).is("deleted_at", null);
+    .from("tests").select("service_requests(id, serial, client_id, project_id)").in("id", testIds).is("deleted_at", null);
   // ‏تعذّرُ القراءة يُترك فراغًا كما هو: لا اسمَ مخترعًا على وثيقة.
-  if (error) return { clientId: report.client_id, projectId: report.project_id };
-  const picked = pickReportParty(
-    (data ?? [])
-      .map((r) => (r as { service_requests: PartyCandidate | null }).service_requests)
-      .filter((v): v is PartyCandidate => !!v),
-  );
-  if (!picked.ok) return { clientId: null, projectId: report.project_id };
-  return { clientId: picked.clientId, projectId: report.project_id ?? picked.projectId };
+  if (error) return stored;
+  const rows = (data ?? [])
+    .map((r) => (r as { service_requests: (PartyCandidate & { serial?: string | null }) | null }).service_requests)
+    .filter((v): v is PartyCandidate & { serial?: string | null } => !!v);
+  const picked = pickReportParty(rows);
+  if (!picked.ok) return { ...stored, clientId: null };
+  /*
+   * ‏ورقمُ الطلب كذلك: طلبٌ واحدٌ لا غير. تقريرٌ يجمع اختبارات طلبين لا يحمل رقمَ
+   * ‏أحدهما — الوثيقةُ تنسبه إلى الطلب كلِّه، فالنسبةُ إلى واحدٍ من اثنين كذب.
+   */
+  const serials = [...new Set(rows.map((r) => r.serial).filter((v): v is string => !!v))];
+  return {
+    clientId: picked.clientId,
+    projectId: report.project_id ?? picked.projectId,
+    requestSerial: serials.length === 1 ? serials[0] : null,
+  };
 }

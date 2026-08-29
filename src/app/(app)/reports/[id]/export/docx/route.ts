@@ -93,7 +93,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     company: (company ?? {}) as Partial<CompanySettings>,
     clientName: (client as { name_ar?: string } | null)?.name_ar ?? null,
     projectName: (project as { name_ar?: string } | null)?.name_ar ?? null,
-    requestSerial: (request as { serial?: string } | null)?.serial ?? null,
+    requestSerial: (request as { serial?: string } | null)?.serial ?? party.requestSerial,
     actors: { performed: nameOf(report.performed_by), reviewed: nameOf(report.reviewed_by), approved: nameOf(report.approved_by) },
     resolveTest, testMeta, equipmentByTest, imageDataUris, cert: certModel,
     // ‏نفس القرار الذي تعرضه النسخة المطبوعة — من الدالّة نفسها، لا من نسخةٍ منها.

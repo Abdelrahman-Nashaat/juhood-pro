@@ -5,6 +5,7 @@ import { Resvg } from "@resvg/resvg-js";
 import { chartsFor } from "@/lib/tests/charts";
 import { logWarn } from "@/lib/observability/log";
 import { chartFontOptions, CHART_FONT_FAMILY, CHART_FONT_PATH } from "./chart-font";
+import { staticLegendOption } from "./chart-legend";
 
 /**
  * Server-side chart rendering for exports (decision G). ECharts SSR (no DOM) → SVG (vector,
@@ -32,36 +33,14 @@ function ssrNormalize(option: EChartsOption, width: number): EChartsOption {
   const legend = o.legend as Record<string, unknown> | undefined;
   const grid = (o.grid as Record<string, number> | undefined) ?? {};
 
-  let gridTop = grid.top;
-  let normLegend = legend;
-  if (legend) {
-    const names = Array.isArray(legend.data)
-      ? (legend.data as unknown[]).map((d) => (typeof d === "string" ? d : String((d as { name?: string })?.name ?? "")))
-      : Array.isArray(o.series)
-        ? (o.series as { name?: string }[]).filter((x) => x && typeof x.name === "string").map((x) => x.name!)
-        : [];
-    /*
-     * ‏كان هنا تقديرٌ ثابت: ١٩٠ بكسل لكلّ بند، ومكتوبٌ بجانبه أنّه «متحفّظ». **ليس كذلك.**
-     * ‏قِسْتُه على منحنى التدرّج بأربعة مغلَّفات: بندٌ اسمه «حد أعلى — MOT Base Course Class A»
-     * ‏يقارب ٣٠٠ بكسل، فحُشِر بندان في مكانِ أربعة — تراكبَ النصُّ على النصّ، ونزلَ السطرُ
-     * ‏الأخير فوق منطقة الرسم. ثابتٌ لا يعتمد على طول الاسم لا يمكن أن يكون متحفّظًا.
-     *
-     * ‏فالتقديرُ الآن من الاسم نفسه: أيقونة ٢٥ + فجوة ١٥ + ٧ بكسل لكلّ محرف (قياسُ
-     * ‏Cairo عند ١٢px)، ثم تُرصّ البنود في أسطرٍ رصًّا جشعًا كما ترصّها echarts.
-     */
-    const ENTRY_PAD = 40, PER_CHAR = 7, LEGEND_W = Math.max(120, width - 40);
-    const entryW = (n: string) => ENTRY_PAD + n.length * PER_CHAR;
-    let rows = names.length ? 1 : 0;
-    let used = 0;
-    for (const n of names) {
-      const w = entryW(n);
-      if (used > 0 && used + w > LEGEND_W) { rows++; used = w; } else { used += w; }
-    }
-    rows = Math.max(rows, 1);
-    gridTop = Math.max(grid.top ?? 0, 20 + rows * 27);
-    // ‏يُثبَّت عرضُ الإيضاح على العرض الذي رُصَّ عليه، وإلّا رصّته echarts رصًّا آخر.
-    normLegend = { ...legend, type: "plain", width: LEGEND_W };
-  }
+  /*
+   * ‏الرصُّ والتحويل في `chart-legend` — **الدالّة نفسُها** التي يستدعيها الراسمُ
+   * ‏المتصفّحيّ لكلّ مخطّطٍ داخل `#report`. ونسختان تتباعدان هي بعينها العلّة التي
+   * ‏أُصلحت هنا مرّةً وبقيت في المطبوع: رأيتُ «1/5» وسهمين مطبوعَين في أوّل PDF.
+   */
+  const shared = legend ? (staticLegendOption(option, width) as Record<string, unknown>) : null;
+  const gridTop = shared ? (shared.grid as Record<string, number>).top : grid.top;
+  const normLegend = shared ? (shared.legend as Record<string, unknown>) : undefined;
 
   return {
     ...o,

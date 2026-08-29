@@ -12,6 +12,7 @@ import {
 } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import type { EChartsOption } from "echarts";
+import { staticLegendOption } from "@/lib/reports/chart-legend";
 
 echarts.use([
   LineChart, ScatterChart, BarChart, PieChart,
@@ -31,6 +32,12 @@ export function EChart({
   const ref = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<echarts.ECharts | null>(null);
   const [font, setFont] = React.useState<string>();
+  /*
+   * ‏**هل هذا المخطّط داخل وثيقةٍ تُطبع؟** كلُّ ما في `#report` يخرج ورقًا أو PDF،
+   * ‏وهناك تكون وسيلةُ الإيضاح المتصفَّحة (`scroll`) سهمًا ميّتًا وبنودًا مفقودة.
+   * ‏يُقاس من الشجرة لا يُمرَّر بخاصّية: سطحٌ جديد يُنسى توصيلُه يعود بالعيب نفسِه.
+   */
+  const [printedDoc, setPrintedDoc] = React.useState(false);
 
   React.useEffect(() => {
     if (!ref.current) return;
@@ -40,6 +47,7 @@ export function EChart({
     // measurement (legend/label overlap). Read the computed family and re-measure once
     // webfonts finish loading.
     setFont(getComputedStyle(ref.current).fontFamily);
+    setPrintedDoc(!!ref.current.closest("#report"));
     let disposed = false;
     document.fonts?.ready.then(() => {
       if (disposed) return;
@@ -64,8 +72,10 @@ export function EChart({
   }, []);
 
   React.useEffect(() => {
-    chartRef.current?.setOption(font ? { textStyle: { fontFamily: font }, ...option } : option, true);
-  }, [option, font]);
+    const w = ref.current?.clientWidth || 640;
+    const opt = printedDoc ? staticLegendOption(option, w) : option;
+    chartRef.current?.setOption(font ? { textStyle: { fontFamily: font }, ...opt } : opt, true);
+  }, [option, font, printedDoc]);
 
   // Spec §4.3 «export PNG»: the on-screen chart stays SVG (crisp print); the PNG is produced by a
   // throwaway canvas instance, so CanvasRenderer only loads when someone actually clicks download.
