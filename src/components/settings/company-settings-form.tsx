@@ -160,7 +160,10 @@ function LogoUploader({ current }: { current: string | null }) {
             <button
               type="button"
               disabled={pending}
-              className="self-start text-xs text-destructive hover:underline"
+              /* ‏٢٤×٢٤ حدًّا أدنى (WCAG 2.5.8): كان ٤٩×١٦ فأمسكته الكنسة أوّلَ تشغيلٍ بعد
+                 ‏تثبيت الختم — الزرّ لا يُصيَّر إلّا حين توجد صورة، فلم يُكنَس قبل اليوم قطّ.
+                 ‏والشعارُ أخوه: نفس المقاس، ونفس العيب لو رُفعت صورةٌ له. */
+              className="-mx-1 self-start rounded px-1 py-1.5 text-xs text-destructive hover:underline"
               onClick={() => start(async () => {
                 const res = await clearCompanyLogoAction();
                 if (res.ok) { toast.success("عاد الشعار الافتراضي"); router.refresh(); }
@@ -235,7 +238,10 @@ function StampUploader({ current }: { current: string | null }) {
             <button
               type="button"
               disabled={pending}
-              className="self-start text-xs text-destructive hover:underline"
+              /* ‏٢٤×٢٤ حدًّا أدنى (WCAG 2.5.8): كان ٤٩×١٦ فأمسكته الكنسة أوّلَ تشغيلٍ بعد
+                 ‏تثبيت الختم — الزرّ لا يُصيَّر إلّا حين توجد صورة، فلم يُكنَس قبل اليوم قطّ.
+                 ‏والشعارُ أخوه: نفس المقاس، ونفس العيب لو رُفعت صورةٌ له. */
+              className="-mx-1 self-start rounded px-1 py-1.5 text-xs text-destructive hover:underline"
               onClick={() => start(async () => {
                 const res = await clearCompanyStampAction();
                 if (res.ok) { toast.success("أُزيل الختم — تُطبع الوثائق بلا ختم"); router.refresh(); }
