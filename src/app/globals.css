@@ -117,7 +117,10 @@ select {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  /* ‏`size` معلَنٌ هنا بقصد: مولّدُ الـPDF على الخادم يقرأ هذه القاعدة نفسَها
+     ‏(`preferCSSPageSize`)، فلا يكون للورقة مقاسان — واحدٌ في المتصفّح وآخرُ في الملفّ. */
   @page {
+    size: A4;
     margin: 16mm 12mm;
   }
   /* Report engine (decision J): keep computed tables/blocks from splitting across pages,

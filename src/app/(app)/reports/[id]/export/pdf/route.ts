@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getEmployeeContext } from "@/lib/auth/permissions";
+import { renderPdf } from "@/lib/reports/pdf-browser";
+import { exportErrorResponse } from "@/lib/export-error";
+import { logError } from "@/lib/observability/log";
+
+/**
+ * ‏**تصدير PDF — الوثيقة نفسُها، ملفًّا يُنزَّل.**
+ *
+ * ‏الثالثة من قائمة م. حمزة («PDF حقيقي + Word + Excel»)، وكانت الوحيدة بلا نقطة تصدير:
+ * ‏زرُّ «طباعة / PDF» يفتح نافذة المتصفّح، وهي تُخرج A4 مضبوطًا على سطح المكتب لكنها
+ * ‏ليست ملفًّا يُرسَل في واتساب ولا يُحفَظ في الأرشيف، ولا سبيل إليها من الهاتف.
+ *
+ * ‏والمصدرُ **صفحة التقرير نفسُها** لا تخطيطٌ ثانٍ — انظر `lib/reports/pdf-browser`.
+ */
+
+export const runtime = "nodejs";
+/* ‏تشغيلُ متصفّحٍ وطباعةُ تقريرٍ فيه منحنيات أطولُ من الحدّ الافتراضي على تقريرٍ كبير. */
+export const maxDuration = 120;
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const ctx = await getEmployeeContext();
+  if (!ctx) return exportErrorResponse(401, "انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.");
+
+  const supabase = await createClient();
+  const { data: report } = await supabase
+    .from("reports").select("id, serial, title").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (!report) return exportErrorResponse(404, "التقرير غير موجود أو حُذف.");
+
+  /*
+   * ‏أصلُ الطلب من الطلب نفسِه لا من ثابتٍ مكتوب: النشراتُ التجريبية على Vercel تعيش على
+   * ‏نطاقاتٍ متغيّرة، وعنوانٌ مثبَّت يجعل معاينةً تطبع تقريرَ الإنتاج بلا أن يشعر أحد.
+   */
+  const origin = new URL(req.url).origin;
+  const cookie = req.headers.get("cookie") ?? "";
+
+  let pdf: Uint8Array;
+  try {
+    pdf = await renderPdf({ url: `${origin}/reports/${id}`, cookie });
+  } catch (error) {
+    // ‏لا ملفَّ فارغًا بـ200: وثيقةٌ رسمية ناقصةٌ أسوأ من تصديرٍ يعترف بفشله.
+    logError("report.pdf_failed", { reportId: id, error });
+    return exportErrorResponse(500, "تعذّر توليد ملفّ PDF — جرّب «طباعة / PDF» من المتصفّح، وقد سُجّل العطب.");
+  }
+
+  // ‏أثرُ التوزيع (المواصفة §4): من صدّر أيَّ تقرير. ولا تُمنع الوثيقة إن تعثّر السطر.
+  try {
+    await createAdminClient().from("audit_log").insert({
+      actor_id: ctx.employee.id, action: "report_export_pdf", entity_type: "reports", entity_id: id,
+      summary: `تصدير PDF — ${report.serial ?? report.title}`,
+    });
+  } catch { /* ignore */ }
+
+  const fileName = `JuhoodPro_${report.serial ?? id.slice(0, 8)}.pdf`;
+  return new NextResponse(pdf as unknown as BodyInit, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Length": String(pdf.byteLength),
+    },
+  });
+}
