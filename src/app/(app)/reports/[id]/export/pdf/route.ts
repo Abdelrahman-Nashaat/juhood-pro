@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { renderPdf } from "@/lib/reports/pdf-browser";
+import { pdfTargetUrl } from "@/lib/reports/pdf-origin";
 import { exportErrorResponse } from "@/lib/export-error";
 import { logError } from "@/lib/observability/log";
 
@@ -31,15 +32,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!report) return exportErrorResponse(404, "التقرير غير موجود أو حُذف.");
 
   /*
-   * ‏أصلُ الطلب من الطلب نفسِه لا من ثابتٍ مكتوب: النشراتُ التجريبية على Vercel تعيش على
-   * ‏نطاقاتٍ متغيّرة، وعنوانٌ مثبَّت يجعل معاينةً تطبع تقريرَ الإنتاج بلا أن يشعر أحد.
+   * ‏**الأصلُ من بيئة الخادم، لا من ترويسة `Host`.** كتبتُها أوّل مرّة
+   * `new URL(req.url).origin` ‏— وهي مشتقّةٌ ممّا يرسله الطالب. والمسارُ يُمرّر مع
+   * ‏العنوان **كعكةَ جلسة الموظّف** كي تُفتح الصفحة بصلاحياته، فمضيفٌ مزوَّر يعني
+   * ‏إرسال الجلسة إلى خادمٍ غريب. الاحتمالُ ضيّق (تلزم جلسةٌ صالحة، وVercel يردّ
+   * ‏المضيفات غير المعروفة) والخسارةُ لو وقع اعتمادُ دخول — فلا يُترك للاحتمال.
+   *
+   * ‏و`resolvePdfOrigin` تحفظ ما أردتُه من الاشتقاق: **المعاينة تطبع نفسَها**
+   * (`VERCEL_URL`) ‏والإنتاج نطاقَه الثابت — فلا تخرج من فرعٍ تجريبيّ وثيقةُ إنتاج.
    */
-  const origin = new URL(req.url).origin;
   const cookie = req.headers.get("cookie") ?? "";
 
   let pdf: Uint8Array;
   try {
-    pdf = await renderPdf({ url: `${origin}/reports/${id}`, cookie });
+    pdf = await renderPdf({ url: pdfTargetUrl(process.env, `/reports/${id}`), cookie });
   } catch (error) {
     // ‏لا ملفَّ فارغًا بـ200: وثيقةٌ رسمية ناقصةٌ أسوأ من تصديرٍ يعترف بفشله.
     logError("report.pdf_failed", { reportId: id, error });
