@@ -19,7 +19,7 @@
     "staging:build": "node scripts/with-staging.mjs npx next build",
     "staging:server": "node scripts/with-staging.mjs npx next start -p 3200",
     "e2e:staging": "npm run staging:build && node scripts/with-staging.mjs npx playwright test",
-    "gate:integration": "node scripts/with-staging.mjs node scripts/verify-tests.mjs && node scripts/with-staging.mjs node scripts/verify-reports.mjs",
+    "gate:integration": "node scripts/with-staging.mjs node scripts/verify-tests.mjs && node scripts/with-staging.mjs node scripts/verify-reports.mjs && node scripts/with-staging.mjs node scripts/verify-rls-finance.mjs",
     "cross-check": "npx tsx scripts/cross-check-external/run.mts",
     "cross-check:excel": "npx tsx scripts/cross-check-excel/run.mts",
     "check:sieve-print": "npx tsx scripts/print-sieve-spec-width.mts"

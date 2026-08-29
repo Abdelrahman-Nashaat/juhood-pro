@@ -91,6 +91,15 @@ const STATIC_ROUTES = [
   // ‏وسطحٌ جديد خارج الكنسة يجعل خُضرتَها تدّعي ما لم تقسه. ومعها مُرشّح «غير المقروء».
   "/notifications",
   "/notifications?unread=1",
+  /*
+   * ‏صفحةُ ما بعد الماسح `/s/<code>`. سطحٌ حقيقيّ لا تحويلٌ فقط: حين لا يُوجد السجلّ
+   * ‏تُصيَّر صفحةُ شرحٍ فيها ترويسةٌ وبطاقةٌ وزرّان — ولم تُفتح في أيّ كنسةٍ قطّ.
+   * ‏والحالتان تختلفان في ما يُعرض: **شكلٌ لا يطابق أيّ رقمٍ يصدره النظام** مقابل
+   * ‏**رقمُ شهادةٍ صحيح الشكل بلا سجلّ** (يزيد بطاقةَ التحقّق وزرَّها).
+   * ‏ورمزان مختلقان عمدًا: لا تحويلَ يقع، فالمقيسُ هو الصفحة لا وجهتُها.
+   */
+  "/s/NOT-A-SERIAL-0000",
+  "/s/JPR-CERT-2026-99999",
 ];
 
 /**
@@ -234,13 +243,11 @@ const crashes = [];
 page.on("pageerror", (e) => crashes.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error") crashes.push(m.text()); });
 
-await page.goto(BASE, { waitUntil: "domcontentloaded" });
-await page.getByRole("button", { name: /^م\. حمزة/ }).click();
-await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000 });
-
 let findings = 0;
 let checked = 0;
 let dialogs = 0;
+/** ‏هل كُنِست `/login` فعلًا؟ لا تُعدّ في `STATIC_ROUTES` لأنّها تُزار قبل الدخول. */
+let loginSwept = false;
 /** ‏عنوان كل محطة — يُدقَّق دفعةً واحدة في الآخر، فالتكرار لا يُرى إلا بالمقارنة. */
 const titles = [];
 const report = (where, r) => {
@@ -288,6 +295,20 @@ async function visit(route) {
     console.log(`\n${route}\n  تعذّرت الزيارة: ${String(e).split("\n")[0]}`);
   }
 }
+
+/*
+ * ‏**٠. `/login` — قبل الدخول.** أوّلُ صفحةٍ يراها كلُّ من يفتح النظام، **ولم تُكنَس
+ * ‏مرّةً واحدة**: الكنسة كانت تمرّ عليها لتضغط زرّ الدور ثم تمضي، فلا تُدقّق. وسطحٌ
+ * ‏تعبره الأداةُ ليس سطحًا فحصته — وهذا هو عيبُ `/notifications` نفسُه في موضعٍ أقدم.
+ * ‏ولا يمكن زيارتُها بعد الدخول (تُحوّل إلى اللوحة)، فموضعُها هنا بالضبط لا في القائمة.
+ */
+await page.goto(BASE + "/login", { waitUntil: "networkidle", timeout: 45_000 });
+titles.push({ path: new URL(page.url()).pathname, title: (await page.title()).trim() });
+report("/login", await page.evaluate(AUDIT));
+loginSwept = true;
+
+await page.getByRole("button", { name: /^م\. حمزة/ }).click();
+await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 45_000 });
 
 // ‏١. القوائم والصفحات الثابتة
 for (const route of STATIC_ROUTES) await visit(route);
@@ -369,7 +390,7 @@ if (faults.length) {
   faults.forEach((f) => console.log(`  ${f}`));
 }
 
-const stops = STATIC_ROUTES.length + details.length;
+const stops = STATIC_ROUTES.length + details.length + (loginSwept ? 1 : 0);
 console.log(
   findings === 0
     ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا · لا مخالفات.`
