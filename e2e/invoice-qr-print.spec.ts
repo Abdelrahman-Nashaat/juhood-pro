@@ -136,3 +136,81 @@ describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة",
     await expect(auditRow.getByText("فاتورة", { exact: true }), "السطر لا ينسب الأثر إلى الفواتير").toBeVisible();
   });
 });
+
+/**
+ * ‏**الحارسُ والمخرجُ معًا — على المسار الذي يمشيه إنسان.**
+ *
+ * `0035` ‏تمنع الدفعةَ على فاتورةٍ ملغاة **وتمنع إلغاءَ فاتورةٍ عليها دفعات**، ورسالتُها
+ * ‏تقول «احذف الدفعات أوّلًا». وحين مشيتُ ذلك المخرج رجع `unknown entity payments`:
+ * ‏خريطةُ `app_soft_delete` كانت تُسقط كياناتٍ في كلّ هجرةٍ تُعيد كتابتها، فخمسةُ أزرارِ
+ * ‏حذفٍ لم تعمل مرّةً. و`0036` تُصلحها.
+ *
+ * ‏وانكشف معها أنّ **الإلغاء نفسَه بلا زرّ**: المنتج يعرف الحالة في ثلاثة مواضع ولا
+ * ‏يملك طريقًا إليها. فهذه الرحلة تمشي الثلاثة في نسقٍ واحد: منعٌ ⇐ مخرجٌ ⇐ نجاح.
+ */
+describeWrites("الفاتورة — المنعُ ومخرجُه", () => {
+  test("لا تُلغى فاتورةٌ عليها دفعة، وبعد حذفها من صفحتها تُلغى فعلًا", async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await loginAs(page, "محاسب");
+
+    const marker = `إلغاء — ${new Date().toISOString().slice(11, 23)}`;
+    await page.goto("/finance");
+    const dlg = await openDialog(page, "فاتورة جديدة");
+    await pickOption(page, "العميل");
+    await dlg.getByPlaceholder("وصف الخدمة").first().fill(marker);
+    const nums = dlg.locator('input[type="number"]');
+    await nums.nth(0).fill("1");
+    await nums.nth(1).fill("200");
+    await dlg.getByRole("button", { name: "إنشاء الفاتورة" }).click();
+    await expect(dlg).toBeHidden({ timeout: 60_000 });
+
+    const row = page.getByRole("row").filter({ hasText: marker }).first();
+    const link = (await row.count())
+      ? row.locator('a[href^="/finance/invoices/"]').first()
+      : page.locator('a[href^="/finance/invoices/"]').first();
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    const href = (await link.getAttribute("href"))!;
+
+    // ── دفعةٌ عليها ──
+    await page.goto(href);
+    await page.getByRole("button", { name: "تسجيل دفعة" }).click();
+    const payDlg = page.getByRole("dialog");
+    await payDlg.getByLabel("المبلغ (ر.س)").fill("50");
+    await payDlg.getByRole("button", { name: "تسجيل" }).click();
+    await expect(payDlg).toBeHidden({ timeout: 60_000 });
+
+    // ── المنع: الإلغاء يُرفض، ويقول المخرج ──
+    await page.getByRole("button", { name: "إلغاء الفاتورة" }).click();
+    const cancelDlg = page.getByRole("dialog");
+    await cancelDlg.getByLabel("سبب الإلغاء").fill("صدرت لعميل خطأ");
+    await cancelDlg.getByRole("button", { name: "تأكيد الإلغاء" }).click();
+    await expect(
+      page.getByText("احذف الدفعات أوّلًا", { exact: false }),
+      "القاعدة سمحت بإلغاء فاتورةٍ عليها دفعة — أو منعت بلا أن تقول المخرج",
+    ).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+
+    // ── المخرج: زرُّ الحذف **في هذه الصفحة**، لا في تبويبٍ آخر ──
+    await page.getByRole("button", { name: "حذف الدفعة" }).first().click();
+    const delDlg = page.getByRole("dialog");
+    await delDlg.getByRole("button", { name: "نعم، حذف" }).click();
+    await expect(delDlg).toBeHidden({ timeout: 60_000 });
+    await expect(
+      page.getByText("لا مدفوعات."),
+      "الدفعة لم تُحذف — وهذا هو `unknown entity payments` عائدًا",
+    ).toBeVisible({ timeout: 60_000 });
+
+    // ── وبعده يُلغى فعلًا: لا فاتورةٌ محبوسةٌ إلى الأبد ──
+    await page.getByRole("button", { name: "إلغاء الفاتورة" }).click();
+    const again = page.getByRole("dialog");
+    await again.getByLabel("سبب الإلغاء").fill("صدرت لعميل خطأ");
+    await again.getByRole("button", { name: "تأكيد الإلغاء" }).click();
+    await expect(again).toBeHidden({ timeout: 60_000 });
+    await expect(page.getByText("ملغاة").first(), "الحالة لم تصر «ملغاة»").toBeVisible({ timeout: 60_000 });
+    // ‏والسببُ محفوظٌ على الوثيقة لا في نيّة الزرّ.
+    await expect(page.getByText("سبب الإلغاء: صدرت لعميل خطأ", { exact: false })).toBeVisible();
+    // ‏وزرُّ الدفعة يختفي: الحكمُ نفسُه في الواجهة والخادم والقاعدة.
+    await expect(page.getByRole("button", { name: "تسجيل دفعة" })).toHaveCount(0);
+  });
+});

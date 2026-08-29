@@ -29,6 +29,7 @@ import {
 import { issueInvoiceAction, resubmitInvoiceAction } from "@/lib/actions/zatca";
 import { deleteInvoiceAction, createNoteAction } from "@/lib/actions/finance";
 import { DeletePaymentButton } from "@/components/finance/delete-payment-button";
+import { CancelInvoiceButton } from "@/components/finance/cancel-invoice-button";
 
 type Inv = {
   id: string; invoice_number: string | null; invoice_type: "standard" | "simplified"; note_type: string | null;
@@ -117,6 +118,8 @@ export function InvoiceDetail({
             />
           )}
           {canManage && isPureDraft && <DeleteButton invoiceId={invoice.id} clientId={invoice.client_id} />}
+          {/* ‏مسودّةٌ نقيّة تُحذف؛ وما بعدها **يُلغى** — والحالتان كانتا بلا زرٍّ للثانية. */}
+          {canManage && !isPureDraft && invoice.status !== "cancelled" && <CancelInvoiceButton invoiceId={invoice.id} />}
         </div>
       </div>
 

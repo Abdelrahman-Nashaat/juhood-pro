@@ -377,6 +377,39 @@ export async function deleteInvoiceAction(id: string, clientId: string): Promise
  * ‏تقول للمحاسب على **صفحة الفاتورة**: «احذف الدفعات أوّلًا». فطريقٌ يُرشَد إليه ولا
  * ‏يُحدِّث الصفحة التي أرشدت إليه طريقٌ نصفُ مفتوح.
  */
+/**
+ * ‏**إلغاءُ فاتورة.** لم يكن له مسارٌ في المنتج إطلاقًا: `INVOICE_STATUS_AR` تعرف
+ * ‏«ملغاة»، والقاعدةُ تحرسها، و`canRecordPaymentOn` تُبنى عليها — ولا زرَّ يصل إليها.
+ * ‏فمسودّةٌ نقيّة تُحذف، وفاتورةٌ صدرت خطأً تبقى قائمةً إلى الأبد. وانكشف حين مشيتُ
+ * ‏حارسَ `0035` الجديد فوجدتُ أنّ الطريق الذي يحرسه لا يسلكه أحد.
+ *
+ * ‏والسببُ مطلوب: وثيقةٌ ضريبية تُلغى بلا سببٍ مكتوب لا يُدافَع عنها أمام مراجع.
+ * ‏يُلحق بالملاحظات فيراه المحاسبُ على الشاشة، ويلتقطه `audit_log` مع الحالة.
+ *
+ * ‏ومنعُ الإلغاء على فاتورةٍ عليها دفعات يعيش في القاعدة (`0035`) لا هنا: رسالتُه
+ * ‏عربيّةٌ فتمرّ عبر `arDbError` كما هي، وتقول للمحاسب المخرجَ — وهو موجودٌ ومُقاس.
+ */
+export async function cancelInvoiceAction(id: string, reason: string): Promise<ActionResult> {
+  const { error: permErr } = await requireFinanceManage();
+  if (permErr) return { ok: false, error: permErr };
+  const why = reason.trim();
+  if (why.length < 3) return { ok: false, error: "اكتب سبب الإلغاء — وثيقةٌ ضريبية لا تُلغى بلا سبب." };
+
+  const supabase = await createClient();
+  const { data: current, error: readErr } = await supabase
+    .from("invoices").select("status, notes").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (readErr) return { ok: false, error: arDbError(readErr) };
+  if (!current) return { ok: false, error: "الفاتورة غير موجودة." };
+  if (current.status === "cancelled") return { ok: false, error: "الفاتورة ملغاة أصلًا." };
+
+  const notes = [current.notes?.trim(), `سبب الإلغاء: ${why}`].filter(Boolean).join("\n");
+  const { error } = await supabase.from("invoices").update({ status: "cancelled", notes }).eq("id", id);
+  if (error) return { ok: false, error: arDbError(error) };
+  revalidatePath(`/finance/invoices/${id}`);
+  revalidatePath("/finance");
+  return { ok: true };
+}
+
 export async function deletePaymentAction(id: string, clientId: string, invoiceId?: string): Promise<ActionResult> {
   const { error: permErr } = await requireFinanceManage();
   if (permErr) return { ok: false, error: permErr };
