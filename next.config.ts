@@ -3,7 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // @resvg/resvg-js ships a native (.node) binding that the bundler can't inline —
   // keep it (and other native/heavy server libs) as a runtime require in server code.
-  serverExternalPackages: ["@resvg/resvg-js"],
+  // ‏و`@sparticuz/chromium` **يجب** أن يبقى خارج التحزيم: هو يقرأ ثنائيَّ المتصفّح من
+  // ‏مجلّده على القرص (`.../@sparticuz/chromium/bin`)، وأيُّ مُحزِّم ينقله يكسر المسار.
+  // ‏وقيسَ على الإنتاج قبل هذا السطر: «The input directory .../bin does not exist».
+  // ‏و`puppeteer-core` معه لأنّه يحمل بروتوكولًا ومسارات مؤقّتة لا تُحزَّم.
+  serverExternalPackages: ["@resvg/resvg-js", "@sparticuz/chromium", "puppeteer-core"],
 
   /*
    * ‏`127.0.0.1` و`localhost` مضيفان مختلفان في نظر المتصفّح والمخدّم كليهما. وNext يعامل
