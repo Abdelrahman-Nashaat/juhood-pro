@@ -5,6 +5,7 @@
  *   node scripts/fetch-pdf.mjs <report-id> <out.pdf> [base]
  */
 import { chromium } from "playwright";
+import { LAB_TOOLING_UA } from "../src/lib/cert/scan-agents.mts";
 import { statSync } from "node:fs";
 
 const [id, out, base = "https://juhood-pro.vercel.app"] = process.argv.slice(2);
@@ -12,7 +13,7 @@ if (!id || !out) { console.error("‏الاستعمال: node scripts/fetch-pdf.
 
 const browser = await chromium.launch();
 // ‏ترويسةُ أدوات المختبر: زياراتُنا لا تُحتسب مسحًا في سجلّ العميل.
-const ctx = await browser.newContext({ acceptDownloads: true, locale: "ar-SA", userAgent: "JuhoodLabTooling (pdf review)" });
+const ctx = await browser.newContext({ acceptDownloads: true, locale: "ar-SA", userAgent: `${LAB_TOOLING_UA} (pdf review)` });
 const page = await ctx.newPage();
 await page.goto(`${base}/login`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /^م\. حمزة/ }).click();

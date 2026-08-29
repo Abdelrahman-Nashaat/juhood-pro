@@ -3,6 +3,7 @@ import HTMLtoDOCX from "@turbodocx/html-to-docx";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { isLabTooling } from "@/lib/cert/scan-agents.mts";
 import { calibrationAtDate, type CalibrationRecord } from "@/lib/equipment";
 import { qrDataUrl, barcodeDataUrl } from "@/lib/cert/qr";
 import type { AppRole, CompanySettings } from "@/lib/types";
@@ -18,7 +19,15 @@ export const runtime = "nodejs";
 
 type EqRow = { test_id: string; equipment: { code: string; name_ar: string; category: string; requires_calibration: boolean; calibrations: CalibrationRecord[] } | null };
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  /*
+   * ‏**وسمُ أدوات المراجعة الآلية.** سبعةُ صفوف «تصدير PDF» ظهرت في «آخر الأنشطة» على
+   * ‏لوحة المالك خلال ساعتين — كلُّها من سكربتات مراجعتي أنا. وهذا بعينه ما وقع في
+   * ‏سجلّ المسح (`scan-agents`): أداتي تلوّث العدّاد الذي بنيتُه.
+   *
+   * ‏والصفُّ **يُكتب كاملًا** — التدقيق لا يُنقَص — لكنّه يُوسَم في `after` فيُستثنى من
+   * ‏موجز اللوحة وحدَه. وصفحةُ التدقيق تعرضه كما هو.
+   */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
   if (!ctx) return exportErrorResponse(401, "انتهت الجلسة — سجّل الدخول ثم أعد المحاولة.");
@@ -132,6 +141,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     await createAdminClient().from("audit_log").insert({
       actor_id: ctx.employee.id, action: "report_export_docx", entity_type: "reports", entity_id: id,
       summary: `تصدير Word — ${report.serial ?? report.title}`,
+      after: isLabTooling(req.headers.get("user-agent")) ? { tooling: true } : null,
     });
   } catch { /* ignore */ }
 

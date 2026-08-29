@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getEmployeeContext } from "@/lib/auth/permissions";
+import { isLabTooling } from "@/lib/cert/scan-agents.mts";
 import { renderPdf } from "@/lib/reports/pdf-browser";
 import { pdfTargetUrl } from "@/lib/reports/pdf-origin";
 import { exportErrorResponse } from "@/lib/export-error";
@@ -21,6 +22,14 @@ export const runtime = "nodejs";
 /* ‏تشغيلُ متصفّحٍ وطباعةُ تقريرٍ فيه منحنيات أطولُ من الحدّ الافتراضي على تقريرٍ كبير. */
 export const maxDuration = 120;
 
+  /*
+   * ‏**وسمُ أدوات المراجعة الآلية.** سبعةُ صفوف «تصدير PDF» ظهرت في «آخر الأنشطة» على
+   * ‏لوحة المالك خلال ساعتين — كلُّها من سكربتات مراجعتي أنا. وهذا بعينه ما وقع في
+   * ‏سجلّ المسح (`scan-agents`): أداتي تلوّث العدّاد الذي بنيتُه.
+   *
+   * ‏والصفُّ **يُكتب كاملًا** — التدقيق لا يُنقَص — لكنّه يُوسَم في `after` فيُستثنى من
+   * ‏موجز اللوحة وحدَه. وصفحةُ التدقيق تعرضه كما هو.
+   */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getEmployeeContext();
@@ -57,6 +66,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     await createAdminClient().from("audit_log").insert({
       actor_id: ctx.employee.id, action: "report_export_pdf", entity_type: "reports", entity_id: id,
       summary: `تصدير PDF — ${report.serial ?? report.title}`,
+      after: isLabTooling(req.headers.get("user-agent")) ? { tooling: true } : null,
     });
   } catch { /* ignore */ }
 

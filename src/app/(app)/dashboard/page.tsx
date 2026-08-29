@@ -61,7 +61,14 @@ export default async function DashboardPage() {
     supabase.from("tests").select("test_key").is("deleted_at", null),
     supabase.from("service_requests").select("created_at").gte("created_at", chartsStart),
     supabase.from("reports").select("created_at").is("deleted_at", null).gte("created_at", chartsStart),
-    supabase.from("audit_log").select("id, actor_id, action, entity_type, entity_id, summary, created_at").order("created_at", { ascending: false }).limit(8),
+    /*
+     * ‏«آخر الأنشطة» موجزٌ تشغيليّ لصاحب المختبر، لا سجلُّ التدقيق. فتُستثنى منه صفوفُ
+     * ‏أدوات المراجعة الآلية (`after->>tooling`) — سبعةُ صفوف «تصدير PDF» من سكربتاتي
+     * ‏غطّت الموجزَ كلَّه في ساعتين. والصفوفُ باقيةٌ كاملةً في `/audit`.
+     */
+    supabase.from("audit_log").select("id, actor_id, action, entity_type, entity_id, summary, created_at")
+      .or("after.is.null,after->>tooling.neq.true")
+      .order("created_at", { ascending: false }).limit(8),
   ]);
 
   /*
