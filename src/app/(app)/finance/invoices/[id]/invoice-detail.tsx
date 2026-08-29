@@ -141,6 +141,19 @@ export function InvoiceDetail({
               <Field label="تاريخ الإصدار" value={formatDate(invoice.issue_date)} />
               <Field label="تاريخ التوريد" value={formatDate(invoice.supply_date)} />
               <Field label="تاريخ الاستحقاق" value={formatDate(invoice.due_date)} />
+              {/*
+                ‏**الملاحظات لم تكن تُعرض قطّ.** كانت تُقرأ من القاعدة وتُمرَّر إلى حوار
+                ‏التعديل وحده — فالمحاسبُ يكتبها عند الإنشاء ثمّ لا يراها إلا بفتح
+                ‏«تعديل»، وهو زرٌّ لا يظهر إلا على مسودّةٍ نقيّة. وانكشف حين وعد حوارُ
+                ‏الإلغاء بأنّ السبب «يُحفظ في ملاحظاتها»: مُشِيَت الرحلةُ فإذا السببُ
+                ‏محفوظٌ ولا يُرى. ووعدٌ لا يُرى كوعدٍ لم يقع.
+              */}
+              {invoice.notes?.trim() && (
+                <div className="col-span-2 sm:col-span-3">
+                  <p className="text-xs text-muted-foreground">ملاحظات</p>
+                  <p className="whitespace-pre-line text-sm text-navy">{invoice.notes.trim()}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 
