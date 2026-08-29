@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, AlertTriangle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/observability/log";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,33 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     supabase.from("projects").select("id, name_ar, code, client_id").is("deleted_at", null).order("name_ar"),
     supabase.from("employees").select("id, full_name").eq("is_active", true).order("full_name"),
   ]);
+  /*
+   * ‏**حالةٌ تناقض ما تحتها.** «مكتمل» على طلبٍ فيه اختباراتٌ لم تُعتمد بعد. وقيسَ على
+   * ‏الإنتاج: **الطلبان المكتملان كلاهما** كذلك — أي أنّها ليست واقعةً شاذّة بل غيابُ
+   * ‏رابطٍ بين الحالة وما تحتها. والحالة تُغيَّر من **هذه القائمة** لا من صفحة الطلب،
+   * ‏فالقولُ يكون هنا حيث يقع الفعل.
+   *
+   * ‏ولا يُمنع الفعل: مختبرٌ قد يُغلق طلبًا بحقٍّ (اختبارٌ أُلغي، عيّنةٌ تلفت). هذا هو
+   * ‏حكمُ `certificatePartyGapReason` نفسُه: يُقال حيث يُصلَح، ولا يُرفع إلى مانع.
+   *
+   * ‏واستعلامٌ **واحد** لكلّ الصفحة لا واحدٌ لكلّ صفّ. وإن أخفق: لا تُرسَم العلامة،
+   * ‏ويُسجَّل الخطأ — لأنّ غيابَ التحذير يُقرأ «كلُّ شيءٍ تمام»، وصمتٌ عن إخفاقٍ يصير
+   * ‏ادّعاءً. وصفحةُ الطلب نفسُها تحسبها من مصدرها فلا يضيع الخبر.
+   */
+  const pageIds = (requests ?? []).map((r) => r.id);
+  const openTests = new Map<string, number>();
+  if (pageIds.length) {
+    const { data: testRows, error: testErr } = await supabase
+      .from("tests").select("request_id, status").in("request_id", pageIds).is("deleted_at", null);
+    if (testErr) logError("requests.open_tests_failed", { error: testErr });
+    for (const t of testRows ?? []) {
+      if (t.status === "approved" || !t.request_id) continue;
+      openTests.set(t.request_id, (openTests.get(t.request_id) ?? 0) + 1);
+    }
+  }
+  /** ‏حالاتٌ تدّعي الانتهاء — وحدَها تُقارن بما تحتها. */
+  const CLAIMS_DONE = new Set<RequestStatus>(["completed", "delivered"]);
+
   const clients = (clientRows ?? []).map((c) => ({ id: c.id, label: `${c.name_ar} (${c.code})` }));
   const employees = (employeeRows ?? []).map((e) => ({ id: e.id, label: e.full_name }));
   const projects = (projectRows ?? []).map((p) => ({ id: p.id, label: `${p.name_ar} (${p.code})`, client_id: p.client_id }));
@@ -117,7 +145,20 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                   <TableCell className="text-sm">{r.title ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">{r.request_type ?? "—"}</TableCell>
                   <TableCell><Badge tone={PRIORITY_TONE[r.priority]}>{REQUEST_PRIORITY_AR[r.priority]}</Badge></TableCell>
-                  <TableCell><Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge></TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge>
+                      {CLAIMS_DONE.has(r.status) && (openTests.get(r.id) ?? 0) > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"
+                          title={`${openTests.get(r.id)} اختبارًا لم يُعتمد بعد`}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                          <span className="sr-only sm:not-sr-only">{openTests.get(r.id)} بلا اعتماد</span>
+                        </span>
+                      )}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{formatDate(r.due_date)}</TableCell>
                   <TableCell>
                     <RequestRowActions request={r} clients={clients} projects={projects} employees={employees} canEdit={canEdit} canDelete={canDelete} />
