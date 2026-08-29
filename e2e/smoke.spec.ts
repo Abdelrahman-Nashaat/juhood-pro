@@ -319,6 +319,64 @@ test.describe("لوحة التحكّم — رقمٌ أو «—»، ولا صفر
   });
 });
 
+/*
+ * ‏**سقفٌ صامت في الجرس — والإشعارُ الذي لا يُرى لم يقع.**
+ *
+ * ‏كان الجرس يقرأ اثني عشر إشعارًا ويعرض عدّادًا بالكلّ. فمن عنده ٥٤ يرى اثني عشر
+ * ‏**ولا سبيل إلى البقيّة**: لا «عرض الكل» ولا سطرَ يقول إنّ هناك بقيّة. وهي القاعدة
+ * ‏المكتوبة في `SEARCH_ID_CAP`: حين يُبلَغ السقف يُقال.
+ *
+ * ‏وكان `error` مُهمَلًا كذلك، فعطلُ قراءةٍ يُقرَأ «لا إشعارات» — نفسُ عيب لوحة التحكّم.
+ */
+test.describe("الإشعارات — لا سقفَ صامت", () => {
+  test("الجرس يقول كم لم يعرض، والصفحة تعرضها كلَّها", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/dashboard");
+
+    await page.getByRole("button", { name: /الإشعارات/ }).click();
+    const menu = page.locator('[role="menu"]').first();
+    await expect(menu).toBeVisible();
+    const menuText = await menu.innerText();
+    // ‏عطلُ القراءة يُقال ولا يُقرَأ «لا إشعارات» — وجودُه هنا عطلٌ حقيقيّ.
+    expect(menuText, "الجرس يُعلن تعذّر القراءة").not.toContain("تعذّرت قراءة الإشعارات");
+
+    if (menuText.includes("لا إشعارات.")) {
+      test.skip(true, "لا إشعارات في هذه البيئة — لا سقفَ يُقاس");
+      return;
+    }
+
+    // ‏الذيل يقول العدد الكلّيّ، ويفتح الصفحة.
+    const all = menu.getByRole("link", { name: /عرض (الكل|كل الإشعارات)/ });
+    await expect(all, "لا بابَ من الجرس إلى بقيّة الإشعارات").toBeVisible();
+    const label = await all.innerText();
+    await all.click();
+    await expect(page).toHaveURL(/\/notifications$/);
+    /*
+     * ‏إعادةُ تحميلٍ بعد التنقّل من داخل قائمةٍ منسدلة: Radix يضع `aria-hidden` على
+     * ‏بقيّة الصفحة ما دامت القائمة مفتوحة، والقائمةُ تبقى مركَّبةً بعد التوجيه —
+     * ‏فكلُّ استعلامٍ بالدور (`getByRole`) لا يجد شيئًا، والصفحةُ سليمةٌ تمامًا.
+     * ‏وقعتُ فيها هنا: «العنوان غير موجود» على صفحةٍ عنوانُها ظاهرٌ في لقطتها.
+     */
+    await page.reload();
+
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { level: 1 }).first()).toContainText("الإشعارات");
+    await expect(main.getByText("تعذّرت قراءة الإشعارات"), "صفحة الإشعارات تُعلن عطلًا").toHaveCount(0);
+
+    /*
+     * ‏وإن كان الكلّ أكثر ممّا يعرضه الجرس، فالصفحةُ تعرض أكثر منه فعلًا — لا أن
+     * ‏تكرّر السقفَ نفسه في مكانٍ آخر. والعددُ يُقرأ من نصّ الذيل الذي أعلنه الجرس.
+     */
+    const m = label.match(/عرض الكل \((\d+)\)/);
+    if (m) {
+      const total = Number(m[1]);
+      expect(total, "الذيل يعلن عددًا غير موجب").toBeGreaterThan(0);
+      const shown = await main.locator("li").count();
+      expect(shown, `الصفحة تعرض ${shown} من ${total} — سقفٌ آخر`).toBeGreaterThan(12);
+    }
+  });
+});
+
 test.describe("صلاحيات الأدوار", () => {
   test("المحاسب يفتح الفوترة", async ({ page }) => {
     await loginAs(page, "محاسب");

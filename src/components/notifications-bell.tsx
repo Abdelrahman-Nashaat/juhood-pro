@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -29,22 +30,46 @@ function timeAgoAr(iso: string): string {
   return rtf.format(-Math.round(h / 24), "day");
 }
 
+/** ‏أحدثُ ما يُعرض في الجرس. وما زاد يُقال عدده ويُفتح في `/notifications`. */
+const LIST_LIMIT = 12;
+
 /** In-app notifications bell (spec §4) — Supabase Realtime + RLS-scoped reads. */
 export function NotificationsBell({ employeeId }: { employeeId: string }) {
   const router = useRouter();
   const [items, setItems] = React.useState<Notif[]>([]);
   const [unread, setUnread] = React.useState(0);
+  const [total, setTotal] = React.useState(0);
+  const [failed, setFailed] = React.useState(false);
   const supabaseRef = React.useRef(createClient());
 
+  /*
+   * ‏**عيبان أُصلحا هنا، وكلاهما من عائلةٍ واحدة: الصمت.**
+   *
+   * ‏١. **سقفٌ صامت.** كانت القائمة تقرأ اثني عشر والعدّاد يقول الكلّ. فعلى بيئةٍ فيها
+   *    ‏٥٢ غير مقروء يرى صاحبُها اثني عشر **ولا سبيل إلى البقيّة**: لا «عرض الكل»، ولا
+   *    ‏سطرَ يقول إنّ هناك بقيّة. وإشعارٌ لا يراه صاحبُه لم يقع. والقاعدة المكتوبة في
+   *    `SEARCH_ID_CAP`: **حين يُبلَغ السقف يُقال** — والآن يُقال ومعه بابٌ إلى الكلّ.
+   *
+   * ‏٢. **خطأُ قراءةٍ مبتلَع.** كان `{ data }` يُقرأ و`error` يُهمَل، فيصير عطلُ شبكةٍ أو
+   *    ‏منعٌ بـRLS **«لا إشعارات»** — جوابًا واثقًا يُنهي السؤال. وهو عينُ ما وقع في
+   *    ‏لوحة التحكّم. الآن يُقال «تعذّرت القراءة» ويبقى السؤال مفتوحًا.
+   */
   const refresh = React.useCallback(async () => {
     const supabase = supabaseRef.current;
-    const [{ data }, { count }] = await Promise.all([
+    const [list, unreadRes, totalRes] = await Promise.all([
       supabase.from("notifications").select("id, kind, title, body, href, read_at, created_at")
-        .order("created_at", { ascending: false }).limit(12),
+        .order("created_at", { ascending: false }).limit(LIST_LIMIT),
       supabase.from("notifications").select("*", { count: "exact", head: true }).is("read_at", null),
+      supabase.from("notifications").select("*", { count: "exact", head: true }),
     ]);
-    setItems((data as Notif[]) ?? []);
-    setUnread(count ?? 0);
+    if (list.error || unreadRes.error || totalRes.error) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
+    setItems((list.data as Notif[]) ?? []);
+    setUnread(unreadRes.count ?? 0);
+    setTotal(totalRes.count ?? 0);
   }, []);
 
   React.useEffect(() => {
@@ -94,7 +119,12 @@ export function NotificationsBell({ employeeId }: { employeeId: string }) {
           )}
         </div>
         <ul className="max-h-96 overflow-y-auto">
-          {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">لا إشعارات.</li>}
+          {failed && (
+            <li className="px-3 py-6 text-center text-sm text-red-800">
+              تعذّرت قراءة الإشعارات — أعد فتح القائمة.
+            </li>
+          )}
+          {!failed && items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">لا إشعارات.</li>}
           {items.map((n) => (
             <li key={n.id}>
               <button
@@ -108,6 +138,15 @@ export function NotificationsBell({ employeeId }: { employeeId: string }) {
             </li>
           ))}
         </ul>
+        {!failed && total > 0 && (
+          <div className="border-t border-border px-3 py-2 text-center">
+            <Link href="/notifications" className="text-xs font-medium text-gold-600 hover:underline">
+              {total > items.length
+                ? `عرض الكل (${total}) — الجرس يعرض أحدث ${items.length}`
+                : "عرض كل الإشعارات"}
+            </Link>
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
