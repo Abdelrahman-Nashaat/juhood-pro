@@ -119,7 +119,13 @@ export function InvoiceDetail({
           )}
           {canManage && isPureDraft && <DeleteButton invoiceId={invoice.id} clientId={invoice.client_id} />}
           {/* ‏مسودّةٌ نقيّة تُحذف؛ وما بعدها **يُلغى** — والحالتان كانتا بلا زرٍّ للثانية. */}
-          {canManage && !isPureDraft && invoice.status !== "cancelled" && <CancelInvoiceButton invoiceId={invoice.id} />}
+          {/*
+            ‏و`zatca_icv == null` شرطٌ صحيحٌ هنا لا نسخةٌ من العطب الذي أزلناه: فاتورةٌ
+            ‏صادرةٌ لدى الهيئة **لا تُلغى** — تُصحَّح بإشعارٍ دائن. والزكاةُ مُطفأةٌ اليوم
+            ‏فالشرط لا يمنع شيئًا، ويصير حارسًا يوم تُشغَّل. والفرق أنّ المشروط هنا قيدٌ
+            ‏تفرضه الزكاة نفسُها، لا ميزةٌ عاملةٌ عُلِّقت عليها.
+          */}
+          {canManage && !isPureDraft && invoice.status !== "cancelled" && invoice.zatca_icv == null && <CancelInvoiceButton invoiceId={invoice.id} />}
         </div>
       </div>
 

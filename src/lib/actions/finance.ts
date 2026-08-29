@@ -397,10 +397,13 @@ export async function cancelInvoiceAction(id: string, reason: string): Promise<A
 
   const supabase = await createClient();
   const { data: current, error: readErr } = await supabase
-    .from("invoices").select("status, notes").eq("id", id).is("deleted_at", null).maybeSingle();
+    .from("invoices").select("status, notes, zatca_icv").eq("id", id).is("deleted_at", null).maybeSingle();
   if (readErr) return { ok: false, error: arDbError(readErr) };
   if (!current) return { ok: false, error: "الفاتورة غير موجودة." };
   if (current.status === "cancelled") return { ok: false, error: "الفاتورة ملغاة أصلًا." };
+  // ‏وفاتورةٌ صادرةٌ لدى الهيئة لا تُلغى — تُصحَّح بإشعارٍ دائن. (لا أثر له اليوم: الزكاة مُطفأة.)
+  if (current.zatca_icv != null)
+    return { ok: false, error: "الفاتورة صادرة لدى هيئة الزكاة — لا تُلغى، وتُصحَّح بإشعارٍ دائن." };
 
   const notes = [current.notes?.trim(), `سبب الإلغاء: ${why}`].filter(Boolean).join("\n");
   const { error } = await supabase.from("invoices").update({ status: "cancelled", notes }).eq("id", id);
