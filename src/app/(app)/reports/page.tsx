@@ -58,7 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <div>
       <PageHeader
         title="التقارير ودراسات التربة"
-        description="محرّك التقارير (A4): تقارير الاختبارات المفردة ودراسات التربة المُجمَّعة، مع أرشيف ومرفقات وتصدير PDF/Word/Excel."
+        description="محرّك التقارير (A4): تقارير الاختبارات المفردة ودراسات التربة المُجمَّعة، مع أرشيف ومرفقات وتصدير Word/Excel وطباعة A4 (حفظ PDF من نافذة الطباعة)."
       />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
