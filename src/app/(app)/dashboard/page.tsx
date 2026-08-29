@@ -47,7 +47,11 @@ export default async function DashboardPage() {
    * ‏العيب الذي أُصلح نصفُه الآخر في القاعدة (هجرة `0034`) — والنصفان يُقاسان معًا.
    */
   const monthStart = riyadhMonthStartIso(0);
-  const chartsStart = `${riyadhMonthStartIso(MONTHS_BACK - 1)}T00:00:00Z`;
+  // ‏`+03:00` لا `Z`: `riyadhMonthStartIso` يُعيد **يومًا بتقويم الرياض**، وإلحاقُ `Z`
+  // ‏يجعله الثالثة فجرًا بالرياض — فتسقط أوّلُ ثلاث ساعاتٍ من أقدم شهرٍ في النافذة،
+  // ‏بينما `riyadhMonthKey` يُوزّع ما وصل بتقويم الرياض: **حدُّ الجلب يخالف حدَّ التوزيع**
+  // ‏بمقدار الإزاحة نفسِها التي أُزيلت. (و`monthStart` سليم: `received_date` عمودُ `date`.)
+  const chartsStart = `${riyadhMonthStartIso(MONTHS_BACK - 1)}T00:00:00+03:00`;
 
   const [activeReq, clientsCount, monthReq, recent, testRows, reqDates, repDates, auditRes] = await Promise.all([
     supabase.from("service_requests").select("*", { count: "exact", head: true }).in("status", ["new", "in_progress", "under_review"]),

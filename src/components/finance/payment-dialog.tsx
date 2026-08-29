@@ -31,6 +31,12 @@ export function PaymentDialog({
   const setOpen = (v: boolean) => (controlled ? onOpenChange?.(v) : setOpenState(v));
   const [pending, start] = React.useTransition();
   const [invoiceId, setInvoiceId] = React.useState(defaultInvoiceId ?? (invoices.length === 1 ? invoices[0].id : ""));
+  /*
+   * ‏`useId` لا معرّفٌ حرفيّ: هذا الحوار يُصَيّر **مرّةً لكلّ صفّ فاتورة** في
+   * ‏تبويب العميل، فمعرّفٌ ثابت يتكرّر في الصفحة ويربط التسمية بأوّل حقل وجده.
+   * ‏وهو نفسُ ما يفعله `NumField` في بقيّة النماذج.
+   */
+  const uid = React.useId();
   const [amount, setAmount] = React.useState("");
   const [method, setMethod] = React.useState<PaymentMethod>("bank_transfer");
   const [reference, setReference] = React.useState("");
@@ -75,8 +81,8 @@ export function PaymentDialog({
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pay-amount">المبلغ (ر.س)</Label>
-            <Input id="pay-amount" type="number" min="0" step="0.01" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Label htmlFor={`${uid}-amount`}>المبلغ (ر.س)</Label>
+            <Input id={`${uid}-amount`} type="number" min="0" step="0.01" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>طريقة الدفع</Label>
@@ -90,8 +96,8 @@ export function PaymentDialog({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pay-reference">مرجع / رقم العملية (اختياري)</Label>
-            <Input id="pay-reference" dir="ltr" value={reference} onChange={(e) => setReference(e.target.value)} />
+            <Label htmlFor={`${uid}-reference`}>مرجع / رقم العملية (اختياري)</Label>
+            <Input id={`${uid}-reference`} dir="ltr" value={reference} onChange={(e) => setReference(e.target.value)} />
           </div>
         </div>
         <DialogFooter>

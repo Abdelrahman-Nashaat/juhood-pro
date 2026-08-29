@@ -9,6 +9,7 @@ import { getEmployeeContext } from "@/lib/auth/permissions";
 import { notify, roleRecipients } from "@/lib/notify";
 import { reportError } from "@/lib/observability/report";
 import { formatSAR } from "@/lib/utils";
+import { paymentBlockedReasonAr } from "@/lib/finance/payment-eligibility";
 import type { ActionResult } from "./clients";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -279,6 +280,23 @@ export async function recordPaymentAction(input: PaymentInput): Promise<ActionRe
   const p = parsed.data;
 
   const supabase = await createClient();
+
+  /*
+   * ‏**حالةُ الفاتورة تُقرأ قبل الكتابة.** لم يكن هنا شرطٌ إطلاقًا: الحمايةُ الوحيدة
+   * ‏كانت زرًّا مخفيًّا في صفحة الفاتورة (وشرطُه كان الزكاة، وهي خارج النطاق فلم يظهر
+   * ‏الزرّ أصلًا)، **وتبويبُ العميل يتيح الإجراء بلا شرط**. فدفعةٌ على فاتورةٍ ملغاة
+   * ‏كانت تمرّ. والقاعدةُ نفسُها يقرأها زرُّ الواجهة — نسخةٌ واحدة في
+   * `lib/finance/payment-eligibility`.
+   */
+  if (p.invoice_id) {
+    const { data: inv, error: invErr } = await supabase
+      .from("invoices").select("status").eq("id", p.invoice_id).is("deleted_at", null).maybeSingle();
+    // ‏تعذّرُ القراءة ليس إذنًا: لا تُكتب حركةُ مالٍ على حالةٍ لا نعرفها.
+    if (invErr) return { ok: false, error: arDbError(invErr) };
+    const blocked = paymentBlockedReasonAr(inv?.status ?? null);
+    if (blocked) return { ok: false, error: blocked };
+  }
+
   const { error } = await supabase.from("payments").insert({
     client_id: p.client_id,
     invoice_id: p.invoice_id || null,
@@ -316,6 +334,14 @@ export async function createInstallmentsAction(
     return { ok: false, error: "عدد الأقساط يجب أن يكون بين 1 و 60." };
 
   const supabase = await createClient();
+
+  // ‏وخطّةُ أقساطٍ على فاتورةٍ ملغاة مثلُ الدفعة عليها — نفسُ الحكم، نفسُ المصدر.
+  const { data: inv, error: invErr } = await supabase
+    .from("invoices").select("status").eq("id", invoiceId).is("deleted_at", null).maybeSingle();
+  if (invErr) return { ok: false, error: arDbError(invErr) };
+  const blockedInst = paymentBlockedReasonAr(inv?.status ?? null);
+  if (blockedInst) return { ok: false, error: blockedInst };
+
   const { error } = await supabase.rpc("gen_installments", {
     p_invoice: invoiceId,
     p_count: count,

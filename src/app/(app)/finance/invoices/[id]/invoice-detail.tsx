@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableEmpty } from "@/components/ui/table";
 import { PaymentDialog } from "@/components/finance/payment-dialog";
+import { canRecordPaymentOn } from "@/lib/finance/payment-eligibility";
 import { InstallmentsDialog } from "@/components/finance/installments-dialog";
 import { InvoiceFormDialog } from "@/components/finance/invoice-form-dialog";
 import { formatSAR, formatDate } from "@/lib/utils";
@@ -69,9 +70,11 @@ export function InvoiceDetail({
    * ‏والمسار الآخر (تبويبُ العميل) يتيحهما بلا شرط أصلًا — فكان المنع في
    * ‏موضعٍ والإتاحة في آخر: نسختان من الإجراء نفسه اختلفتا.
    *
-   * ‏والشرط الصحيح: **فاتورةٌ غير ملغاة** — والخادم يحرس البقيّة.
+   * ‏والشرط الصحيح: **فاتورةٌ غير ملغاة** — من `canRecordPaymentOn`، وهي **الدالّة نفسُها**
+   * ‏التي يقرأها `recordPaymentAction` و`createInstallmentsAction` قبل الكتابة. ولم
+   * ‏يكن في الخادم شرطٌ أصلًا — فرفعُ الشرط الخطأ كشف أنّ الصحيح مفقود.
    */
-  const canTakePayment = canManage && invoice.status !== "cancelled";
+  const canTakePayment = canManage && canRecordPaymentOn(invoice.status);
   const zatcaStatus = invoice.zatca_status ?? "not_submitted";
   const clientName = client.name_ar || client.name_en || "—";
 
