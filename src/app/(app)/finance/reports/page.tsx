@@ -36,7 +36,7 @@ export default async function FinanceReportsPage({
 
   const rows = invoices ?? [];
   const vatDocs: VatDoc[] = rows.map((i) => ({
-    issue_date: i.issue_date, note_type: i.note_type, zatca_status: i.zatca_status,
+    issue_date: i.issue_date, status: i.status, note_type: i.note_type, zatca_status: i.zatca_status,
     subtotal: Number(i.subtotal), vat_amount: Number(i.vat_amount),
   }));
   const agingDocs: AgingDoc[] = rows.map((i) => {

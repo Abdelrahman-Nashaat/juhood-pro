@@ -72,7 +72,7 @@ describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة",
     // ── ٢. الرقم التسلسليّ بشكله المعلن ──
     const link = page.locator(`a[href="${invoiceHref}"]`).first();
     const number = (await link.innerText()).trim();
-    expect(number, `رقم الفاتورة «${number}» لا يطابق INV-YYYY-NNNNN`).toMatch(/^INV-d{4}-d+$/);
+    expect(number, `رقم الفاتورة «${number}» لا يطابق INV-YYYY-NNNNN`).toMatch(/^INV-\d{4}-\d+$/);
 
     // ── ٣. الورقة المطبوعة: رمزٌ حاضر، ولا رمزَ زكاةٍ بجانبه ──
     await page.goto(`${invoiceHref}/print`);

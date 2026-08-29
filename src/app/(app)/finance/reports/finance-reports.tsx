@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileSpreadsheet, Landmark, CalendarClock, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, FileSpreadsheet, Landmark, CalendarClock, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -113,6 +113,22 @@ export function FinanceReports({
             </TableBody>
           </Table>
 
+          {/*
+            ‏**الصفرُ الصامت لا يُفرَّق عن الصفر الصحيح.** الإقرار يحتسب الوثائق المقبولة
+            ‏لدى الهيئة وحدها، والزكاة **خارج نطاق التشغيل بأمر المالك** ⇒ كلُّ فاتورةٍ
+            ‏تبقى «غير مُرسلة» فيطبع الجدولُ أصفارًا فوق فواتيرَ صادرةٍ فعلًا. فما استُبعد
+            ‏يُقال بعدده وبضريبته، ليعرف المحاسبُ أنّ الصفر ليس «لا مبيعات».
+          */}
+          {vat.excludedCount > 0 && (
+            <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                استُبعدت <b>{vat.excludedCount}</b> وثيقة صادرة في هذه الفترة بضريبة
+                {" "}<b>{formatSAR(vat.excludedVat)}</b> لأنها غير معتمَدة لدى هيئة الزكاة —
+                والربط مع الهيئة خارج نطاق التشغيل حاليًا. فالأرقام أعلاه لا تمثّل مبيعات الفترة.
+              </span>
+            </p>
+          )}
           <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
             ملخص استرشادي لإعداد الإقرار عبر بوابة «فاتورة». يشمل الفواتير والإشعارات المعتمدة لدى الهيئة فقط (مُصفّاة/مُبلَّغة)
             حسب تاريخ الإصدار داخل الفترة، بافتراض النسبة الأساسية 15% لكل البنود. الإقرار الرسمي يُقدَّم عبر بوابة الهيئة.

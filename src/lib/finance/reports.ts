@@ -1,3 +1,5 @@
+import { isCollectable } from "./receivables";
+
 // Financial reporting aids for the accountant (Phase 6 M6) — pure, deterministic, unit-tested.
 //
 // Two reports, both derived ONLY from data already on `invoices`:
@@ -31,6 +33,7 @@ export function daysBetween(a: string, b: string): number {
 export type VatDoc = {
   issue_date: string | null;
   note_type: string | null; // null (invoice) | 'credit' | 'debit'
+  status: string;
   zatca_status: string | null;
   subtotal: number; // taxable base (net of line discounts)
   vat_amount: number; // output VAT
@@ -47,16 +50,33 @@ export type VatReturnSummary = {
   netVat: number; // salesVat − creditVat  → the net output VAT for the period
   invoiceCount: number; // invoices + debit notes counted
   creditNoteCount: number;
+  /** ‏وثائقُ الفترة التي استُبعدت لأنها ليست مقبولةً لدى الزكاة — تُعرَض تنبيهًا لا تُحتسب. */
+  excludedCount: number;
+  excludedVat: number;
 };
 
 const ACCEPTED = new Set(["cleared", "reported"]);
 
-/** Sum output VAT for ZATCA-accepted documents whose issue_date falls within [from, to] inclusive. */
+/**
+ * Sum output VAT for ZATCA-accepted documents whose issue_date falls within [from, to] inclusive.
+ *
+ * ‏**والمستبعَدُ يُعَدّ ويُقال، ولا يُبتلَع.** الشرطُ `zatca_status ∈ {cleared, reported}` مقصودٌ
+ * ‏ولم يُغيَّر: الإقرارُ وثيقةٌ ضريبيّة، وتغييرُ قاعدة احتسابه دعوًى في القانون لا في الكود،
+ * ‏ولا أعتمد صيغةً بلا مصدرٍ أوّليّ. **لكنّ الصمت ليس حيادًا:** الزكاة خارج النطاق بأمر
+ * ‏المالك، فكلُّ فاتورةٍ تبقى `not_submitted` ⇒ الإقرارُ يطبع **أصفارًا** فوق فواتيرَ
+ * ‏صادرة، والمحاسبُ لا يفرّق بين «لا مبيعات» و«لا شيءَ مرّ عبر الزكاة». فصار يُعيد
+ * `excludedCount` و`excludedVat`: ما استُبعد، ليُعرَض تنبيهًا على الشاشة.
+ */
 export function vatReturnSummary(docs: VatDoc[], from: string, to: string): VatReturnSummary {
   let salesBase = 0, salesVat = 0, creditBase = 0, creditVat = 0, invoiceCount = 0, creditNoteCount = 0;
+  let excludedCount = 0, excludedVat = 0;
   for (const d of docs) {
-    if (!d.issue_date || !ACCEPTED.has(d.zatca_status ?? "")) continue;
-    if (d.issue_date < from || d.issue_date > to) continue;
+    if (!d.issue_date || d.issue_date < from || d.issue_date > to) continue;
+    if (!ACCEPTED.has(d.zatca_status ?? "")) {
+      // ‏داخل الفترة وليس وثيقةً مقبولةً لدى الزكاة — يُعَدّ ليُقال، لا ليُحتسب.
+      if (d.status !== "cancelled" && d.status !== "draft") { excludedCount += 1; excludedVat += round2(d.vat_amount); }
+      continue;
+    }
     const base = round2(d.subtotal), vat = round2(d.vat_amount);
     if (d.note_type === "credit") {
       creditBase += base; creditVat += vat; creditNoteCount += 1;
@@ -70,7 +90,7 @@ export function vatReturnSummary(docs: VatDoc[], from: string, to: string): VatR
     salesBase: round2(salesBase), salesVat: round2(salesVat),
     creditBase: round2(creditBase), creditVat: round2(creditVat),
     netBase: round2(salesBase - creditBase), netVat: round2(salesVat - creditVat),
-    invoiceCount, creditNoteCount,
+    invoiceCount, creditNoteCount, excludedCount, excludedVat: round2(excludedVat),
   };
 }
 
@@ -110,8 +130,14 @@ export function agingBucket(daysOverdue: number): AgingBucket {
 }
 
 /**
- * Age every OPEN receivable (ZATCA-accepted, outstanding > 0) as of `asOf` ('YYYY-MM-DD').
+ * Age every OPEN receivable (outstanding > 0) as of `asOf` ('YYYY-MM-DD').
  * A missing due_date is treated as not-yet-due (current) — we never fabricate an overdue age.
+ *
+ * ‏**والاستحقاقُ من حالة الفاتورة لا من حالتها لدى الزكاة** — `isCollectable` نفسُها التي
+ * ‏تقرؤها لوحةُ التحكّم و`/finance`. كان الشرطُ هنا `zatca_status ∈ {cleared, reported}`،
+ * ‏والزكاةُ خارج النطاق بأمر المالك فكلُّ فاتورةٍ تبقى `not_submitted` ⇒ **جدولُ الأعمار
+ * ‏كان يكاد يكون فارغًا دائمًا** — وهو الجدول الذي يُقرأ لمعرفة مَن يتأخّر في السداد.
+ * ‏ولو أُصلحت المؤشّراتُ وحدها لاختلفت الشاشتان: ١٠٠٦٢٫٥٠ في `/finance` و٨٦٢٫٥٠ هنا.
  */
 export function receivablesAging(docs: AgingDoc[], asOf: string): AgingReport {
   const totals = Object.fromEntries(AGING_BUCKETS.map((b) => [b, { count: 0, amount: 0 }])) as AgingReport["totals"];
@@ -119,7 +145,7 @@ export function receivablesAging(docs: AgingDoc[], asOf: string): AgingReport {
   let totalOutstanding = 0;
 
   for (const d of docs) {
-    if (!ACCEPTED.has(d.zatca_status ?? "")) continue;
+    if (!isCollectable(d)) continue;
     const outstanding = round2(d.total - d.paid_amount);
     if (outstanding <= 0) continue; // fully paid or credit → not a receivable
     const daysOverdue = d.due_date ? Math.max(0, daysBetween(d.due_date, asOf)) : 0;

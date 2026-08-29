@@ -30,15 +30,26 @@ describe("agingBucket", () => {
 
 describe("vatReturnSummary", () => {
   const docs: VatDoc[] = [
-    { issue_date: "2026-04-15", note_type: null, zatca_status: "cleared", subtotal: 1000, vat_amount: 150 },
-    { issue_date: "2026-05-20", note_type: null, zatca_status: "reported", subtotal: 2000, vat_amount: 300 },
-    { issue_date: "2026-06-01", note_type: "credit", zatca_status: "cleared", subtotal: 500, vat_amount: 75 },
-    { issue_date: "2026-06-10", note_type: "debit", zatca_status: "cleared", subtotal: 200, vat_amount: 30 },
-    { issue_date: "2026-07-01", note_type: null, zatca_status: "cleared", subtotal: 999, vat_amount: 149.85 }, // out of period
-    { issue_date: "2026-05-01", note_type: null, zatca_status: null, subtotal: 400, vat_amount: 60 }, // draft — excluded
-    { issue_date: "2026-05-02", note_type: null, zatca_status: "rejected", subtotal: 400, vat_amount: 60 }, // rejected — excluded
+    { issue_date: "2026-04-15", status: "issued", note_type: null, zatca_status: "cleared", subtotal: 1000, vat_amount: 150 },
+    { issue_date: "2026-05-20", status: "issued", note_type: null, zatca_status: "reported", subtotal: 2000, vat_amount: 300 },
+    { issue_date: "2026-06-01", status: "issued", note_type: "credit", zatca_status: "cleared", subtotal: 500, vat_amount: 75 },
+    { issue_date: "2026-06-10", status: "issued", note_type: "debit", zatca_status: "cleared", subtotal: 200, vat_amount: 30 },
+    { issue_date: "2026-07-01", status: "issued", note_type: null, zatca_status: "cleared", subtotal: 999, vat_amount: 149.85 }, // out of period
+    { issue_date: "2026-05-01", status: "draft", note_type: null, zatca_status: null, subtotal: 400, vat_amount: 60 }, // draft — excluded
+    { issue_date: "2026-05-02", status: "issued", note_type: null, zatca_status: "rejected", subtotal: 400, vat_amount: 60 }, // rejected — excluded
   ];
   const s = vatReturnSummary(docs, "2026-04-01", "2026-06-30");
+
+  /*
+   * ‏المستبعَدُ يُعَدّ ولا يُبتلَع: الزكاة خارج النطاق بأمر المالك، فكلُّ فاتورةٍ تبقى
+   * `not_submitted` ‏والإقرارُ يطبع أصفارًا فوق فواتيرَ صادرة. والعدُّ هو ما يجعل
+   * ‏الشاشةَ تفرّق بين «لا مبيعات» و«لا شيءَ مرّ عبر الزكاة».
+   */
+  it("‏يعُدّ ما استبعده — الصفرُ الصامت لا يُفرَّق عن الصفر الصحيح", () => {
+    // ‏المرفوضة وحدها: المسودّة لا تُعَدّ لأنها ليست وثيقةً بعد.
+    expect(s.excludedCount).toBe(1);
+    expect(s.excludedVat).toBe(60);
+  });
 
   it("sums only accepted docs in-period; debit notes add, credit notes reduce", () => {
     expect(s.salesBase).toBe(3200); // 1000 + 2000 + 200 (debit)
