@@ -149,12 +149,23 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                     <span className="inline-flex items-center gap-1.5">
                       <Badge tone={REQUEST_STATUS_TONE[r.status]}>{REQUEST_STATUS_AR[r.status]}</Badge>
                       {CLAIMS_DONE.has(r.status) && (openTests.get(r.id) ?? 0) > 0 && (
+                        /*
+                         * ‏`hidden sm:inline` لا `sr-only`. و`sr-only` هنا **صنعت انزياحًا في
+                         * ‏الصفحة كلِّها**: هي `position:absolute` + `white-space:nowrap`، وأقربُ
+                         * ‏سلفٍ ذي موضع غيرُ موجود في هذا الصفّ، فانفلتت إلى الكتلة الحاوية
+                         * ‏الأولى ومدّت `documentElement` إلى ٥٠٣px على شاشة ٣٩٠ — بينما
+                         * `body.scrollWidth` و`main.scrollWidth` ‏يقولان ٣٩٠ معًا. أمسكها
+                         * ‏مِسبارُ الكنسة في أوّل تشغيلٍ بعد إضافتها، وسمّى الصفحة بعينها.
+                         *
+                         * ‏والاسمُ المتاح لا يضيع على الهاتف: `aria-label` على الغلاف.
+                         */
                         <span
                           className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"
+                          aria-label={`${openTests.get(r.id)} اختبارًا لم يُعتمد بعد`}
                           title={`${openTests.get(r.id)} اختبارًا لم يُعتمد بعد`}
                         >
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-                          <span className="sr-only sm:not-sr-only">{openTests.get(r.id)} بلا اعتماد</span>
+                          <span className="hidden sm:inline" aria-hidden>{openTests.get(r.id)} بلا اعتماد</span>
                         </span>
                       )}
                     </span>
