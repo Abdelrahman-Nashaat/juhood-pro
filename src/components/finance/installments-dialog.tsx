@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatSAR, formatDate } from "@/lib/utils";
+import { formatSAR, formatDate, riyadhTodayIso } from "@/lib/utils";
 import { INSTALLMENT_STATUS_AR, type Invoice, type Installment } from "@/lib/types";
 import { createInstallmentsAction } from "@/lib/actions/finance";
 
@@ -33,7 +33,8 @@ export function InstallmentsDialog({
   function generate() {
     start(async () => {
       const res = await createInstallmentsAction(
-        invoice.id, clientId, Number(count), startDate || new Date().toISOString().slice(0, 10), frequency,
+        // ‏واليومُ الافتراضيّ يومُ الرياض — منه تُشتقّ تواريخُ الأقساط كلّها.
+        invoice.id, clientId, Number(count), startDate || riyadhTodayIso(), frequency,
       );
       if (res.ok) { toast.success("تم إنشاء جدول الأقساط"); router.refresh(); }
       else toast.error(res.error);

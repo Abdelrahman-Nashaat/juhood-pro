@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { riyadhTodayIso } from "@/lib/utils";
 import { notify, roleRecipients } from "@/lib/notify";
 import { logWarn } from "@/lib/observability/log";
 
@@ -20,7 +21,12 @@ export async function GET(req: Request) {
   }
 
   const admin = createAdminClient();
-  const today = new Date().toISOString().slice(0, 10);
+  /*
+   * ‏**يومُ المختبر لا يومُ الخادم.** المهمّة تعمل بساعة UTC، فإن جرت في نافذة
+   * ‏٢١:٠٠–٢٤:٠٠ UTC (٠٠:٠٠–٠٣:٠٠ بالرياض) كان `today` يومَ أمس: طلبٌ يستحقّ اليوم
+   * ‏لا يُنبَّه عليه، وإزالةُ التكرار تقيس نافذةً خاطئة.
+   */
+  const today = riyadhTodayIso();
 
   const { data: due, error } = await admin
     .from("service_requests")

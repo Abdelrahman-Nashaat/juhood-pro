@@ -31,6 +31,31 @@ export function riyadhTodayIso(): string {
 }
 
 /**
+ * ‏شهرُ لحظةٍ ما **بتقويم الرياض** — `YYYY-MM`.
+ *
+ * ‏`created_at.slice(0, 7)` يقصّ الشهرَ من نصٍّ بتوقيت UTC، فطلبٌ سُجّل الساعة ٠١:٠٠
+ * ‏من أوّل الشهر بالرياض (٢٢:٠٠ UTC من آخر الشهر الماضي) يُحتسب **على الشهر الماضي**
+ * ‏في أعمدة لوحة التحكّم. ثلاثُ ساعاتٍ في أوّل كلّ شهر، وهي بالضبط الساعات التي
+ * ‏يُكتب فيها عملُ اليوم الميدانيّ.
+ */
+export function riyadhMonthKey(iso: string | null | undefined): string {
+  const d = toRiyadh(iso ?? "");
+  return d ? d.toISOString().slice(0, 7) : "";
+}
+
+/**
+ * ‏أوّلُ يومٍ في الشهر الذي يسبق شهرَ **اليوم بالرياض** بـ`monthsBack` — `YYYY-MM-DD`.
+ *
+ * ‏و`monthsBack = 0` تعني أوّلَ الشهر الجاري. والمرجعُ `riyadhTodayIso()` لا ساعةُ
+ * ‏الخادم: على Vercel هي UTC، فتقع حدودُ الشهر قبل موعدها بثلاث ساعات.
+ */
+export function riyadhMonthStartIso(monthsBack = 0): string {
+  const [y, m] = riyadhTodayIso().split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 - monthsBack, 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
  * ISO timestamp N hours before now (an absolute instant, so no timezone shift applies).
  * Lives here, like `riyadhTodayIso`, because reading the clock inside a component render is
  * impure — the lint rule that says so is right, and this is the seam that satisfies it.

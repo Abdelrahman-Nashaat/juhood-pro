@@ -14,6 +14,7 @@ import {
   type AccreditationSettings, type ScopeEntry,
 } from "@/lib/company/accreditation";
 import { BUILT_TEST_KEYS } from "@/lib/tests/registry";
+import { riyadhTodayIso } from "@/lib/utils";
 import { TEST_KEY_AR, type CompanySettings, type TestKey } from "@/lib/types";
 import {
   saveAccreditationIdentityAction, saveAccreditedScopeAction,
@@ -90,7 +91,10 @@ export function AccreditationForm({ settings, scope }: { settings: Settings | nu
 
   // ‏الحكم يُحسب لكل الفحوص المبنيّة وبتاريخ اليوم — أي: «لو أصدرتَ اليوم وثيقةً تضمّ
   // ‏كل فحوصك، ماذا كان سيُطبع؟». وهو أوضح سؤالٍ عمليّ يملكه المدير.
-  const today = new Date().toISOString().slice(0, 10);
+  // ‏`riyadhTodayIso` لا `new Date()`: هذا مكوّنٌ عميلٌ، فالساعة ساعةُ الجهاز —
+  // ‏وجهازٌ مضبوطٌ على UTC أو موظّفٌ مسافر يُدخِل تاريخَ يومٍ آخر. وتوحيدُ
+  // ‏المصدر يجعل «اليوم» واحدًا في المتصفّح والخادم والقاعدة.
+  const today = riyadhTodayIso();
   const claim = accreditationClaim(live, liveScope, [...BUILT_TEST_KEYS], today);
   const oneInScope = liveScope[0]?.test_key ?? null;
   const claimOne = oneInScope ? accreditationClaim(live, liveScope, [oneInScope], today) : claim;

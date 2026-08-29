@@ -11,7 +11,7 @@ import {
   Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { ROLE_LABELS_AR, REQUEST_STATUS_AR, REQUEST_STATUS_TONE, TEST_KEY_AR, type TestKey } from "@/lib/types";
-import { formatSAR, formatDate, riyadhTodayIso } from "@/lib/utils";
+import { formatSAR, formatDate, riyadhTodayIso, riyadhMonthKey, riyadhMonthStartIso } from "@/lib/utils";
 import { receivablesKpis } from "@/lib/finance/receivables";
 import { AUDIT_ACTION_AR, AUDIT_ENTITY_AR, auditEntityHref } from "@/lib/audit-labels";
 import { TestTypePie, MonthlyBars } from "./dashboard-charts";
@@ -40,9 +40,14 @@ export default async function DashboardPage() {
   const canAudit = ctx?.can("audit.view") ?? false;
 
   const supabase = await createClient();
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const chartsStart = new Date(now.getFullYear(), now.getMonth() - (MONTHS_BACK - 1), 1).toISOString();
+  /*
+   * ‏**حدودُ الشهر بتقويم الرياض لا بساعة الخادم.** خادمُ Vercel يعمل بـUTC،
+   * ‏فـ`getMonth()` شهرُ UTC: بين ٠٠:٠٠ و٠٣:٠٠ من أوّل الشهر بالرياض يبدأ العدُّ من
+   * ‏أوّل الشهر **الماضي**، ويقع طلبٌ سُجّل ليلًا خارج «طلبات هذا الشهر». وهو نصفُ
+   * ‏العيب الذي أُصلح نصفُه الآخر في القاعدة (هجرة `0034`) — والنصفان يُقاسان معًا.
+   */
+  const monthStart = riyadhMonthStartIso(0);
+  const chartsStart = `${riyadhMonthStartIso(MONTHS_BACK - 1)}T00:00:00Z`;
 
   const [activeReq, clientsCount, monthReq, recent, testRows, reqDates, repDates, auditRes] = await Promise.all([
     supabase.from("service_requests").select("*", { count: "exact", head: true }).in("status", ["new", "in_progress", "under_review"]),
@@ -149,14 +154,21 @@ export default async function DashboardPage() {
   const monthKeys: string[] = [];
   const monthLabels: string[] = [];
   for (let i = MONTHS_BACK - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-    monthLabels.push(new Intl.DateTimeFormat("ar", { month: "short", year: "2-digit" }).format(d));
+    const start = riyadhMonthStartIso(i);          // ‏YYYY-MM-01 بتقويم الرياض
+    monthKeys.push(start.slice(0, 7));
+    // ‏التسميةُ تُبنى من منتصف اليوم لا من منتصف الليل: `YYYY-MM-01` تُقرأ منتصفَ ليلٍ
+    // ‏بـUTC، وأيُّ إزاحةٍ سالبة في التنسيق كانت ستُرجعها إلى الشهر السابق.
+    monthLabels.push(
+      new Intl.DateTimeFormat("ar", { month: "short", year: "2-digit", timeZone: "UTC" })
+        .format(new Date(`${start}T12:00:00Z`)),
+    );
   }
   const bucket = (rows: { created_at: string }[] | null | undefined) => {
     const counts = new Map(monthKeys.map((k) => [k, 0]));
     for (const r of rows ?? []) {
-      const k = (r.created_at ?? "").slice(0, 7);
+      // ‏`slice(0, 7)` يقصّ شهرَ UTC: سجلٌّ أُنشئ ٢٢:٠٠ من آخر الشهر يقع على الشهر
+      // ‏الماضي وهو في الرياض من الشهر التالي — انظر `riyadhMonthKey`.
+      const k = riyadhMonthKey(r.created_at);
       if (counts.has(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
     }
     return monthKeys.map((k) => counts.get(k) ?? 0);

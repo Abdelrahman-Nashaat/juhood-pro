@@ -1,5 +1,7 @@
 "use client";
 
+import { riyadhTodayIso } from "@/lib/utils";
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
@@ -27,7 +29,9 @@ export function CompactionRange({ projectId, from, to }: { projectId: string; fr
 
   /** ‏آخر أسبوعين — الدورة التي تنصّ عليها المواصفة، بنقرة واحدة. */
   const lastFortnight = () => {
-    const end = new Date();
+    // ‏«آخر أسبوعين» تنتهي **اليوم بالرياض**: على جهازٍ مضبوطٍ على UTC كانت تنتهي أمس،
+    // ‏فيسقط عملُ اليوم من تقرير الدكّ بلا أن يظهر شيء.
+    const end = new Date(`${riyadhTodayIso()}T00:00:00Z`);
     const start = new Date(end.getTime() - 13 * 86_400_000);
     const d = (x: Date) => x.toISOString().slice(0, 10);
     setF(d(start)); setT(d(end)); go(d(start), d(end));

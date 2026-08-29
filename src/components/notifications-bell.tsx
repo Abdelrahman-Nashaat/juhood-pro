@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -84,14 +85,31 @@ export function NotificationsBell({ employeeId }: { employeeId: string }) {
     return () => { void supabase.removeChannel(channel); };
   }, [employeeId, refresh]);
 
+  /*
+   * ‏**ولا يُبتلع خطأُ هذا أيضًا.** كتبتُ زرَّ الصفحة يقرأ `error` ويُعلِنه،
+   * ‏وكتبتُ في شرحه أنّ صيغة الجرس تُطلق التحديث ولا تنظر في نتيجته — **ثمّ تركتُ
+   * ‏الجرس كما هو** في الالتزام نفسه. زرّان باسمٍ واحد وسلوكين مختلفين — وهو
+   * `fix-the-measure-not-the-component` ‏بعينه، في الملفّ الذي أصلحتُ جارَه.
+   */
   async function markAllRead() {
-    await supabaseRef.current.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+    const { error } = await supabaseRef.current
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .is("read_at", null);
+    if (error) {
+      toast.error("تعذّر تحديد الإشعارات كمقروءة — أعد المحاولة.");
+      return;
+    }
     void refresh();
   }
 
   async function open(n: Notif) {
     if (!n.read_at) {
-      await supabaseRef.current.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
+      // ‏وفشلُ التأشير لا يمنع الذهاب: الوجهة هي ما يريده المستخدم،
+      // ‏وإنما يُقال له لماذا بقي الإشعار غيرَ مقروء.
+      const { error } = await supabaseRef.current
+        .from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n.id);
+      if (error) toast.error("تعذّر تأشير الإشعار كمقروء.");
       void refresh();
     }
     if (n.href) router.push(n.href);

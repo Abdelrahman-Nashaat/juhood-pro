@@ -1,5 +1,7 @@
 "use client";
 
+import { riyadhTodayIso } from "@/lib/utils";
+
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -80,7 +82,10 @@ export function RequestForm({
     });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  // ‏`riyadhTodayIso` لا `new Date()`: هذا مكوّنٌ عميلٌ، فالساعة ساعةُ الجهاز —
+  // ‏وجهازٌ مضبوطٌ على UTC أو موظّفٌ مسافر يُدخِل تاريخَ يومٍ آخر. وتوحيدُ
+  // ‏المصدر يجعل «اليوم» واحدًا في المتصفّح والخادم والقاعدة.
+  const today = riyadhTodayIso();
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

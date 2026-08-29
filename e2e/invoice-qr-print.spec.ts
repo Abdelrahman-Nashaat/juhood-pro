@@ -64,11 +64,40 @@ describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة",
     await expect(doc.getByAltText("رمز QR المعتمد من هيئة الزكاة")).toHaveCount(0);
     await expect(doc.getByText("تتبّع داخليّ", { exact: false })).toBeVisible();
 
-    // ── ٤. مسحُ الرقم يفتح الفاتورة نفسها ──
+    /*
+     * ‏**وفاتورةٌ لم يُدفع منها شيء لا تحمل سطرَي دفع.** الغيابُ جزءٌ من السلوك لا
+     * ‏صدفةٌ: سطرٌ يقول «المدفوع 0.00» على فاتورةٍ جديدة ضجيجٌ يُقرأ حكمًا.
+     */
+    await expect(doc.getByText("المدفوع / Paid"), "سطرُ الدفع يظهر على فاتورةٍ بلا دفعة").toHaveCount(0);
+    await expect(doc.getByText("المتبقّي / Outstanding")).toHaveCount(0);
+
+    /*
+     * ── ٤. دفعةٌ جزئية ⇒ «بيانات الدفع» على الورقة ──
+     *
+     * ‏سطرُ طلبك في الجدول: «🧾 الفواتير — QR للتحقق من صحة الفاتورة + **بيانات الدفع**».
+     * ‏وكان المدفوعُ والمتبقّي داخل التطبيق للمحاسب وحده، فالعميلُ الذي دفع دفعةً يستلم
+     * ‏ورقةً تقول الإجمالَ وكأنه لم يدفع. والإجماليُّ هنا ١٠٠٠ + ١٥٪ = ١١٥٠.
+     */
+    await page.goto(invoiceHref);
+    await page.getByRole("button", { name: "تسجيل دفعة" }).click();
+    const payDlg = page.getByRole("dialog");
+    await payDlg.getByLabel("المبلغ (ر.س)").fill("460");
+    await payDlg.getByRole("button", { name: "تسجيل" }).click();
+    await expect(payDlg).toBeHidden({ timeout: 60_000 });
+
+    await page.goto(`${invoiceHref}/print`);
+    const paid = page.locator("#invoice");
+    await expect(paid.getByText("المدفوع / Paid"), "الدفعةُ لا تظهر على الورقة").toBeVisible();
+    await expect(paid.getByText("المتبقّي / Outstanding")).toBeVisible();
+    // ‏والرقمان محسوبان لا منقولان: ١١٥٠ − ٤٦٠ = ٦٩٠.
+    await expect(paid.getByText("460.00", { exact: false }).first()).toBeVisible();
+    await expect(paid.getByText("690.00", { exact: false }).first(), "المتبقّي لا يطابق الإجمالي ناقص المدفوع").toBeVisible();
+
+    // ── ٥. مسحُ الرقم يفتح الفاتورة نفسها ──
     await page.goto(`/s/${number}`);
     await expect(page, "مسح رقم الفاتورة لم يفتحها").toHaveURL(new RegExp(`${invoiceHref}$`));
 
-    // ── ٥. الطباعة تُسجَّل — والأثر يُقرأ من سجلّ التدقيق لا من نيّة الزرّ ──
+    // ── ٦. الطباعة تُسجَّل — والأثر يُقرأ من سجلّ التدقيق لا من نيّة الزرّ ──
     await page.goto(`${invoiceHref}/print`);
     /*
      * ‏`window.print()` يحجب الخيط في متصفّحٍ حقيقيّ، فيُعطَّل قبل النقر. والمقيس هنا

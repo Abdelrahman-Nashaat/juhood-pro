@@ -56,6 +56,22 @@ export function InvoiceDetail({
   const canIssue = invoice.zatca_icv == null && invoice.status !== "cancelled";
   // Edit/delete stay restricted to a pristine draft (no ICV, still 'draft' → no payments recorded).
   const isPureDraft = invoice.zatca_icv == null && invoice.status === "draft";
+  /*
+   * ‏**تسجيلُ دفعةٍ وإدارةُ أقساطٍ لا يقفان على الزكاة.**
+   *
+   * ‏كان الزرّان مشروطين بـ`zatca_icv != null` — أي **بإصدار الفاتورة لدى هيئة
+   * ‏الزكاة**. والزكاة **خارج النطاق بأمر المالك**، فالعدّاد لا يُكتب أبدًا
+   * ‏والزرّان **لا يظهران قطّ** في صفحة الفاتورة — وهي الموضع الطبيعيّ لهما.
+   * ‏وتتبّعُ الدفعات وعددُ الأقساط طلبٌ صريحٌ من المالك عبر واتساب.
+   *
+   * ‏والشرط يناقض تصميمَ الملفّ نفسه المكتوب فوقه بسطرين: «مسودّةٌ قبضت
+   * ‏عربونًا تنقلب إلى `partially_paid`» — فالتصميم يتوقّع دفعاتٍ على مسودّة.
+   * ‏والمسار الآخر (تبويبُ العميل) يتيحهما بلا شرط أصلًا — فكان المنع في
+   * ‏موضعٍ والإتاحة في آخر: نسختان من الإجراء نفسه اختلفتا.
+   *
+   * ‏والشرط الصحيح: **فاتورةٌ غير ملغاة** — والخادم يحرس البقيّة.
+   */
+  const canTakePayment = canManage && invoice.status !== "cancelled";
   const zatcaStatus = invoice.zatca_status ?? "not_submitted";
   const clientName = client.name_ar || client.name_en || "—";
 
@@ -157,7 +173,7 @@ export function InvoiceDetail({
           <Card>
             <CardHeader>
               <CardTitle>المدفوعات</CardTitle>
-              {canManage && invoice.zatca_icv != null && (
+              {canTakePayment && (
                 <PaymentDialog clientId={invoice.client_id} invoices={[invoice as unknown as Invoice]} defaultInvoiceId={invoice.id}
                   trigger={<Button variant="gold" size="sm"><Plus className="h-4 w-4" /> تسجيل دفعة</Button>} />
               )}
@@ -209,7 +225,7 @@ export function InvoiceDetail({
             needsBuyer={needsBuyer} canManage={canManage} submissions={submissions}
             items={items} canIssue={canIssue}
           />
-          {canManage && invoice.zatca_icv != null && installments.length === 0 && (
+          {canTakePayment && installments.length === 0 && (
             <ManageInstallmentsCard clientId={invoice.client_id} invoice={invoice as unknown as Invoice} />
           )}
         </div>

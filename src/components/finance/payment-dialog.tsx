@@ -75,8 +75,8 @@ export function PaymentDialog({
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label>المبلغ (ر.س)</Label>
-            <Input type="number" min="0" step="0.01" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Label htmlFor="pay-amount">المبلغ (ر.س)</Label>
+            <Input id="pay-amount" type="number" min="0" step="0.01" dir="ltr" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>طريقة الدفع</Label>
@@ -90,8 +90,8 @@ export function PaymentDialog({
             </Select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label>مرجع / رقم العملية (اختياري)</Label>
-            <Input dir="ltr" value={reference} onChange={(e) => setReference(e.target.value)} />
+            <Label htmlFor="pay-reference">مرجع / رقم العملية (اختياري)</Label>
+            <Input id="pay-reference" dir="ltr" value={reference} onChange={(e) => setReference(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
