@@ -41,6 +41,7 @@ function rest(token, key = ANON) {
     ins: async (t, row) => { const r = await fetch(`${base}/${t}`, { method: "POST", headers: H({ Prefer: "return=representation" }), body: JSON.stringify(row) }); return { status: r.status, body: await r.json().catch(() => null) }; },
     upd: async (t, q, patch) => { const r = await fetch(`${base}/${t}?${q}`, { method: "PATCH", headers: H({ Prefer: "return=representation" }), body: JSON.stringify(patch) }); return { status: r.status, body: await r.json().catch(() => null) }; },
     del: async (t, q) => { const r = await fetch(`${base}/${t}?${q}`, { method: "DELETE", headers: H() }); return { status: r.status }; },
+    rpc: async (fn, a) => { const r = await fetch(`${base}/rpc/${fn}`, { method: "POST", headers: H(), body: JSON.stringify(a || {}) }); return { status: r.status, body: await r.json().catch(() => null) }; },
   };
 }
 /** ‏«مُنِع» = رفضٌ صريح، **أو** مجموعةٌ فارغة. وRLS في SELECT تُخفي ولا تُخطئ. */
@@ -107,13 +108,23 @@ const cancelPaid = await acc.upd("invoices", `id=eq.${inv2Id}`, { status: "cance
 check("لا تُلغى فاتورةٌ عليها دفعات — الشبّاك مُغلقٌ كالباب", denied(cancelPaid),
   `status=${cancelPaid.status} ${JSON.stringify(cancelPaid.body)?.slice(0, 160)}`);
 
+/*
+ * ‏**والمخرجُ الذي تَعِدُ به الرسالة يُمشى، لا يُفترض.** الرسالةُ تقول «احذف الدفعات
+ * ‏أوّلًا» — فإن لم يكن الحذفُ ممكنًا فعلًا، فقد شُحنت فاتورةٌ لا يستطيع المحاسب
+ * ‏إلغاءها أبدًا. والسلسلةُ ثلاثُ حلقات لم تُقَس واحدةٌ منها: `app_soft_delete` يمسّ
+ * `deleted_at` ‏وهو خارج أعمدة `update of` فلا يُطلِق حارسَ الدفعات · ثمّ `payments_after`
+ * ‏تُعيد حساب الحالة · وعندها يرى حارسُ الإلغاء صفرًا من الدفعات الحيّة.
+ */
 const pay2Id = Array.isArray(pay2.body) ? pay2.body[0]?.id : null;
+const softDel = await acc.rpc("app_soft_delete", { p_entity: "payments", p_id: pay2Id });
+check("المحاسب يحذف الدفعة — المخرجُ الذي تَعِد به الرسالة موجود", softDel.status < 300, `status=${softDel.status} ${JSON.stringify(softDel.body)?.slice(0, 140)}`);
+const cancelAfter = await acc.upd("invoices", `id=eq.${inv2Id}`, { status: "cancelled" });
+check("وبعد حذفها تُلغى الفاتورة فعلًا — لا فاتورةٌ محبوسةٌ إلى الأبد",
+  cancelAfter.status < 300 && Array.isArray(cancelAfter.body) && cancelAfter.body[0]?.status === "cancelled",
+  `status=${cancelAfter.status} ${JSON.stringify(cancelAfter.body)?.slice(0, 160)}`);
+
 if (pay2Id) await svc.del("payments", `id=eq.${pay2Id}`);
 if (inv2Id) await svc.del("invoices", `id=eq.${inv2Id}`);
-
-// ‏ولا يبقى أثرٌ للقياس: دفعةٌ يتيمة على فاتورةٍ ملغاة هي العطب نفسُه الذي نمنعه.
-const orphans = await svc.sel("payments?select=id,invoice_id&invoice_id=is.null&limit=1");
-void orphans;
 
 console.log("\n[‏الإشعارات — صندوقُ غيرك ليس صندوقك]");
 const otherNotif = await tech.sel("notifications?select=id,recipient_id&limit=200");

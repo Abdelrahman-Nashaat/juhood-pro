@@ -28,6 +28,7 @@ import {
 } from "@/lib/types";
 import { issueInvoiceAction, resubmitInvoiceAction } from "@/lib/actions/zatca";
 import { deleteInvoiceAction, createNoteAction } from "@/lib/actions/finance";
+import { DeletePaymentButton } from "@/components/finance/delete-payment-button";
 
 type Inv = {
   id: string; invoice_number: string | null; invoice_type: "standard" | "simplified"; note_type: string | null;
@@ -183,15 +184,26 @@ export function InvoiceDetail({
             </CardHeader>
             <CardContent className="p-0">
               <Table>
-                <TableHeader><TableRow><TableHead>السند</TableHead><TableHead>التاريخ</TableHead><TableHead>المبلغ</TableHead><TableHead>الطريقة</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>السند</TableHead><TableHead>التاريخ</TableHead><TableHead>المبلغ</TableHead><TableHead>الطريقة</TableHead>{canManage && <TableHead className="w-10"><span className="sr-only">إجراءات</span></TableHead>}</TableRow></TableHeader>
                 <TableBody>
-                  {payments.length === 0 && <TableEmpty colSpan={4}>لا مدفوعات.</TableEmpty>}
+                  {payments.length === 0 && <TableEmpty colSpan={canManage ? 5 : 4}>لا مدفوعات.</TableEmpty>}
                   {payments.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-mono text-xs">{p.receipt_number}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{formatDate(p.paid_at)}</TableCell>
                       <TableCell className="text-sm font-semibold text-green-700">{formatSAR(p.amount)}</TableCell>
                       <TableCell className="text-sm">{PAYMENT_METHOD_AR[p.method]}</TableCell>
+                      {/* ‏الزرُّ هنا لأنّ الرسالة تُقرأ هنا: القاعدة تمنع إلغاء فاتورةٍ عليها
+                          ‏دفعات وتقول «احذف الدفعات أوّلًا» — وكان الحذف متاحًا في تبويب
+                          ‏العميل وحده، فالإرشادُ يُقرأ في مكانٍ لا سبيل فيه إلى تنفيذه. */}
+                      {canManage && (
+                        <TableCell className="p-1">
+                          <DeletePaymentButton
+                            clientId={invoice.client_id} invoiceId={invoice.id}
+                            paymentId={p.id} receipt={p.receipt_number} amount={Number(p.amount)}
+                          />
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>

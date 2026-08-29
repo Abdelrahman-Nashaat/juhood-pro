@@ -370,12 +370,21 @@ export async function deleteInvoiceAction(id: string, clientId: string): Promise
   return { ok: true };
 }
 
-export async function deletePaymentAction(id: string, clientId: string): Promise<ActionResult> {
+/**
+ * ‏حذفُ دفعة — ناعمٌ عبر `app_soft_delete` (المسموحُ لـ`finance.manage`).
+ *
+ * ‏و`invoiceId` أُضيف لأنّ الحذف لم يكن يُحدِّث إلّا صفحةَ العميل، بينما هجرةُ `0035`
+ * ‏تقول للمحاسب على **صفحة الفاتورة**: «احذف الدفعات أوّلًا». فطريقٌ يُرشَد إليه ولا
+ * ‏يُحدِّث الصفحة التي أرشدت إليه طريقٌ نصفُ مفتوح.
+ */
+export async function deletePaymentAction(id: string, clientId: string, invoiceId?: string): Promise<ActionResult> {
   const { error: permErr } = await requireFinanceManage();
   if (permErr) return { ok: false, error: permErr };
   const supabase = await createClient();
   const { error } = await supabase.rpc("app_soft_delete", { p_entity: "payments", p_id: id });
   if (error) return { ok: false, error: arDbError(error) };
   revalidatePath(`/clients/${clientId}`);
+  if (invoiceId) revalidatePath(`/finance/invoices/${invoiceId}`);
+  revalidatePath("/finance");
   return { ok: true };
 }

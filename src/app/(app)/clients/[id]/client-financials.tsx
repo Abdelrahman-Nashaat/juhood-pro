@@ -26,7 +26,8 @@ import {
   INVOICE_STATUS_AR, INVOICE_STATUS_TONE, PAYMENT_METHOD_AR,
   type Invoice, type Payment, type Installment,
 } from "@/lib/types";
-import { deleteInvoiceAction, deletePaymentAction } from "@/lib/actions/finance";
+import { deleteInvoiceAction } from "@/lib/actions/finance";
+import { DeletePaymentButton } from "@/components/finance/delete-payment-button";
 
 type Props = {
   clientId: string;
@@ -198,44 +199,6 @@ function InvoiceActions({ clientId, invoice, installments }: { clientId: string;
               {delPending ? "جارٍ الحذف…" : "نعم، حذف"}
             </Button>
             <Button variant="outline" onClick={() => setDelOpen(false)}>إلغاء</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-function DeletePaymentButton({ clientId, paymentId, receipt, amount }: { clientId: string; paymentId: string; receipt: string | null; amount: number }) {
-  const router = useRouter();
-  const [open, setOpen] = React.useState(false);
-  const [pending, start] = React.useTransition();
-
-  function onDelete() {
-    start(async () => {
-      const res = await deletePaymentAction(paymentId, clientId);
-      if (res.ok) { toast.success("تم حذف الدفعة"); setOpen(false); router.refresh(); }
-      else { toast.error(res.error); setOpen(false); }
-    });
-  }
-
-  return (
-    <>
-      <Button variant="ghost" size="icon" aria-label="حذف الدفعة" onClick={() => setOpen(true)}>
-        <Trash2 className="h-4 w-4 text-destructive" />
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>حذف سند القبض</DialogTitle>
-            <DialogDescription>
-              سيتم حذف الدفعة {receipt ? `«${receipt}»` : ""} بمبلغ {formatSAR(amount)} وسيتغيّر رصيد الفاتورة والعميل فورًا. هل أنت متأكد؟
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="destructive" onClick={onDelete} disabled={pending}>
-              {pending ? "جارٍ الحذف…" : "نعم، حذف"}
-            </Button>
-            <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
