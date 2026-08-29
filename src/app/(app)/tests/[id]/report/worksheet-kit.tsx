@@ -356,10 +356,16 @@ export function RemarksBlock({
       ))}
       {extra}
       {passed != null && (
-        <p className={`font-bold ${passed ? "text-green-700" : "text-red-700"}`}>
-          {passed
-            ? "Test results comply with the specifications. — النتائج مطابقة للمواصفات."
-            : "Test results DO NOT comply with the specifications. — النتائج غير مطابقة للمواصفات."}
+        /*
+         * ‏dir="ltr" كأخواتها في «Remarks»: السطرُ ثنائيّ اللغة يبدأ بالإنجليزية،
+         * ‏وبلا اتّجاهٍ صريح يرثُ اتّجاه الوثيقة فتنزلق **النقطة الأخيرة** إلى أقصى
+         * ‏اليسار قبل الجملة الإنجليزية. رُئي بالعين في مرفق الكثافة الحقلية المعدّ
+         * ‏للإرسال. والعربيّةُ داخل bdi فلا تتفاعل حروفُها مع ما حولها.
+         */
+        <p dir="ltr" className={`font-bold ${passed ? "text-green-700" : "text-red-700"}`}>
+          {passed ? "Test results comply with the specifications." : "Test results DO NOT comply with the specifications."}
+          {" — "}
+          <bdi>{passed ? "النتائج مطابقة للمواصفات." : "النتائج غير مطابقة للمواصفات."}</bdi>
         </p>
       )}
     </div>
