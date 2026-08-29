@@ -88,7 +88,9 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     description: `${TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}${t.standard ? ` — ${t.standard}` : ""}`,
     test_key: t.test_key,
     quantity: 1,
-    unit_price: 0,
+    // ‏لا `unit_price` هنا: لا كتالوج أسعار في النظام، فأيُّ رقمٍ نكتبه مختلَق.
+    // ‏وحذفُ الحقل يوصله **فارغًا** فيسمّي حارسُ الحوار البندَ غيرَ المسعَّر بعينه؛
+    // ‏و`0` كان يمرّ من الحارس فيمرّ بندٌ بصفرٍ صامت متى سُعّر بندٌ آخر معه.
     vat_rate: 15,
   }));
   const alreadyInvoiced = (linkedInvoices ?? []).map((i) => i.invoice_number).filter(Boolean);

@@ -14,8 +14,7 @@ import { createInvoiceAction, updateInvoiceAction } from "@/lib/actions/finance"
 
 // test_key is carried invisibly on auto-populated rows (from a service request's tests) so the
 // invoice_items → tests traceability survives to the DB; it is never shown as an editable field.
-type LineRow = { description: string; test_key?: string; quantity: string; unit_price: string; vat_rate: string };
-const EMPTY_ROW: LineRow = { description: "", quantity: "1", unit_price: "", vat_rate: "15" };
+import { prefillRows, EMPTY_ROW, type LineRow, type PrefillItem } from "@/lib/finance/invoice-line-prefill";
 
 export type InvoiceEditorInvoice = {
   id: string;
@@ -38,7 +37,11 @@ export function InvoiceFormDialog({
   requests?: { id: string; serial: string | null; title: string | null }[];
   mode?: "create" | "edit";
   invoice?: InvoiceEditorInvoice;
-  initialItems?: { description: string; test_key?: string; quantity: number; unit_price: number; vat_rate: number }[];
+  /**
+   * ‏بنودٌ تُملأ بها الشاشة. و`unit_price` **اختياريّ فيها بقصد**: من لا يعرف السعر
+   * ‏يحذف الحقل فيصل فارغًا، ولا يُكتب `0` نيابةً عن «لا أعرف» — انظر `invoice-line-prefill`.
+   */
+  initialItems?: PrefillItem[];
   /** When set (e.g. "invoice this request"), the new invoice is linked to this request automatically. */
   serviceRequestId?: string;
   /** Optional notice rendered at the top of the dialog (e.g. "this request is already invoiced"). */
@@ -54,11 +57,9 @@ export function InvoiceFormDialog({
   const [supplyDate, setSupplyDate] = React.useState(invoice?.supply_date ?? "");
   const [dueDate, setDueDate] = React.useState(invoice?.due_date ?? "");
   const [requestId, setRequestId] = React.useState<string>(serviceRequestId ?? "");
-  const [rows, setRows] = React.useState<LineRow[]>(
-    initialItems?.length
-      ? initialItems.map((it) => ({ description: it.description, test_key: it.test_key, quantity: String(it.quantity), unit_price: String(it.unit_price), vat_rate: String(it.vat_rate) }))
-      : [{ ...EMPTY_ROW }],
-  );
+  const [rows, setRows] = React.useState<LineRow[]>(() => prefillRows(initialItems));
+
+  const hintId = React.useId();
 
   const subtotal = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0), 0);
   const vat = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.unit_price) || 0) * (Number(r.vat_rate) || 0) / 100, 0);
@@ -188,8 +189,18 @@ export function InvoiceFormDialog({
           <div className="flex w-56 justify-between font-bold text-navy"><span>الإجمالي</span><span>{formatSAR(subtotal + vat)}</span></div>
         </div>
 
-        <DialogFooter>
-          <Button onClick={submit} disabled={pending || subtotal <= 0}>{pending ? "جارٍ الحفظ…" : mode === "edit" ? "حفظ التعديلات" : "إنشاء الفاتورة"}</Button>
+        {/*
+          ‏زرٌّ معطَّلٌ بلا سبب طريقٌ مسدود: بعد أن صارت الأسعارُ تصل **فارغة** من صفحة
+          ‏الطلب، يفتح المحاسبُ الحوارَ فيجد الحفظ معطَّلًا ولا شيء يقول لماذا. فالسببُ
+          ‏مكتوبٌ، ومربوطٌ بالزرّ بـ`aria-describedby` ليُقرأ صوتيًّا أيضًا.
+        */}
+        <DialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          {subtotal <= 0 && (
+            <p id={hintId} className="text-xs text-muted-foreground sm:me-auto">
+              أدخل سعر الوحدة لبندٍ واحد على الأقل — الحفظ معطَّل ما دام الإجمالي صفرًا.
+            </p>
+          )}
+          <Button onClick={submit} disabled={pending || subtotal <= 0} aria-describedby={subtotal <= 0 ? hintId : undefined}>{pending ? "جارٍ الحفظ…" : mode === "edit" ? "حفظ التعديلات" : "إنشاء الفاتورة"}</Button>
           <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
         </DialogFooter>
       </DialogContent>
