@@ -104,12 +104,24 @@ export function TestEquipmentCard({
         ) : (
           <div className="flex flex-col gap-1.5">
             {equipment.map((e) => (
-              <label key={e.id} className={`flex items-center gap-2.5 rounded-md border border-border/60 p-2 text-sm ${readOnly ? "opacity-70" : "cursor-pointer hover:bg-muted/40"}`}>
-                <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggle(e.id)} disabled={readOnly} />
-                <span className="font-mono text-xs text-muted-foreground">{e.code}</span>
-                <span className="font-medium text-navy">{e.name_ar}</span>
-                <span className="text-xs text-muted-foreground">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</span>
-                <Badge tone={CAL_AT_DATE_TONE[e.cal_at_test]} className="ms-auto">{CAL_AT_DATE_AR[e.cal_at_test]}</Badge>
+              /*
+               * ‏صفٌّ واحد بلا `flex-wrap` ولا `min-w-0` كان **يدفع الصفحة كلَّها جانبًا**:
+               * ‏خمسةُ أبناء في سطرٍ واحد، وفيهم اسمُ جهازٍ عربيٌّ طويل لا يُسمح له بالانكماش
+               * (‏العنصرُ المرن حدُّه الأدنى `min-content` ما لم يُقَل `min-w-0`). فقياسًا على
+               * ‏الإنتاج: **تسعُ صفحات إدخالٍ من تسع** تنزاح أفقيًّا بعرض ٣٩٠ — ٦px في سبعٍ
+               * ‏و٢٧px في اثنتين. وهي أكثرُ شاشةٍ يقضي عليها الفنّي يومَه.
+               *
+               * ‏ولم ترها كنسةُ الوصولية لأنّ الانزياح ليس مخالفةَ وصولية؛ ولمّا أُضيف لها
+               * ‏مِسبارٌ ظلّ يكذب حتى صُحِّح مقياسُه — انظر `SIDEWAYS` في `a11y-sweep`.
+               */
+              <label key={e.id} className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border/60 p-2 text-sm ${readOnly ? "opacity-70" : "cursor-pointer hover:bg-muted/40"}`}>
+                <input type="checkbox" className="shrink-0" checked={selected.has(e.id)} onChange={() => toggle(e.id)} disabled={readOnly} />
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">{e.code}</span>
+                {/* ‏`min-w-0` يسمح للاسم بالانكماش والالتفاف بدل دفع الصفّ — ولا `truncate`:
+                    ‏اسمُ جهازٍ مقصوصٌ في مختبرٍ يعني اختيارَ الجهاز الخطأ. */}
+                <span className="min-w-0 flex-1 font-medium text-navy">{e.name_ar}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{EQUIPMENT_CATEGORY_AR[e.category] ?? e.category}</span>
+                <Badge tone={CAL_AT_DATE_TONE[e.cal_at_test]} className="ms-auto shrink-0">{CAL_AT_DATE_AR[e.cal_at_test]}</Badge>
               </label>
             ))}
           </div>

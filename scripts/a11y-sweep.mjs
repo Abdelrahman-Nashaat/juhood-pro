@@ -227,6 +227,65 @@ const AUDIT = () => {
   return { tiny, nameless, checked };
 };
 
+/*
+ * ‏**الانزياح الأفقي — قياسٌ لا استنتاج.**
+ *
+ * ‏كنسةُ الوصولية كانت عمياء عن هذا الصنف كلِّه: صفحةُ إدخال قرص التحميل على الإنتاج
+ * ‏كانت **تنزاح ١٦ بكسل** بعرض ٣٩٠، وكلُّ مقاييسنا خضراء. والسبب صفٌّ واحد في بطاقة
+ * ‏الأجهزة: `flex items-center` بلا `flex-wrap` ولا `min-w-0`، فاسمُ جهازٍ طويل يدفع
+ * ‏الصفحةَ كلَّها.
+ *
+ * ‏و`scrollWidth` وحدَه **لا يكفي شاهدًا**: تحت `body{overflow-x:hidden}` قد يكذب —
+ * ‏وهنا كان `body` مخفيًّا و`html` مرئيًّا، فالتمريرُ يقع على `html` والإخفاءُ لا يمنعه.
+ * ‏فالمقياس هو المحاولة نفسُها: نُمرّر يمينًا ويسارًا وننظر هل تحرّك `scrollX` فعلًا.
+ * ‏(وRTL يجعل الاتجاه سالبًا، فيُجرَّب الطرفان.)
+ *
+ * ‏ثمّ يُسمَّى الجاني: نُخفي الأبناء واحدًا واحدًا ونعيد القياس، فننزل إلى أعمق عنصرٍ
+ * ‏يختفي معه الانزياح. اسمٌ بعينه لا «الصفحة تنزاح».
+ */
+/** ‏الشاشة التي نقيس عليها. ثابتٌ معلَن لأنّ المِسبار **يقارن به**، لا بما يقوله المتصفّح. */
+const VIEWPORT = { width: 390, height: 844 };
+
+const SIDEWAYS = (vw) => {
+  const de = document.documentElement;
+  const x0 = window.scrollX, y = window.scrollY;
+  window.scrollTo(-2000, y); const left = window.scrollX;
+  window.scrollTo(2000, y);  const right = window.scrollX;
+  window.scrollTo(x0, y);
+  const byScroll = Math.round(Math.abs(right - left));
+  /*
+   * ‏والمقياسُ الثاني هو الحاسم هنا: `scrollWidth` يُقارن بـ**العرض المطلوب** لا
+   * ‏بـ`clientWidth` ولا `innerWidth`. سببُه مقيسٌ لا مفترَض: تحت `isMobile: true`
+   * ‏(وهي إعدادُ هذه الكنسة) **يوسّع كروم شاشةَ التخطيط لتسع المحتوى** — فصارت
+   * `innerWidth = 396` ‏على شاشةٍ طلبناها ٣٩٠، فلم يتحرّك `scrollX` قيد أنملة
+   * ‏وطبعت الكنسة «٠ انزياحًا» بينما الصفحة أعرض من الجهاز فعلًا. وبإطفاء
+   * `isMobile` ‏ظهر الانزياح ٦px على الصفحة نفسِها. أي أنّ مِسبار التمرير وحدَه
+   * ‏**أداةٌ نظيفة تدّعي**، وهو الصنفُ الذي أُصلح مرّتين قبل اليوم.
+   */
+  const byWidth = Math.round(Math.max(de.scrollWidth, document.body.scrollWidth) - vw);
+  const px = Math.max(byScroll, byWidth);
+  if (px < 2) return { px: 0, culprit: null };
+
+  const W = () => de.scrollWidth;
+  const start = W();
+  let node = document.querySelector("main") || document.body;
+  for (let depth = 0; depth < 30; depth++) {
+    let next = null;
+    for (const c of [...node.children]) {
+      const prev = c.style.display;
+      c.style.display = "none";
+      const w = W();
+      c.style.display = prev;
+      if (w < start) { next = c; break; }
+    }
+    if (!next) break;
+    node = next;
+  }
+  const cls = String(node.className || "").slice(0, 60);
+  const txt = (node.textContent || "").trim().slice(0, 40);
+  return { px, culprit: node.tagName + (cls ? "." + cls : "") + (txt ? " «" + txt + "»" : "") };
+};
+
 const browser = await chromium.launch();
 /*
  * ‏ترويسةٌ تُعرّف الكنسة بنفسها. سببها أن هذه الأداة تفتح `/verify/<token>` عمدًا لتفحص
@@ -235,7 +294,7 @@ const browser = await chromium.launch();
  * ‏العرض وحده (`isLabTooling`) — فلا يقرأ صاحب المختبر مرورَ أدواتي عملًا لعملائه.
  */
 const ctx = await browser.newContext({
-  viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ar-SA",
+  viewport: VIEWPORT, isMobile: true, hasTouch: true, locale: "ar-SA",
   userAgent: `${LAB_TOOLING_UA} (a11y sweep)`,
 });
 const page = await ctx.newPage();
@@ -248,6 +307,8 @@ let checked = 0;
 let dialogs = 0;
 /** ‏هل كُنِست `/login` فعلًا؟ لا تُعدّ في `STATIC_ROUTES` لأنّها تُزار قبل الدخول. */
 let loginSwept = false;
+/** ‏محطاتٌ تنزاح أفقيًّا — صنفٌ لا تراه قواعد الوصولية، ويُعطّل الاستعمال بيدٍ واحدة. */
+let sideways = 0;
 /** ‏عنوان كل محطة — يُدقَّق دفعةً واحدة في الآخر، فالتكرار لا يُرى إلا بالمقارنة. */
 const titles = [];
 const report = (where, r) => {
@@ -258,6 +319,14 @@ const report = (where, r) => {
   r.tiny.forEach((t) => console.log(`  هدف صغير: ${t}`));
   r.nameless.forEach((n) => console.log(`  بلا اسم:  ${n}`));
 };
+
+/** ‏يقيس الانزياح الأفقي في المحطة الحالية ويُسمّي جانيه. */
+async function reportSideways(where) {
+  const r = await page.evaluate(SIDEWAYS, VIEWPORT.width);
+  if (!r.px) return;
+  sideways++; findings++;
+  console.log(`\n${where}\n  انزياح أفقي: ${r.px}px — ${r.culprit ?? "الجاني لم يُحدَّد"}`);
+}
 
 /** يفتح الحوار الرئيسي إن وُجد، ويكنس داخله، ثم يغلقه. لا يضغط ما يغيّر حالة. */
 async function probeDialog(where) {
@@ -289,6 +358,7 @@ async function visit(route) {
     // ‏المسار **بعد** التحويل: مساران يهبطان على صفحةٍ واحدة تحويلٌ لا تكرارُ عنوان.
     titles.push({ path: new URL(page.url()).pathname, title: (await page.title()).trim() });
     report(route, await page.evaluate(AUDIT));
+    await reportSideways(route);
     await probeDialog(route);
   } catch (e) {
     findings++;
@@ -393,8 +463,8 @@ if (faults.length) {
 const stops = STATIC_ROUTES.length + details.length + (loginSwept ? 1 : 0);
 console.log(
   findings === 0
-    ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا · لا مخالفات.`
-    : `\n✗ ${findings} مخالفة — من ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا.`,
+    ? `\n✔ ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا · ${sideways} انزياحًا · لا مخالفات.`
+    : `\n✗ ${findings} مخالفة — من ${stops} محطة · ${dialogs} حوارًا · ${checked} عنصرًا · ${titles.length} عنوانًا · ${sideways} انزياحًا.`,
 );
 if (crashes.length) console.log("انهيارات:", [...new Set(crashes)].join(" | "));
 await browser.close();
