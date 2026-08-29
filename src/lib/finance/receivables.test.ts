@@ -8,17 +8,34 @@ const doc = (over: Partial<ReceivableDoc> = {}): ReceivableDoc => ({
 const TODAY = "2026-07-09";
 
 describe("receivables KPIs (shared dashboard + /finance definition)", () => {
-  it("drafts, cancelled and rejected clearances never count", () => {
+  it("drafts and cancelled never count", () => {
     const { outstanding } = receivablesKpis(
-      [
-        doc({ status: "draft", zatca_status: null }),
-        doc({ status: "cancelled" }),
-        doc({ zatca_status: "rejected" }),
-        doc({ zatca_status: "signed" }), // signed-but-not-cleared is not yet a receivable
-      ],
+      [doc({ status: "draft", zatca_status: null }), doc({ status: "cancelled" })],
       TODAY,
     );
     expect(outstanding).toBe(0);
+  });
+
+  /*
+   * ‏**انحدارٌ مقيسٌ على بيانات الإنتاج، لا حالةٌ متخيَّلة.**
+   *
+   * ‏كان الشرط يزيد `zatca_status ∈ {cleared, reported}`؛ والزكاة خارج النطاق بأمر
+   * ‏المالك فكلُّ فاتورةٍ تبقى `not_submitted` ⇒ **كلُّ** دَينٍ يسقط من الحساب.
+   * ‏والأرقام هنا هي أرقام الإنتاج يوم ٢٠٢٦-٠٨-٢٩ حرفيًّا: ٩٢٠٠ متبقّية كانت مخفيّة،
+   * ‏و٨٦٢٫٥٠ ظاهرة، والصحيح ١٠٠٦٢٫٥٠.
+   *
+   * ‏والاختبارُ القديم كان **يثبّت العطب**: `isCollectable({status:"issued",
+   * zatca_status:"signed"}) === false` ‏سطرٌ أخضر يصف بالضبط ما يمحو الدَّين.
+   */
+  it("‏فاتورةٌ لم تُرسَل للزكاة تبقى دَينًا — الزكاة خارج النطاق ولا تمحو المستحقّ", () => {
+    const { outstanding } = receivablesKpis(
+      [
+        doc({ status: "partially_paid", zatca_status: "not_submitted", total: 13800, paid_amount: 4600 }),
+        doc({ status: "issued", zatca_status: "reported", total: 862.5, paid_amount: 0 }),
+      ],
+      TODAY,
+    );
+    expect(outstanding).toBe(10062.5);
   });
 
   it("credit notes subtract their unapplied value from receivables", () => {
@@ -69,10 +86,12 @@ describe("receivables KPIs (shared dashboard + /finance definition)", () => {
     expect(thisMonth).toBe(750);
   });
 
-  it("isCollectable matches the documented rule", () => {
-    expect(isCollectable({ status: "paid", zatca_status: "reported" })).toBe(true);
-    expect(isCollectable({ status: "partially_paid", zatca_status: "cleared" })).toBe(true);
-    expect(isCollectable({ status: "issued", zatca_status: "signed" })).toBe(false);
-    expect(isCollectable({ status: "draft", zatca_status: null })).toBe(false);
+  it("isCollectable يحكم بحالة الفاتورة وحدها", () => {
+    for (const status of ["issued", "partially_paid", "paid", "overdue"]) {
+      expect(isCollectable({ status }), status).toBe(true);
+    }
+    for (const status of ["draft", "cancelled"]) {
+      expect(isCollectable({ status }), status).toBe(false);
+    }
   });
 });

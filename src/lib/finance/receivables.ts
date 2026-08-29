@@ -2,11 +2,9 @@
  * Shared receivables KPIs — the single definition used by the dashboard and /finance so the
  * two pages can never disagree.
  *
- * Semantics (aligned with the VAT-return engine in reports.ts, which treats credit notes as
- * reductions):
- *  - a document is COLLECTABLE only once it is a real, ZATCA-accepted receivable
- *    (status issued/partially_paid/paid/overdue AND zatca_status cleared/reported) —
- *    drafts, cancelled and rejected clearances never count;
+ * Semantics (credit notes reduce receivables, as in the VAT-return engine in reports.ts):
+ *  - a document is COLLECTABLE by its INVOICE STATUS — issued/partially_paid/paid/overdue;
+ *    drafts and cancelled never count;
  *  - standard invoices and debit notes (383) ADD to receivables;
  *  - credit notes (381) SUBTRACT their unapplied value;
  *  - per-document outstanding is clamped at 0 (overpayment never becomes negative debt).
@@ -23,10 +21,27 @@ export type ReceivableDoc = {
 };
 
 const COLLECTABLE_STATUS = new Set(["issued", "partially_paid", "paid", "overdue"]);
-const ZATCA_ACCEPTED = new Set(["cleared", "reported"]);
 
-export function isCollectable(d: Pick<ReceivableDoc, "status" | "zatca_status">): boolean {
-  return COLLECTABLE_STATUS.has(d.status) && ZATCA_ACCEPTED.has(d.zatca_status ?? "");
+/**
+ * ‏**الاستحقاقُ من حالة الفاتورة، لا من حالتها لدى الزكاة.**
+ *
+ * ‏كان الشرط يزيد `zatca_status ∈ {cleared, reported}`. والزكاةُ **خارج النطاق بأمر
+ * ‏المالك**، فكلُّ فاتورةٍ تُنشأ اليوم تبقى `not_submitted` إلى الأبد ⇒ `isCollectable`
+ * ‏تُرجع `false` لكلّ شيء، و«المبالغ المستحقة» تطبع **٠٫٠٠ ر.س** فوق دَينٍ قائم.
+ *
+ * ‏وقِيس على بيانات الإنتاج يوم ٢٠٢٦-٠٨-٢٩: فاتورةٌ `partially_paid` بإجماليّ ١٣٨٠٠
+ * ‏ومدفوعٍ ٤٦٠٠ ⇒ **٩٢٠٠ ر.س متبقّية كانت خارج الحساب كلِّه**، والشاشة تقول ٨٦٢٫٥٠
+ * ‏(الفاتورة الوحيدة التي صادف أنّ `zatca_status` فيها `reported`) بدل ١٠٠٦٢٫٥٠.
+ *
+ * ‏وهو **نفسُ العطب** الذي عطّل زرَّ «تسجيل دفعة» خلف `zatca_icv`: ميزةٌ مُطفأةٌ بأمرٍ
+ * ‏صريح تُستعمل شرطًا لميزةٍ عاملة. وأخطرُ منه هنا لأنّه لا يُخفي زرًّا بل **يطبع رقمًا
+ * ‏واثقًا خاطئًا** على أهمّ مؤشّرٍ ماليّ — وقارئُه لا يفرّق بينه وبين صفرٍ صحيح.
+ *
+ * ‏وحالةُ الزكاة تبقى إشارةً **مستقلّة**: `needsAttention` في `/finance` تعدّ المسودّات
+ * ‏و`rejected` و`signed` — تنبيهٌ إلى عملٍ ناقص، لا حذفٌ للدَّين من الميزان.
+ */
+export function isCollectable(d: Pick<ReceivableDoc, "status">): boolean {
+  return COLLECTABLE_STATUS.has(d.status);
 }
 
 const remaining = (d: ReceivableDoc) => Math.max(0, Number(d.total) - Number(d.paid_amount));

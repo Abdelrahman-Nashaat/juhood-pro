@@ -40,8 +40,13 @@ export default async function FinancePage() {
     };
   });
 
-  // Shared receivables semantics (collectable = ZATCA-accepted; credit notes subtract) —
-  // same helper as the dashboard KPI so the two pages can never disagree.
+  /*
+   * ‏دلالةٌ واحدة للمستحقّات يقرأها هذا ولوحةُ التحكّم معًا، فلا تختلف الشاشتان.
+   * ‏و«المستحقّ» يُحكم بحالة الفاتورة لا بحالتها لدى الزكاة: الشرطُ القديم كان يزيد
+   * `zatca_status ∈ {cleared, reported}` ‏والزكاةُ خارج النطاق بأمر المالك، فكانت
+   * ‏كلُّ فاتورةٍ `not_submitted` تسقط من الحساب — ٩٢٠٠ ر.س مخفيّة على الإنتاج.
+   * ‏وحالةُ الزكاة تبقى في `needsAttention` وحدها: تنبيهٌ لا محوٌ للدَّين.
+   */
   const today = riyadhTodayIso();
   const { outstanding, overdue, thisMonth } = receivablesKpis(rows, today);
   const needsAttention = rows.filter((r) => r.status === "draft" || r.zatca_status === "rejected" || r.zatca_status === "signed").length;

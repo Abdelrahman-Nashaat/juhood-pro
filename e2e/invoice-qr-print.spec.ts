@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { describeWrites } from "./guard";
 import { loginAs, openDialog, pickOption } from "./fixtures";
 
@@ -18,6 +18,47 @@ import { loginAs, openDialog, pickOption } from "./fixtures";
  * ‏تكتب في القاعدة ⇒ لا تعمل إلا على مرجع مذكور في `E2E_ALLOWED_SUPABASE_REFS`.
  */
 
+
+/**
+ * ‏يُنشئ فاتورةً ويعيد رابطَها — **يقينًا رابطَ الجديدة**.
+ *
+ * ‏الصيغةُ الأولى أخذت `a[href^="/finance/invoices/"]`.first() بعد إغلاق الحوار،
+ * ‏معوّلةً على أنّ القائمة مرتّبة بالأحدث. والقائمةُ مرتّبةٌ فعلًا — لكنّ التصيير
+ * ‏قد لا يكون وصل بعدُ، فيُلتقط **رابطُ فاتورة الرحلة السابقة**. ووقع: رحلةٌ ظنّت
+ * ‏أنّها تحذف دفعتَها بخمسين، وكانت واقفةً على فاتورةٍ أخرى بدفعةِ ٤٦٠ — فسقطت
+ * ‏بسببٍ لا علاقة له بما تقيس. والمرشّح بنصّ الوصف لا يُنجي: الوصفُ لا يظهر في الجدول.
+ *
+ * ‏فالمقياسُ هو **الفرق**: ما لم يكن موجودًا قبل الإنشاء.
+ */
+async function createInvoice(page: Page, unitPrice: string): Promise<string> {
+  const hrefs = async () =>
+    page.locator('a[href^="/finance/invoices/"]').evaluateAll((els) =>
+      els.map((e) => e.getAttribute("href")).filter((h): h is string => !!h));
+
+  await page.goto("/finance");
+  const before = new Set(await hrefs());
+
+  const dlg = await openDialog(page, "فاتورة جديدة");
+  await pickOption(page, "العميل");
+  await dlg.getByPlaceholder("وصف الخدمة").first().fill(`خدمة اختبار آلية — ${unitPrice}`);
+  // ‏الخانات الرقمية بلا تسمياتٍ مستقلّة (الترويسة صفٌّ واحد فوق الجدول)، فيُرسى
+  // ‏على ترتيبها داخل الصفّ: الكمية ثمّ سعر الوحدة ثمّ نسبة الضريبة.
+  const nums = dlg.locator('input[type="number"]');
+  await nums.nth(0).fill("1");
+  await nums.nth(1).fill(unitPrice);
+  await dlg.getByRole("button", { name: "إنشاء الفاتورة" }).click();
+  await expect(dlg).toBeHidden({ timeout: 60_000 });
+
+  let fresh: string | undefined;
+  await expect
+    .poll(async () => {
+      fresh = (await hrefs()).find((h) => !before.has(h));
+      return fresh ?? "";
+    }, { timeout: 60_000, message: "الفاتورة المُنشأة لم تظهر في القائمة" })
+    .not.toBe("");
+  return fresh!;
+}
+
 describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة", () => {
   test("المحاسب يُنشئ فاتورة، فتحمل رمزًا يُمسح فيفتحها، وطباعتُها تُسجَّل", async ({ page }) => {
     test.setTimeout(240_000);
@@ -26,30 +67,12 @@ describeWrites("الفاتورة — رمزُ تتبّع وأثرُ طباعة",
     await loginAs(page, "محاسب");
 
     // ── ١. فاتورة جديدة ──
-    const marker = `خدمة اختبار آلية — ${new Date().toISOString().slice(11, 23)}`;
-    await page.goto("/finance");
-    const dlg = await openDialog(page, "فاتورة جديدة");
-    await pickOption(page, "العميل");                       // أوّل عميل متاح
-    await dlg.getByPlaceholder("وصف الخدمة").first().fill(marker);
-    /*
-     * ‏الخانات الرقمية بلا تسمياتٍ مستقلّة (الترويسة صفٌّ واحد فوق الجدول)، فيُرسى
-     * ‏على ترتيبها داخل الصفّ: الكمية ثمّ سعر الوحدة ثمّ نسبة الضريبة.
-     */
-    const nums = dlg.locator('input[type="number"]');
-    await nums.nth(0).fill("1");
-    await nums.nth(1).fill("1000");
-    await dlg.getByRole("button", { name: "إنشاء الفاتورة" }).click();
-    await expect(dlg).toBeHidden({ timeout: 60_000 });
+    const invoiceHref = await createInvoice(page, "1000");
 
     // ── ٢. الرقم التسلسليّ بشكله المعلن ──
-    const row = page.getByRole("row").filter({ hasText: marker }).first();
-    const link = (await row.count())
-      ? row.locator('a[href^="/finance/invoices/"]').first()
-      : page.locator('a[href^="/finance/invoices/"]').first();
-    await expect(link, "الفاتورة المُنشأة لم تظهر في القائمة").toBeVisible({ timeout: 60_000 });
+    const link = page.locator(`a[href="${invoiceHref}"]`).first();
     const number = (await link.innerText()).trim();
-    expect(number, `رقم الفاتورة «${number}» لا يطابق INV-YYYY-NNNNN`).toMatch(/^INV-\d{4}-\d+$/);
-    const invoiceHref = (await link.getAttribute("href"))!;
+    expect(number, `رقم الفاتورة «${number}» لا يطابق INV-YYYY-NNNNN`).toMatch(/^INV-d{4}-d+$/);
 
     // ── ٣. الورقة المطبوعة: رمزٌ حاضر، ولا رمزَ زكاةٍ بجانبه ──
     await page.goto(`${invoiceHref}/print`);
@@ -154,23 +177,7 @@ describeWrites("الفاتورة — المنعُ ومخرجُه", () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await loginAs(page, "محاسب");
 
-    const marker = `إلغاء — ${new Date().toISOString().slice(11, 23)}`;
-    await page.goto("/finance");
-    const dlg = await openDialog(page, "فاتورة جديدة");
-    await pickOption(page, "العميل");
-    await dlg.getByPlaceholder("وصف الخدمة").first().fill(marker);
-    const nums = dlg.locator('input[type="number"]');
-    await nums.nth(0).fill("1");
-    await nums.nth(1).fill("200");
-    await dlg.getByRole("button", { name: "إنشاء الفاتورة" }).click();
-    await expect(dlg).toBeHidden({ timeout: 60_000 });
-
-    const row = page.getByRole("row").filter({ hasText: marker }).first();
-    const link = (await row.count())
-      ? row.locator('a[href^="/finance/invoices/"]').first()
-      : page.locator('a[href^="/finance/invoices/"]').first();
-    await expect(link).toBeVisible({ timeout: 60_000 });
-    const href = (await link.getAttribute("href"))!;
+    const href = await createInvoice(page, "200");
 
     // ── دفعةٌ عليها ──
     await page.goto(href);
