@@ -34,6 +34,14 @@ const nextConfig: NextConfig = {
    */
   outputFileTracingIncludes: {
     "/**": ["./src/assets/fonts/*.ttf"],
+    /*
+     * ‏وثنائيُّ المتصفّح لمسار الـPDF. إخراجُه من التحزيم وحدَه لا يكفي: متتبِّعُ Next
+     * ‏يتبع الاستيرادات، و`@sparticuz/chromium` يقرأ أرشيفًا مضغوطًا من مجلّد `bin`
+     * ‏وقتَ التشغيل — فلا استيراد يدلّ عليه، فلا يُنشَر. وقيسَ على الإنتاج مرّتين:
+     * ‏نفسُ الرسالة قبل الإخراج وبعده، والفارقُ أنّ الحزمة صارت تُحمَّل من
+     * `/var/task/node_modules/...` ‏ومجلّدُ `bin` وحدَه هو الغائب.
+     */
+    "/reports/[id]/export/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
 };
 
