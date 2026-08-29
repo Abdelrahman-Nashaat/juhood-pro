@@ -738,6 +738,40 @@ test.describe("ختم الشركة — خانة موجودة، وصورة لا �
     // ‏وثيقة واحدة على الأقل فُتحت فعلًا — وإلا فالحارس أخضر لأنّه لم يلمس شيئًا.
     expect(walked, "لم تُفتح أي وثيقة — الحارس لم يفحص شيئًا").toBeGreaterThan(0);
   });
+
+  /**
+   * ‏**والحارسُ المقابل — وُلد يوم رُفع الختم.**
+   *
+   * ‏الاختبارُ أعلاه يخصّ الحالة الفارغة، فلمّا ثُبّت الختمُ الحقيقيّ صار **يتخطّى**.
+   * ‏وتخطٍّ ليس نجاحًا: الحالةُ الجديدة هي التي تحتاج حارسًا الآن، وخطرُها معاكس —
+   * ‏ختمُ الشركة على وثيقةٍ **غير معتمدة** يُقرأ اعتمادًا، وهو أسوأ اتجاهات الخطأ.
+   *
+   * ‏فيُمشى الطرفان: شهادةٌ سارية **تحمل** الختم، وتقريرٌ مسوّدة **لا يحمله**.
+   */
+  test("الختمُ المرفوع يُطبع على المعتمد وحدَه", async ({ page }) => {
+    await loginAs(page, "مدير");
+    await page.goto("/settings");
+    const uploaded = await page.locator('img[alt="ختم الشركة الرسمي"]').count();
+    test.skip(uploaded === 0, "لا ختم مرفوع — هذا الحارس يخصّ الحالة المملوءة");
+
+    const stamp = 'img[alt="ختم الشركة الرسمي"]';
+
+    // ‏١) شهادةٌ سارية: الختمُ حاضر.
+    await page.goto("/certificates");
+    const cert = page.locator('a[href^="/certificates/"]').first();
+    await cert.waitFor({ state: "attached", timeout: 20_000 });
+    await page.goto((await cert.getAttribute("href"))!);
+    await expect(page.locator(stamp).first()).toBeVisible();
+
+    // ‏٢) تقريرٌ لم يُعتمد: الختمُ غائب — وهو الاتجاه الذي لا يُحتمل فيه خطأ.
+    await page.goto("/reports");
+    const draft = page.locator('tr:has-text("مسودة") a[href^="/reports/"]').first();
+    if (await draft.count()) {
+      await page.goto((await draft.getAttribute("href"))!);
+      await expect(page.getByText("مسودة").first()).toBeVisible();
+      await expect(page.locator(stamp)).toHaveCount(0);
+    }
+  });
 });
 
 test.describe("صندوق أخطاء النظام — الخطأ يُرى بلا شكوى على واتساب", () => {
