@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, FlaskConical, BadgeCheck, Receipt, Printer, ScanLine } from "lucide-react";
+import { Pencil, FlaskConical, BadgeCheck, Receipt, Printer, ScanLine, ClipboardList } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getEmployeeContext } from "@/lib/auth/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -14,7 +14,7 @@ import {
   REQUEST_STATUS_AR, REQUEST_STATUS_TONE, REQUEST_PRIORITY_AR, PRIORITY_TONE,
   SAMPLE_TYPE_AR, SAMPLE_STATUS_AR,
   CERTIFICATE_STATUS_AR, CERTIFICATE_STATUS_TONE,
-  TEST_KEY_AR, type TestKey,
+  TEST_KEY_AR, TEST_STATUS_AR, TEST_STATUS_TONE, type TestKey, type TestStatus,
 } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import { scanUrl, urlQrDataUrl } from "@/lib/cert/qr";
@@ -70,7 +70,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
       .limit(1)
       .maybeSingle(),
     // Billable tests + any invoice already tied to this request (finance-only; RLS returns [] for others).
-    supabase.from("tests").select("test_key, standard").eq("request_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("tests").select("id, test_key, standard, status, performed_date, samples(code)").eq("request_id", id).is("deleted_at", null).order("created_at"),
     supabase.from("invoices").select("invoice_number").eq("service_request_id", id).is("deleted_at", null),
   ]);
   const { data: attachments } = await supabase
@@ -226,6 +226,63 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           </CardContent>
         </Card>
       </div>
+
+      {/*
+       * ‏**اختبارات الطلب — كانت مجلوبةً ولا تُعرض.** الصفحة تسحب `tests` منذ البداية،
+       * ‏لكن لبناء بنود الفاتورة وحدها؛ فطلبٌ فيه أربعةُ اختبارات لا يُظهر منها شيئًا،
+       * ‏وتعليقُ هذه الصفحة نفسُه يقول إنّ غرضها «تتبّع حالة الطلب من الاستلام للتسليم».
+       * ‏وقيس على الإنتاج: طلبٌ حالتُه «مكتمل» وثلاثةٌ من اختباراته الأربعة «قيد
+       * ‏الانتظار» — تناقضٌ لم يكن في الصفحة ما يُظهره.
+       *
+       * ‏والسطرُ الأوّل يقول الخلاصة قبل الجدول: كم اعتُمد من كم. فمن يفتح الطلب
+       * ‏يريد أن يعرف **هل انتهى** قبل أن يقرأ صفًّا صفًّا.
+       */}
+      <Card className="mt-5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><ClipboardList className="h-4 w-4" /> اختبارات الطلب</CardTitle>
+          {tests && tests.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {`${tests.filter((t) => t.status === "approved").length} معتمد من ${tests.length}`}
+              {tests.some((t) => t.status !== "approved") && " — لم تكتمل بعدُ كلُّ اختبارات هذا الطلب."}
+            </p>
+          )}
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>الاختبار</TableHead>
+                <TableHead>العيّنة</TableHead>
+                <TableHead>الحالة</TableHead>
+                <TableHead>تاريخ التنفيذ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(!tests || tests.length === 0) && (
+                <TableEmpty colSpan={4}>لا اختبارات على هذا الطلب بعد. تُضاف من صفحة العيّنة أو من «الاختبارات».</TableEmpty>
+              )}
+              {tests?.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell className="text-sm">
+                    <Link href={`/tests/${t.id}`} className="-my-1.5 inline-block py-1.5 font-medium text-navy hover:text-gold-600">
+                      {TEST_KEY_AR[t.test_key as TestKey] ?? t.test_key}
+                    </Link>
+                    {t.standard && <span className="block font-mono text-xs text-muted-foreground">{t.standard}</span>}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {/* ‏حقلٌ ناقص يُترك شرطةً ولا يُخترع: عيّنةٌ غير مرتبطة واقعةٌ لا فراغُ عرض. */}
+                    {(t.samples as { code: string } | null)?.code ?? "—"}
+                  </TableCell>
+                  <TableCell>
+                    <Badge tone={TEST_STATUS_TONE[t.status as TestStatus]}>{TEST_STATUS_AR[t.status as TestStatus]}</Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{formatDate(t.performed_date)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Card className="mt-5">
         <CardHeader>
