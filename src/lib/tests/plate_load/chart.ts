@@ -71,7 +71,10 @@ export function plateLoadTimeChartOption(summary: Summary): EChartsOption {
     tooltip: { trigger: "axis" },
     legend: arLegend({ type: "scroll" }),
     xAxis: { type: "value", name: "الزمن (دقيقة)", nameLocation: "middle", nameGap: 28 },
-    yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameGap: 34, scale: true },
+    // ‏`nameLocation: "middle"` كما في شقيقَيه: بدونها يذهب اسمُ المحور إلى طرفه —
+    // ‏ومع `inverse` يصير الطرفُ **أسفلَ** اللوحة، فيُطبع الاسم في زاويةٍ سائبة.
+    // ‏رُئي بالعين في PDF قرص التحميل: منحنيان اسمُهما على المحور، والثالثُ في الأسفل.
+    yAxis: { type: "value", name: "الهبوط s (مم)", inverse: true, nameLocation: "middle", nameGap: 34, scale: true },
     series,
   } as EChartsOption;
 }
