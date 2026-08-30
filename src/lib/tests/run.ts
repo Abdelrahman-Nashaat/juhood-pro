@@ -1,3 +1,4 @@
+import { describeCalcIssues } from "./calc-error";
 import { getTestDefinition } from "./registry";
 import type { CalcResult } from "./types";
 
@@ -19,7 +20,8 @@ export function runTestCalc(
   const def = getTestDefinition(testKey);
   if (!def) return { ok: false, error: `نوع اختبار غير مدعوم: ${testKey}` };
   const parsed = def.schema.safeParse(rawInputs);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة." };
+  // ‏الرسالةُ بالعربية وباسم الخانة — انظر `calc-error`: أثرٌ جانبيّ في وحدةِ أنواعٍ لا يقع.
+  if (!parsed.success) return { ok: false, error: describeCalcIssues(parsed.error) };
   const result = def.calc(parsed.data, references ? { references } : undefined);
   return { ok: true, result };
 }
