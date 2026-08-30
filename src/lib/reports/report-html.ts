@@ -108,6 +108,12 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
     (m.cert
       ? `<span style="float:left">${esc(`للتحقّق: ${m.cert.cert_number} على ${verifyHomeLabel()}`)}</span>`
       : "") +
+    /*
+     * ‏`HTMLtoDOCX` يُلحق رقمَ الصفحة بنهاية فقرة التذييل **بلا فاصل**، فطُبع في Word
+     * ‏«… اختبارات جيوتقنية3» ملتصقًا. رُئي بالعين في تصدير Word مفتوحًا. فيُوضع الفاصل
+     * ‏والكلمة قبله، فيصير الرقم جزءًا مقروءًا: «… جيوتقنية · صفحة 3».
+     */
+    ` · صفحة ` +
     `</div>` +
     (stamp ? `<div style="text-align:left"><img src="${esc(stamp)}" alt="${esc(STAMP_ALT_AR)}" width="90" height="90" /></div>` : "");
 
