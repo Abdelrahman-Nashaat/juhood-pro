@@ -223,6 +223,14 @@ export default async function BoringLogPage({ params }: { params: Promise<{ id: 
 
             {/* العيّنات عند أعماقها */}
             <div className="relative border-e border-navy/30">
+              {/*
+                ‏عمودٌ بعنوانٍ وبلا محتوًى يقرأه القارئ نقصًا لا غيابًا — رُئي بالعين في
+                ‏سجلّ BH-01 المطبوع: خانةُ «العيّنات» بيضاءُ على طول الجسّة. فيُقال الغياب
+                ‏كما يقوله عمودُ SPT المجاور بالضبط، لا يُترك بياضًا.
+              */}
+              {(samples ?? []).length === 0 && (
+                <p className="p-3 text-[11px] text-muted-foreground">لا عيّنات محفوظة لهذه الجسّة.</p>
+              )}
               {(samples ?? []).map((s) => {
                 const top = yOf(s.depth_from ?? 0);
                 const h = s.depth_to != null && s.depth_from != null ? Math.max(12, yOf(s.depth_to) - yOf(s.depth_from)) : 14;

@@ -182,6 +182,17 @@ export default async function SampleLabelsPage({
         )}
       </div>
 
+      {/*
+        ‏**ورقةٌ بيضاء لا تقول شيئًا.** شرحُ الحالة الفارغة يعيش داخل `print:hidden`،
+        ‏فمن ضغط Ctrl+P هنا بلا اختيارٍ سابق أخرج ورقةً فارغة تمامًا ولا يعرف لماذا.
+        ‏رُئي بالعين في تصيير الطباعة. فسطرٌ واحد يظهر في الطباعة وحدها.
+      */}
+      {labels.length === 0 && (
+        <p className="hidden py-10 text-center text-sm text-muted-foreground print:block">
+          لا ملصقات في هذه الورقة — اختر عيّنات من صفحة العينات ثم أعد الطباعة.
+        </p>
+      )}
+
       {/* ‏المعرّف على الحاوية مرّة واحدة: تكراره على كل ورقة يُنتج معرّفات مُكرَّرة في DOM. */}
       <div id="label-sheets" data-print-root className="flex flex-col items-center gap-5">
         {sheets.map((sheet, sheetIndex) => (
