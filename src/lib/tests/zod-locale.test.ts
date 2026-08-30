@@ -37,4 +37,23 @@ describe("رسائل التحقّق بالعربية", () => {
     expect(run.ok).toBe(false);
     if (!run.ok) expect(run.error).toMatch(/[؀-ۿ]/);
   });
+
+  /*
+   * ‏والحارسُ الحاسم: الترجمةُ **لا تعتمد على إعدادٍ عامّ**. أُصلح الاستيراد أوّلًا فمرّت
+   * ‏الاختباراتُ محلّيًّا **وبقيت الرسالة إنجليزية على الإنتاج** — لأنّ `z.config` حالةٌ
+   * ‏في نسخةِ الوحدة، وحزمُ الخادم قد يُحمّل المخطّطات في نسخةٍ أخرى. فيُقاس هنا أنّ
+   * ‏الترجمة تعمل **ولو أُلغي الإعدادُ العامّ تمامًا**.
+   */
+  it("‏الترجمة لا تعتمد على الإعداد العامّ — تعمل ولو أُعيدت اللغة إنجليزيةً", async () => {
+    const z = await import("zod");
+    z.config(z.locales.en());
+    try {
+      const run = runTestCalc("proctor", {});
+      if (run.ok) throw new Error("‏كان يُنتظر فشلُ التحقّق");
+      expect(run.error, run.error).not.toMatch(/Invalid input|expected|received|Required/i);
+      expect(run.error, run.error).toMatch(/[؀-ۿ]/);
+    } finally {
+      z.config(z.locales.ar());
+    }
+  });
 });
