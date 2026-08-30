@@ -103,17 +103,18 @@ export function reportToHtml(m: ExportModel): { body: string; header: string; fo
     `<div style="font-size:9px;color:#888;border-top:1px solid #eee;padding-top:3px">` +
     `«${esc(co.slogan_ar ?? "جودة نختبرها.. وثقة نبني عليها")}»` +
     (co.report_footer_ar ? ` — ${esc(co.report_footer_ar)}` : "") +
+    /*
+     * ‏`HTMLtoDOCX` يحقن رقمَ الصفحة **بنهاية أوّل فقرة** في التذييل، بلا فاصل — فطُبع
+     * ‏في Word «… اختبارات جيوتقنية3» ملتصقًا. رُئي بالعين في الملفّ مفتوحًا (حُوّل
+     * ‏بـLibreOffice وصُيِّر صورًا). ووضعُ الفاصل في آخر الـ`div` لم ينفع — الرقمُ لا
+     * ‏يأتي هناك. فمكانُه هنا بالضبط، ملاصقًا لموضع الحقن.
+     */
+    ` · صفحة ` +
     // ‏نفس تصحيح الكشف المطبوع: الرمز المبهم مكانه داخل الـQR لا في سطرٍ يُقرأ بالعين.
     // ‏وما يُكتب بيدٍ هو رقم الشهادة، ويردّ حالة الاعتماد.
     (m.cert
       ? `<span style="float:left">${esc(`للتحقّق: ${m.cert.cert_number} على ${verifyHomeLabel()}`)}</span>`
       : "") +
-    /*
-     * ‏`HTMLtoDOCX` يُلحق رقمَ الصفحة بنهاية فقرة التذييل **بلا فاصل**، فطُبع في Word
-     * ‏«… اختبارات جيوتقنية3» ملتصقًا. رُئي بالعين في تصدير Word مفتوحًا. فيُوضع الفاصل
-     * ‏والكلمة قبله، فيصير الرقم جزءًا مقروءًا: «… جيوتقنية · صفحة 3».
-     */
-    ` · صفحة ` +
     `</div>` +
     (stamp ? `<div style="text-align:left"><img src="${esc(stamp)}" alt="${esc(STAMP_ALT_AR)}" width="90" height="90" /></div>` : "");
 
