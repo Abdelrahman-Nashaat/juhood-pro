@@ -13,6 +13,7 @@ import { evaluateTestTraceability, combineGateReasons } from "@/lib/tests/tracea
 import { TEST_KEY_AR, REPORT_TYPE_AR, type TestKey, type ReportType } from "@/lib/types";
 import type { ApprovalSnapshot } from "@/lib/reports/snapshot";
 import { pickReportParty, type PartyCandidate } from "@/lib/reports/party";
+import { certificateSummaryAr } from "@/lib/cert/summary-ar";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ActionResult } from "./clients";
 
@@ -371,7 +372,7 @@ export async function issueCertificateForReportAction(reportId: string): Promise
     results: snap.tests.flatMap((t) => t.results.map((r) => ({ label: `${t.test_type} — ${r.label}`, value: r.value, unit: r.unit }))),
     standards: snap.standards,
     passed: snap.overall_passed,
-    summary: `${typeAr} «${report.title}» معتمدة وصحيحة، صادرة عن شركة جهود برو المحدودة.`,
+    summary: certificateSummaryAr(typeAr, report.title),
   };
 
   const { data, error } = await supabase.rpc("issue_certificate", {

@@ -35,7 +35,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   if (buyerRes.error || sellerRes.error) throw new Error("تعذّر قراءة بيانات البائع/المشتري — أعد تحميل الصفحة.");
   const { data: items } = itemsRes, { data: buyer } = buyerRes, { data: seller } = sellerRes;
 
-  const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr, 150) : null;
+  const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr) : null;
   // ‏رمزُ التتبّع بديلٌ لا مرافق — انظر شرح `trackQrDataUrl` في وثيقة الفاتورة.
   const trackQrDataUrl =
     !qrDataUrl && invoice.invoice_number ? await urlQrDataUrl(scanUrl(invoice.invoice_number), 150) : null;

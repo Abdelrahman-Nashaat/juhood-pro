@@ -43,7 +43,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
     .maybeSingle();
   const egsReady = !!egs?.production_csid;
 
-  const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr, 200) : null;
+  const qrDataUrl = invoice.zatca_qr ? await zatcaQrDataUrl(invoice.zatca_qr) : null;
 
   const originalNumber = invoice.original_invoice_id
     ? (await supabase.from("invoices").select("invoice_number").eq("id", invoice.original_invoice_id).single()).data?.invoice_number ?? null
