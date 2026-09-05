@@ -128,6 +128,20 @@ if (token) {
     select coalesce(sum(n),0)::int as n from public.verify_guess_counters
      where bucket = '${BUCKET_SCAN}';`);
   check("ولم يُحتسب المسحُ في عدّاد التخمين", guessRows[0]?.n === 0, JSON.stringify(guessRows));
+
+  /*
+   * ‏وكبحُ التكرار — الفحصُ الذي كان غائبًا فمرّ العيب. الشرطُ كان يقارن **الرمز**
+   * ‏بعمود **رقم الشهادة**، فلا يطابق شيئًا: ٢٠١ مسحةً تكتب ٢٠١ صفًّا. والقياسُ هنا
+   * ‏على السجلّ نفسِه لا على نيّة الشيفرة.
+   */
+  const scanRows = await sql(`
+    select count(*)::int as n from public.certificate_scans
+     where ip = '${BUCKET_SCAN}' and created_at > now() - interval '10 minutes';`);
+  check(
+    `٢٠١ مسحةً في دقائق كتبت ${scanRows[0]?.n} صفًّا لا ٢٠١ — الكبحُ يقع`,
+    scanRows[0]?.n != null && scanRows[0].n <= 3,
+    `rows=${scanRows[0]?.n}`,
+  );
 }
 
 console.log("\n[٣] الرقمُ المتسلسل — مختصرٌ ومحدود");
