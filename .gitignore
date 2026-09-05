@@ -87,3 +87,6 @@ chartshot/
 scripts/tmp-*
 test-results/
 _review/worksheets/
+
+# Serena LSP tooling (machine-local)
+.serena/

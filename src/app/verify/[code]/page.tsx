@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { BadgeCheck, ShieldX, ShieldAlert, RefreshCw, ArrowRight } from "lucide-react";
-import { createPublicClient } from "@/lib/supabase/public";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveClientIp } from "@/lib/cert/client-ip";
 import { formatDate } from "@/lib/utils";
 import { performedLabel } from "@/lib/cert/performed-label";
 
@@ -69,10 +70,20 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
   const decoded = decodeURIComponent(code);
 
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || null;
+  /*
+   * ‏العنوانُ يُشتقّ **هنا** من رأس المنصّة، ولم يعد قيمةً يستطيع أحدٌ تمريرها:
+   * `verify_certificate` ‏سُحبت منحتُها عن `public`/`anon`/`authenticated` في الهجرة 0038،
+   * ‏فلا تُنادى إلّا من هذا الخادم بمفتاح `service_role`. وقبلها كان مفتاحُ `anon` منشورًا
+   * ‏في حزمة المتصفّح، فمن أراد الكنسَ ينادي الـRPC مباشرةً ويُدوّر `p_ip` وهميًّا —
+   * ‏أي أنّ الحدَّ كان يقع على العميل الشريف وحدَه.
+   *
+   * ‏والعميلُ المميَّز هنا لا يقرأ جدولًا: نداءٌ واحدٌ لدالّةٍ `SECURITY DEFINER` تنتقي
+   * ‏حقولَها بيدها. وهو ما يجعل هذه الصفحة عامّةً بلا أن تكون القاعدةُ عامّة.
+   */
+  const { bucket: ip } = resolveClientIp(h);
   const ua = h.get("user-agent");
 
-  const supabase = createPublicClient();
+  const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("verify_certificate", {
     p_code: decoded,
     p_ip: ip ?? undefined,
@@ -94,10 +105,15 @@ export default async function VerifyResultPage({ params }: { params: Promise<{ c
     return (
       <ResultShell tone="warn">
         <Icon tone="warn" />
-        <h1 className="font-display text-xl font-bold text-orange-700">تجاوزت حد الاستعلامات اليومي</h1>
+        <h1 className="font-display text-xl font-bold text-orange-700">كثرة بحثٍ بالرقم من هذا الاتصال</h1>
+        {/*
+          * ‏الرسالةُ تسمّي المخرج. الحدُّ لم يعد يقع على المسح إطلاقًا — يقع على **البحث
+          * ‏بالرقم المتسلسل** وحده. فمن معه الوثيقة يمسح رمزَها ويمرّ بلا حدّ، وقولُ ذلك
+          * ‏له أنفعُ من «أعد المحاولة لاحقًا» التي تتركه واقفًا أمام بابٍ مفتوح.
+          */}
         <p className="mt-2 text-sm leading-7 text-muted-foreground">
-          وصلت عمليات التحقق من هذا الاتصال إلى الحد المسموح خلال 24 ساعة. أعد المحاولة لاحقًا،
-          أو تواصل مع المختبر مباشرة للتحقق من الشهادة.
+          كثُر البحث بالأرقام من هذا الاتصال اليوم. <b>امسح الرمز المطبوع على الوثيقة</b> —
+          المسح مفتوح بلا حدّ ويعرض السجل كاملًا. وإن لم يكن الرمز واضحًا فتواصل مع المختبر مباشرة.
         </p>
       </ResultShell>
     );
