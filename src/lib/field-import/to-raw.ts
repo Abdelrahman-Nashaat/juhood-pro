@@ -11,7 +11,9 @@ import { splitTarget, type TemplateColumn, type TemplateSheet } from "./template
  * التحقق في مكانين يُنتج رسالتَي خطأ مختلفتين للسبب الواحد.
  */
 
-export type CellValue = string | number | boolean | null | undefined;
+export type { CellValue } from "@/lib/sheet/cell-input";
+import type { CellValue } from "@/lib/sheet/cell-input";
+import { parseCellNumber } from "@/lib/sheet/cell-input";
 
 export type SheetPayload = {
   /** قيم كتلة «بيانات الكشف»، بمفاتيحها الآلية. */
@@ -21,22 +23,13 @@ export type SheetPayload = {
 };
 
 /**
- * تحويل خلية إلى رقم. الأرقام الآتية من إكسل أرقامٌ أصلًا، لكن اللصق اليدوي يُنتج نصًّا
- * قد يحمل فاصلة آلاف أو أرقامًا عربية-هندية أو مسافة غير فاصلة — وكلّها تُقرأ NaN بلا هذا.
+ * ‏تحويلُ خليّةٍ إلى رقم — **التنفيذُ في `lib/sheet/cell-input.ts`** ويُعاد تصديره هنا.
+ *
+ * ‏كان تنفيذان: هذا، وآخرُ داخل `live-sheet.tsx` **لا يقرأ الفاصلة العشرية العربية `٫`**.
+ * ‏فالفنّيُّ الذي يكتب `1٫67` بلوحةٍ عربية يمرّ من بابٍ ويُردّ من الآخر صامتًا. صار
+ * ‏المطبِّعُ واحدًا يستورده الجميع — والاتّفاقُ بنيويّ لا مصادفةً تُقاس.
  */
-export function toNumber(v: CellValue): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (typeof v !== "string") return null;
-  const normalized = v
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) // ٠-٩
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)) // ۰-۹ (فارسية)
-    .replace(/[٫٬]/g, (d) => (d === "٫" ? "." : "")) // الفاصلة العشرية العربية
-    .replace(/[,\s  ]/g, "")
-    .trim();
-  if (!normalized) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
-}
+export const toNumber = parseCellNumber;
 
 function toText(v: CellValue): string | null {
   if (v == null) return null;

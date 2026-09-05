@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, FunctionSquare, RotateCcw, TriangleAlert } from "lucide-react";
 import { evaluateGrid, type EvaluatedCell } from "@/lib/sheet/evaluate";
+import { parseCellNumber } from "@/lib/sheet/cell-input";
 import type { SheetGrid } from "@/lib/sheet/layout";
 
 /**
@@ -45,9 +46,14 @@ export function LiveSheet({ grid, exportHref }: Props) {
     setDraft((d) => ({ ...d, [addr]: text }));
     const t = text.trim();
     if (t === "") { setEdits((e) => ({ ...e, [addr]: null })); return; }
-    const n = Number(t.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+    /*
+     * ‏**المطبِّعُ مشتركٌ مع المستورد** (`lib/sheet/cell-input`). كان هنا تنفيذٌ ثانٍ يقرأ
+     * ‏الأرقام `٠-٩` **ولا يقرأ الفاصلة العشرية العربية `٫`** — فالفنّيُّ بلوحةٍ عربية يكتب
+     * `1٫67` ‏فيقبلها الملفُّ المرفوع وترفضها الشاشةُ صامتةً. جوابان لمدخلٍ واحد.
+     */
+    const n = parseCellNumber(t);
     // ‏نصٌّ ليس رقمًا لا يُحوَّل صفرًا: الصفرُ الصامت هو عينُ العطب الذي رفع نسبة دكٍّ راسبة.
-    if (Number.isFinite(n)) setEdits((e) => ({ ...e, [addr]: n }));
+    if (n != null) setEdits((e) => ({ ...e, [addr]: n }));
   };
 
   const reset = () => { setEdits({}); setDraft({}); };
