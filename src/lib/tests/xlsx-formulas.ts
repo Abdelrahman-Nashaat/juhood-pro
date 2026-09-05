@@ -26,9 +26,19 @@ export type XlCell =
   | { t: string }
   | null;
 
+/**
+ * ‏مسارُ الحقل الخام الذي جاءت منه قيمةُ الصفّ.
+ *
+ * `array` ‏حاضرةٌ حين يكون كلُّ عمودٍ عنصرًا في مصفوفة (نقطة قياس · تجربة · منخل)،
+ * ‏فالعمودُ `i` هو `raw[array][i][field]`. وغائبةٌ للقيم المفردة: `raw[field]`.
+ */
+export type XlSource = { array?: string; field: string };
+
 export type XlRow = {
   /** مفتاح ثابت يُشار إليه من المعادلات عبر `{name}`. فريد داخل الورقة. */
   name: string;
+  /** ‏مسارُ المصدر الخام — **بلا هذا لا تُحفظ الخليّة**. انظر `input()`. */
+  src?: XlSource;
   labelAr: string;
   labelEn?: string;
   unit?: string;
@@ -69,7 +79,24 @@ const W_FORMULA = "({m_cws}-{m_cs})/({m_cs}-{m_c})*100";
 const arr = <T,>(len: number, f: (i: number) => T): T[] =>
   Array.from({ length: len }, (_, i) => f(i));
 
-/** ‏صفُّ قياسٍ مُدخَل. */
+/**
+ * ‏صفُّ قياسٍ مُدخَل.
+ *
+ * ‏و`src` — **مسارُ الحقل الخام — يُصرَّح هنا في السطر الذي يقرأ القيمة**، لأنّه المكان
+ * ‏الوحيد الذي يعرفه. وبلا تصريحٍ لا سبيل إلى العكس: `Placed` في `layout.ts` يحمل
+ * `{row, cols}` ‏فقط، واسمُ الصفّ `mold` لا يدلّ على `mold_mass_g`. فاشتقاقُ المسار
+ * ‏من الاسم تخمينٌ **يكتب الرقم في الحقل الخطأ بصمت** — أخطرُ ما يمكن أن يقع هنا.
+ *
+ * ‏**وغيابُه يعني: لا يُحفَظ.** وهو الاتّجاه الآمن: من نسي التصريح أقفل خانةً، ومن خمّن
+ * ‏أفسد قياسًا. ولذلك تبقى بلا `src`:
+ *  · `plate_load: p,s` — مبنيّان من `result.summary.curve`، أي **مخرجاتٌ محسوبة ومقرَّبة**.
+ *    ‏حفظُهما يحوّل ناتجًا مشتقًّا إلى «قياسٍ أصليّ» في سجلٍّ معتمَد.
+ *  · `cbr: std01,std02` — ثوابتُ المعيار (6.894757 · 10.342136 MPa) لا قراءات.
+ *  · `cbr: area,zero` — لهما افتراضٌ (`?? 1935` · `?? 0`)، فالمعروضُ قد يكون افتراضًا
+ *    ‏لا قيمةً مخزَّنة؛ وحفظُه **يُجمِّد افتراضًا واقعةً**.
+ *  · `cbr: pen,load` — مصفوفتُهما `loaded` **مُرشَّحة** من `points`، فرقمُ العمود لا
+ *    ‏يساوي فهرسَ العنصر في الخام. تحتاج خريطةَ فهارس لا مسارًا.
+ */
 function input(
   name: string,
   labelAr: string,
@@ -77,8 +104,9 @@ function input(
   vals: (number | null)[],
   unit?: string,
   dp?: number,
+  src?: XlSource,
 ): XlRow {
-  return { name, labelAr, labelEn, unit, dp, cells: vals.map((v) => ({ v })) };
+  return { name, labelAr, labelEn, unit, dp, src, cells: vals.map((v) => ({ v })) };
 }
 
 /** ‏صفُّ معادلة — نفس الصيغة لكل عمود. */
@@ -119,9 +147,9 @@ function moistureSheet(b: Built): XlSheet {
     columns: dets.map((d, i) => String(d.container_id || `قراءة ${i + 1}`)),
     rows: [
       heading("h_in", "القياسات المُدخَلة"),
-      input("m_c", "وزن العلبة الفارغة", "Container (M_c)", dets.map((d) => n(d.m_c)), "g", 2),
-      input("m_cws", "العلبة + التربة الرطبة", "Container + moist (M_cws)", dets.map((d) => n(d.m_cws)), "g", 2),
-      input("m_cs", "العلبة + التربة الجافة", "Container + dry (M_cs)", dets.map((d) => n(d.m_cs)), "g", 2),
+      input("m_c", "وزن العلبة الفارغة", "Container (M_c)", dets.map((d) => n(d.m_c)), "g", 2, { array: "determinations", field: "m_c" }),
+      input("m_cws", "العلبة + التربة الرطبة", "Container + moist (M_cws)", dets.map((d) => n(d.m_cws)), "g", 2, { array: "determinations", field: "m_cws" }),
+      input("m_cs", "العلبة + التربة الجافة", "Container + dry (M_cs)", dets.map((d) => n(d.m_cs)), "g", 2, { array: "determinations", field: "m_cs" }),
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
       formula("m_w", "كتلة الماء", "Mass of water", c, "{m_cws}-{m_cs}", { unit: "g", dp: 2 }),
       formula("m_s", "كتلة المادة الجافة", "Mass of dry solids", c, "{m_cs}-{m_c}", { unit: "g", dp: 2 }),
@@ -148,28 +176,28 @@ function fieldDensitySheet(b: Built): XlSheet {
 
   const rows: XlRow[] = [
     heading("h_par", "المرجع والمعايير"),
-    input("mdd", "الكثافة الجافة القصوى المرجعية (MDD)", "Max dry density (Proctor)", [mdd], "g/cm³", 3),
-    input("req", "أدنى نسبة دك مطلوبة", "Required RC", [n(b.raw.required_rc_percent)], "%", 1),
+    input("mdd", "الكثافة الجافة القصوى المرجعية (MDD)", "Max dry density (Proctor)", [mdd], "g/cm³", 3, { field: "mdd_ref" }),
+    input("req", "أدنى نسبة دك مطلوبة", "Required RC", [n(b.raw.required_rc_percent)], "%", 1, { field: "required_rc_percent" }),
     heading("h_in", "القياسات المُدخَلة"),
   ];
 
   if (nuclear) {
-    rows.push(input("rt", "الكثافة الرطبة (جهاز نووي)", "Wet density (nuclear)", pts.map((p) => n(p.wet_density_g_cm3)), "g/cm³", 3));
+    rows.push(input("rt", "الكثافة الرطبة (جهاز نووي)", "Wet density (nuclear)", pts.map((p) => n(p.wet_density_g_cm3)), "g/cm³", 3, { array: "points", field: "wet_density_g_cm3" }));
   } else {
     rows.push(
-      input("jar_before", "الوعاء + المخروط قبل الاختبار", "Jar + cone before", pts.map((p) => n(p.jar_cone_before_g)), "g", 1),
-      input("jar_after", "الوعاء + المخروط بعد الاختبار", "Jar + cone after", pts.map((p) => n(p.jar_cone_after_g)), "g", 1),
-      input("cone_plate", "رمل المخروط + القاعدة (معايرة)", "Sand in cone + plate", pts.map((p) => n(p.cone_plate_sand_g)), "g", 1),
-      input("sand_rho", "الكثافة المعايرة للرمل", "Sand bulk density", pts.map((p) => n(p.sand_density_g_cm3)), "g/cm³", 3),
-      input("wet_soil", "وزن التربة الرطبة من الحفرة", "Wet soil from hole", pts.map((p) => n(p.wet_soil_g)), "g", 1),
+      input("jar_before", "الوعاء + المخروط قبل الاختبار", "Jar + cone before", pts.map((p) => n(p.jar_cone_before_g)), "g", 1, { array: "points", field: "jar_cone_before_g" }),
+      input("jar_after", "الوعاء + المخروط بعد الاختبار", "Jar + cone after", pts.map((p) => n(p.jar_cone_after_g)), "g", 1, { array: "points", field: "jar_cone_after_g" }),
+      input("cone_plate", "رمل المخروط + القاعدة (معايرة)", "Sand in cone + plate", pts.map((p) => n(p.cone_plate_sand_g)), "g", 1, { array: "points", field: "cone_plate_sand_g" }),
+      input("sand_rho", "الكثافة المعايرة للرمل", "Sand bulk density", pts.map((p) => n(p.sand_density_g_cm3)), "g/cm³", 3, { array: "points", field: "sand_density_g_cm3" }),
+      input("wet_soil", "وزن التربة الرطبة من الحفرة", "Wet soil from hole", pts.map((p) => n(p.wet_soil_g)), "g", 1, { array: "points", field: "wet_soil_g" }),
     );
   }
 
   if (allCans) {
     rows.push(
-      input("m_cws", "العلبة + التربة الرطبة", "Can + moist", pts.map((p) => n(p.wet_soil_can_g)), "g", 2),
-      input("m_cs", "العلبة + التربة الجافة", "Can + dry", pts.map((p) => n(p.dry_soil_can_g)), "g", 2),
-      input("m_c", "وزن العلبة الفارغة", "Can", pts.map((p) => n(p.can_g)), "g", 2),
+      input("m_cws", "العلبة + التربة الرطبة", "Can + moist", pts.map((p) => n(p.wet_soil_can_g)), "g", 2, { array: "points", field: "wet_soil_can_g" }),
+      input("m_cs", "العلبة + التربة الجافة", "Can + dry", pts.map((p) => n(p.dry_soil_can_g)), "g", 2, { array: "points", field: "dry_soil_can_g" }),
+      input("m_c", "وزن العلبة الفارغة", "Can", pts.map((p) => n(p.can_g)), "g", 2, { array: "points", field: "can_g" }),
     );
   }
 
@@ -193,7 +221,7 @@ function fieldDensitySheet(b: Built): XlSheet {
           unit: "%", dp: 1, tol: 0.06,
           expect: arr(c, (i) => fieldVal(b, `p${i + 1}_w`)),
         })
-      : input("w", "نسبة الرطوبة w", "Water content", pts.map((p) => n(p.w_percent)), "%", 1),
+      : input("w", "نسبة الرطوبة w", "Water content", pts.map((p) => n(p.w_percent)), "%", 1, { array: "points", field: "w_percent" }),
     /*
      * ‏هذه هي الخليّة بعينها. في إكسل المختبر كانت `ρd = ρt` — بلا القسمة — فقفزت
      * ‏نسبة الدك من ٩٢٫٩٪ راسبة إلى ٩٦٫٦٪ «مطابق». هنا المعادلة مكشوفة على الورقة.
@@ -242,18 +270,18 @@ function proctorSheet(b: Built): XlSheet {
     columns: arr(c, (i) => `نقطة ${i + 1}`),
     rows: [
       heading("h_par", "ثوابت القالب"),
-      input("V", "حجم القالب المعايَر", "Calibrated mold volume", [V], "cm³", 1),
+      input("V", "حجم القالب المعايَر", "Calibrated mold volume", [V], "cm³", 1, { field: "mold_volume_cm3" }),
       /*
        * ‏وزنُ القالب الفارغ: تركُه فارغًا كان يُحتسب صفرًا، فيُحسب **وزن القالب تربةً**.
        * ‏وجودُه هنا خليّةً ظاهرة يجعل النسيان مرئيًّا لمن يفتح الملف.
        */
-      input("mold", "وزن القالب الفارغ", "Empty mold mass", [mold], "g", 1),
-      input("gs", "الوزن النوعي Gs", "Specific gravity", [n(b.raw.gs)], "", 2),
+      input("mold", "وزن القالب الفارغ", "Empty mold mass", [mold], "g", 1, { field: "mold_mass_g" }),
+      input("gs", "الوزن النوعي Gs", "Specific gravity", [n(b.raw.gs)], "", 2, { field: "gs" }),
       heading("h_in", "القياسات المُدخَلة"),
-      input("mold_soil", "القالب + التربة المدكوكة", "Mold + compacted soil", pts.map((p) => n(p.mold_soil_mass_g)), "g", 1),
-      input("m_cws", "العلبة + التربة الرطبة", "Can + moist", pts.map((p) => n(p.m_cws)), "g", 2),
-      input("m_cs", "العلبة + التربة الجافة", "Can + dry", pts.map((p) => n(p.m_cs)), "g", 2),
-      input("m_c", "وزن العلبة الفارغة", "Can", pts.map((p) => n(p.m_c)), "g", 2),
+      input("mold_soil", "القالب + التربة المدكوكة", "Mold + compacted soil", pts.map((p) => n(p.mold_soil_mass_g)), "g", 1, { array: "points", field: "mold_soil_mass_g" }),
+      input("m_cws", "العلبة + التربة الرطبة", "Can + moist", pts.map((p) => n(p.m_cws)), "g", 2, { array: "points", field: "m_cws" }),
+      input("m_cs", "العلبة + التربة الجافة", "Can + dry", pts.map((p) => n(p.m_cs)), "g", 2, { array: "points", field: "m_cs" }),
+      input("m_c", "وزن العلبة الفارغة", "Can", pts.map((p) => n(p.m_c)), "g", 2, { array: "points", field: "m_c" }),
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
       formula("rt", "الكثافة الرطبة ρt = (M−القالب)/V", "Wet density", c, "({mold_soil}-{$mold})/{$V}", { unit: "g/cm³", dp: 3 }),
       formula("w", "نسبة الرطوبة w", "Water content", c, W_FORMULA, { unit: "%", dp: 1 }),
@@ -305,10 +333,10 @@ function atterbergSheet(b: Built): XlSheet {
 
   const rows: XlRow[] = [
     heading("h_ll", "تجارب حد السيولة (LL)"),
-    input("blows", "عدد الضربات N", "Blows", ll.map((t) => n(t.blows)), "", 0),
-    input("l_cws", "العلبة + الرطبة", "Can + moist", ll.map((t) => n(t.m_cws)), "g", 2),
-    input("l_cs", "العلبة + الجافة", "Can + dry", ll.map((t) => n(t.m_cs)), "g", 2),
-    input("l_c", "العلبة الفارغة", "Can", ll.map((t) => n(t.m_c)), "g", 2),
+    input("blows", "عدد الضربات N", "Blows", ll.map((t) => n(t.blows)), "", 0, { array: "ll_trials", field: "blows" }),
+    input("l_cws", "العلبة + الرطبة", "Can + moist", ll.map((t) => n(t.m_cws)), "g", 2, { array: "ll_trials", field: "m_cws" }),
+    input("l_cs", "العلبة + الجافة", "Can + dry", ll.map((t) => n(t.m_cs)), "g", 2, { array: "ll_trials", field: "m_cs" }),
+    input("l_c", "العلبة الفارغة", "Can", ll.map((t) => n(t.m_c)), "g", 2, { array: "ll_trials", field: "m_c" }),
     formula("lw", "رطوبة التجربة w", "Trial water content", ll.length,
       "({l_cws}-{l_cs})/({l_cs}-{l_c})*100", { unit: "%", dp: 2 }),
   ];
@@ -331,9 +359,9 @@ function atterbergSheet(b: Built): XlSheet {
 
   rows.push(
     heading("h_pl", "تجارب حد اللدونة (PL)"),
-    input("p_cws", "العلبة + الرطبة", "Can + moist", pl.map((t) => n(t.m_cws)), "g", 2),
-    input("p_cs", "العلبة + الجافة", "Can + dry", pl.map((t) => n(t.m_cs)), "g", 2),
-    input("p_c", "العلبة الفارغة", "Can", pl.map((t) => n(t.m_c)), "g", 2),
+    input("p_cws", "العلبة + الرطبة", "Can + moist", pl.map((t) => n(t.m_cws)), "g", 2, { array: "pl_trials", field: "m_cws" }),
+    input("p_cs", "العلبة + الجافة", "Can + dry", pl.map((t) => n(t.m_cs)), "g", 2, { array: "pl_trials", field: "m_cs" }),
+    input("p_c", "العلبة الفارغة", "Can", pl.map((t) => n(t.m_c)), "g", 2, { array: "pl_trials", field: "m_c" }),
     formula("pw", "رطوبة التجربة w", "Trial water content", pl.length,
       "({p_cws}-{p_cs})/({p_cs}-{p_c})*100", { unit: "%", dp: 2 }),
     { name: "pl", labelAr: "حد اللدونة PL (متوسط مقرَّب)", labelEn: "Plastic limit", unit: "%", dp: 0,
@@ -408,11 +436,17 @@ function sieveSheet(b: Built): XlSheet {
     columns: sieves.map((s, i) => String(s.label || `${n(s.opening_mm) ?? i} mm`)),
     rows: [
       heading("h_par", "الكتلة الكليّة"),
+      /*
+       * ‏صفٌّ مبنيٌّ يدًا لأنّ خليّتَه إمّا قيمةٌ مُدخَلة أو معادلةُ مجموع. و`src` يخصّ
+       * ‏الحالة الأولى وحدَها — والثانيةُ معادلةٌ لا تُحفظ أصلًا. (‏أمسك الجردُ غيابَه هنا:
+       * ‏صفٌّ لا يمرّ من `input()` كان سيفلت من التصريح.)
+       */
       { name: "total", labelAr: "الكتلة الكليّة للعيّنة", labelEn: "Total sample mass", unit: "g", dp: 1,
+        src: { field: "total_mass_g" },
         cells: [total != null ? { v: total } : { f: "SUM({ret:range})" }] },
       heading("h_in", "القياسات"),
-      input("open", "فتحة المنخل", "Sieve opening", sieves.map((s) => n(s.opening_mm)), "mm", 3),
-      input("ret", "الوزن المحتجَز", "Mass retained", sieves.map((s) => n(s.mass_retained_g)), "g", 1),
+      input("open", "فتحة المنخل", "Sieve opening", sieves.map((s) => n(s.opening_mm)), "mm", 3, { array: "sieves", field: "opening_mm" }),
+      input("ret", "الوزن المحتجَز", "Mass retained", sieves.map((s) => n(s.mass_retained_g)), "g", 1, { array: "sieves", field: "mass_retained_g" }),
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
       formula("pret", "% المحتجَز", "% retained", c, "{ret}/{$total}*100", { unit: "%", dp: 2 }),
       // ‏التراكمي: مجموع المحتجَز حتى هذا المنخل — مرجعٌ ممتدٌّ من أول عمود إلى العمود الحالي.
@@ -493,8 +527,8 @@ function chemicalSheet(b: Built): XlSheet {
     columns: ["العيّنة"],
     rows: [
       heading("h_in", "القياسات المُدخَلة"),
-      input("dry", "كتلة العيّنة المجفَّفة بالفرن (B)", "Oven-dry mass", [dry], "g", 2),
-      input("ash", "كتلة الرماد بعد الحرق (C)", "Ash mass", [ash], "g", 2),
+      input("dry", "كتلة العيّنة المجفَّفة بالفرن (B)", "Oven-dry mass", [dry], "g", 2, { field: "organic_oven_dry_g" }),
+      input("ash", "كتلة الرماد بعد الحرق (C)", "Ash mass", [ash], "g", 2, { field: "organic_ash_g" }),
       heading("h_calc", "المحسوبات (معادلات حيّة)"),
       formula("ashpct", "نسبة الرماد", "Ash content", 1, "{ash}/{dry}*100", { unit: "%", dp: 2 }),
       formula("om", "المادة العضوية = 100 − الرماد", "Organic matter", 1, "100-{ashpct}", {

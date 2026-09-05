@@ -20,6 +20,14 @@ export type EvaluatedCell = {
   value: number | null;
   text: string | null;
   error: string | null;
+  /**
+   * ‏موضعُ الخليّة في `raw_inputs`، أو `null` فلا تُحفَظ.
+   *
+   * `kind: "input"` ‏تعني «قابلةٌ للتحرير في المسوّدة»؛ و`save` تعني «تُكتب في الفحص».
+   * ‏وهما ليسا واحدًا: خانتا قرص التحميل `p`/`s` مبنيّتان من `summary.curve` — أي
+   * ‏مخرجاتٌ محسوبة — فتُحرَّر تجريبًا ولا تُحفَظ، وإلّا صار ناتجٌ مشتقٌّ «قياسًا أصليًّا».
+   */
+  save: import("./layout").CellSource | null;
 };
 
 export type EvaluatedRow = {
@@ -177,12 +185,12 @@ export function evaluateGrid(
         let cell: EvaluatedCell;
         if (c.kind === "value") {
           const v = raw.get(c.addr);
-          cell = { addr: c.addr, col: c.col, kind: "input", formula: null, value: typeof v === "number" ? v : null, text: null, error: null };
+          cell = { addr: c.addr, col: c.col, kind: "input", formula: null, value: typeof v === "number" ? v : null, text: null, error: null, save: c.save };
         } else if (c.kind === "text") {
-          cell = { addr: c.addr, col: c.col, kind: "text", formula: null, value: null, text: c.t, error: null };
+          cell = { addr: c.addr, col: c.col, kind: "text", formula: null, value: null, text: c.t, error: null, save: null };
         } else {
           const r2 = results.get(c.addr) ?? { value: null, text: null, error: "#N/A" };
-          cell = { addr: c.addr, col: c.col, kind: "formula", formula: c.f, value: r2.value, text: r2.text, error: r2.error };
+          cell = { addr: c.addr, col: c.col, kind: "formula", formula: c.f, value: r2.value, text: r2.text, error: r2.error, save: null };
         }
         byAddr.set(c.addr, cell);
         return cell;

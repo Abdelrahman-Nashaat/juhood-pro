@@ -61,6 +61,25 @@ export function isWritable(sheet: EvaluatedSheet, a: CellAddr): boolean {
   return sheet.byAddr.get(addrOf(a))?.kind === "input";
 }
 
+/**
+ * ‏**وهذه أضيق: هل تُكتب في الفحص؟** التحريرُ مسوّدةٌ، والحفظُ واقعة.
+ *
+ * ‏خانةٌ تُحرَّر ولا تُحفَظ ليست عيبًا — هي ما يجعل «ماذا لو» ممكنًا على قيمةٍ مشتقّة
+ * ‏بلا أن تُكتب مكانَ قياس. وخانتا قرص التحميل `p`/`s` مثالُها: مبنيّتان من
+ * `result.summary.curve` ‏(مقرَّبة)، فحفظُهما يُحوّل ناتجًا محسوبًا إلى قياسٍ أصليّ في
+ * ‏سجلٍّ معتمَد — وهو ما تمنعه قاعدة «لا تُختلق واقعةُ قياس».
+ */
+export function isSavable(sheet: EvaluatedSheet, a: CellAddr): boolean {
+  return sheet.byAddr.get(addrOf(a))?.save != null;
+}
+
+/** ‏العناوينُ التي تُحرَّر ولا تُحفَظ — تُعرَض للمستخدم ولا تُخفى. */
+export function editableNotSavable(sheet: EvaluatedSheet): string[] {
+  const out: string[] = [];
+  for (const [addr, c] of sheet.byAddr) if (c.kind === "input" && c.save == null) out.push(addr);
+  return out.sort();
+}
+
 /** ‏الصفوفُ التي فيها خلايا، مرتَّبة — التنقّلُ الرأسيّ يتخطّى صفوفَ العناوين. */
 export function dataRows(sheet: EvaluatedSheet): number[] {
   return sheet.rows.filter((r) => r.kind === "data").map((r) => r.row);

@@ -27,8 +27,17 @@ export const colLetter = (i: number): string => {
 /** ‏عناوين خلايا كل صفّ — تُبنى المعادلات عليها. */
 export type Placed = Map<string, { row: number; cols: number[] }>;
 
+/**
+ * ‏موضعُ الخليّة في `raw_inputs` — **الخريطةُ العكسية**، وهي كلُّ ما يجعل الحفظ ممكنًا.
+ *
+ * ‏لا تُشتقّ من `Placed` (‏فيه `{row, cols}` فقط) ولا من اسم الصفّ (‏`mold` لا يدلّ على
+ * `mold_mass_g`)، ‏بل **يصرّح بها البنّاء** في السطر الذي يقرأ القيمة (`XlRow.src`).
+ * ‏و`index` هو موضعُ العمود في المصفوفة — يُحسب هنا لأنّه شأنُ التموضع.
+ */
+export type CellSource = { array?: string; field: string; index: number };
+
 export type GridCell =
-  | { kind: "value"; col: number; addr: string; v: number }
+  | { kind: "value"; col: number; addr: string; v: number; save: CellSource | null }
   | { kind: "text"; col: number; addr: string; t: string }
   | { kind: "formula"; col: number; addr: string; f: string };
 
@@ -146,7 +155,11 @@ function attempt(sheet: XlSheet, dead: Set<string>): { grid: SheetGrid; newlyDea
       if ("t" in cell) { cells.push({ kind: "text", col, addr, t: cell.t }); return; }
       if ("v" in cell) {
         if (cell.v == null) { cells.push(null); return; }
-        cells.push({ kind: "value", col, addr, v: cell.v });
+        // ‏بلا `src` مصرَّحٍ ⇒ `save: null` ⇒ الخليّة تُحرَّر مسوّدةً ولا تُحفظ أبدًا.
+        cells.push({
+          kind: "value", col, addr, v: cell.v,
+          save: r.src ? { ...r.src, index: i } : null,
+        });
         return;
       }
       const f = resolveRef(cell.f, placed, col);

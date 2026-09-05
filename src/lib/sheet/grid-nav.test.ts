@@ -5,7 +5,7 @@ import { runTestCalc } from "@/lib/tests/run";
 import { FORMULA_CASES } from "@/lib/tests/xlsx-formulas.cases";
 import { toClipboardGrid } from "./cell-input";
 import {
-  addrOf, copyBox, describePaste, isWritable, moveFocus, nextInTabOrder,
+  addrOf, copyBox, describePaste, editableNotSavable, isWritable, moveFocus, nextInTabOrder,
   planPaste, selectionBox, sheetBounds,
 } from "./grid-nav";
 
@@ -180,6 +180,35 @@ describe("كلُّ الأوراق — لصقةٌ تغطّي الورقة كلَ�
     }
     // ‏وما رُفض يُقال: لصقةٌ بهذا الحجم تصيب محسوباتٍ حتمًا، فصمتٌ هنا يعني ابتلاعًا.
     if (p.rejectedComputed.length) expect(describePaste(p)).toMatch(/محسوبة/);
+  });
+});
+
+/*
+ * ‏**جردُ ما يُحرَّر ولا يُحفَظ — مثبَّتٌ بالاسم لا مُخمَّن.**
+ *
+ * ‏هذه هي الخانات التي تبدو قابلةً للتحرير وليست قياسًا: مشتقّاتٌ أو ثوابتُ معيارٍ أو
+ * ‏قيمٌ لها افتراض. وكانت **غير مرئيّة** حتى صار لكلّ صفٍّ `src` مصرَّح. وتثبيتُ الجرد
+ * ‏يجعل أيَّ صفٍّ جديدٍ بلا مصدر **يُسقط الفحص** بدل أن يمرّ صامتًا إلى مسار الحفظ.
+ */
+describe("ما يُحرَّر ولا يُحفَظ — جردٌ مثبَّت", () => {
+  const EXPECTED: Record<string, string[]> = {
+    // ‏`p` و`s` من `result.summary.curve` — مخرجاتٌ محسوبة ومقرَّبة لا قراءات مراحل.
+    plate_load: ["p", "s"],
+    // ‏ثابتا المعيار (‏6.894757 · 10.342136 MPa)، والمساحةُ والصفرُ لهما افتراض،
+    // ‏و`pen`/`load` مصفوفتُهما مُرشَّحة فرقمُ العمود ≠ فهرسُ العنصر في الخام.
+    cbr: ["area", "load", "pen", "std01", "std02", "zero"],
+  };
+
+  const keys = [...new Set(FORMULA_CASES.map((c) => c.testKey))];
+  it.each(keys)("%s", (key) => {
+    const s = sheetOf(key);
+    const rowOf = new Map<string, string>();
+    for (const r of s.rows) {
+      if (r.kind !== "data") continue;
+      for (const c of r.cells) if (c) rowOf.set(c.addr, r.name);
+    }
+    const names = [...new Set(editableNotSavable(s).map((a) => rowOf.get(a)!))].sort();
+    expect(names, `${key}: خانات تُحرَّر ولا تُحفَظ`).toEqual(EXPECTED[key] ?? []);
   });
 });
 
