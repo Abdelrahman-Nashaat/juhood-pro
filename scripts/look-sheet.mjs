@@ -34,12 +34,25 @@ const links = await page.locator('a[href^="/tests/"]').evaluateAll((els) =>
 );
 if (!links.length) { console.error("✗ لا فحوص في القائمة."); process.exit(1); }
 
+/*
+ * ‏**ورقةٌ بعمودَي بياناتٍ فأكثر** — وليست أيَّ ورقة. أوّلُ تشغيلٍ فتح ورقةَ التحليل
+ * ‏الكيميائي وفيها **عمودٌ واحد**، فطبع القياسُ «السهمُ الأيسر لا يحرّك الخليّة» وظننتُه
+ * ‏عطبًا — وهو الصوابُ بعينه: لا عمودَ يُنتقل إليه. أداةٌ تقيس على حالةٍ لا تُظهر ما
+ * ‏تدّعي قياسَه **تكذب في الاتّجاهين**: تُبلّغ عطبًا غير قائم، وتُخفي عطبًا قائمًا.
+ */
 let found = null;
-for (const href of links.slice(0, 12)) {
+for (const href of links.slice(0, 16)) {
   await page.goto(base + href, { waitUntil: "networkidle", timeout: 45_000 });
-  if (await page.getByText("ورقة الحسابات — معادلات حيّة").count()) { found = href; break; }
+  if (!(await page.getByText("ورقة الحسابات — معادلات حيّة").count())) continue;
+  const cols = await page.locator("table").filter({ hasText: "البيان" }).first()
+    .locator("thead tr").last().locator("th").count();
+  const dataCols = cols - 4; // ‏رقمُ الصفّ + البيان + Item + الوحدة
+  console.log(`  · ${href} — أعمدةُ بيانات: ${dataCols}`);
+  if (dataCols >= 2) { found = href; break; }
+  if (!found) found = href; // ‏احتياطٌ إن لم تُوجد ورقةٌ عريضة
 }
-if (!found) { console.error("✗ لم يُوجد فحصٌ بورقة حسابات في أوّل ١٢."); process.exit(1); }
+if (!found) { console.error("✗ لم يُوجد فحصٌ بورقة حسابات."); process.exit(1); }
+await page.goto(base + found, { waitUntil: "networkidle", timeout: 45_000 });
 console.log(`‏الفحص: ${found}`);
 
 const sheet = page.locator("table").filter({ hasText: "البيان" }).first();
