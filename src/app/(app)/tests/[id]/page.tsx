@@ -36,7 +36,7 @@ import { traceabilityEditPolicy } from "@/lib/tests/traceability-edit";
 import { runTestCalc } from "@/lib/tests/run";
 import { buildFormulaSheet } from "@/lib/tests/xlsx-formulas";
 import { layoutFormulaSheet } from "@/lib/sheet/layout";
-import { LiveSheet } from "@/components/sheet/live-sheet";
+import { SheetGrid } from "@/components/sheet/sheet-grid";
 import { certifiedFields } from "@/lib/tests/trust";
 
 import type { Metadata } from "next";
@@ -347,7 +347,7 @@ export default async function TestDetailPage({ params }: { params: Promise<{ id:
             <Card>
               <CardHeader><CardTitle>ورقة الحسابات — معادلات حيّة</CardTitle></CardHeader>
               <CardContent>
-                <LiveSheet grid={liveGrid} exportHref={`/tests/${test.id}/export`} />
+                <SheetGrid grid={liveGrid} exportHref={`/tests/${test.id}/export`} />
               </CardContent>
             </Card>
           )}
