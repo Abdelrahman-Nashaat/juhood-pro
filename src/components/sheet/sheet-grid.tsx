@@ -107,10 +107,27 @@ export function SheetGrid({ grid, exportHref }: Props) {
     const k = e.key;
     const moveKeys: MoveKey[] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
     if (moveKeys.includes(k as MoveKey)) {
-      // ‏داخل حقلِ إدخالٍ تُترك الأسهمُ الأفقية للمؤشّر النصّي إلّا مع Shift/Ctrl.
-      const inInput = (e.target as HTMLElement).tagName === "INPUT";
+      /*
+       * ‏**الأسهمُ الأفقية داخل حقلِ إدخال: للمؤشّر النصّي حتى يبلغ الحافّة، ثمّ للخليّة.**
+       *
+       * ‏كان الشرطُ «داخل حقلٍ ⇒ لا تنقّل» — فقِسته على الإنتاج: الخليّةُ لا تتحرّك أفقيًّا
+       * ‏أبدًا، لأنّ كلّ خانةِ قياسٍ حقلُ إدخال. أي أنّ الوصفَ المكتوب فوق الجدول
+       * (‏«الأسهم تعمل كما في إكسل») كان **ادّعاءً غير صحيح**.
+       * ‏والسلوكُ الصحيح هو سلوكُ إكسل نفسِه في وضع التحرير: المؤشّرُ يمشي في النصّ،
+       * ‏فإذا بلغ طرفَه انتقل إلى الخليّة المجاورة.
+       */
+      const el = e.target as HTMLElement;
+      const inInput = el.tagName === "INPUT";
       const horizontal = k === "ArrowLeft" || k === "ArrowRight";
-      if (inInput && horizontal && !e.shiftKey && !e.ctrlKey) return;
+      if (inInput && horizontal && !e.shiftKey && !e.ctrlKey) {
+        const inp = el as HTMLInputElement;
+        const start = inp.selectionStart ?? 0;
+        const end = inp.selectionEnd ?? 0;
+        const collapsed = start === end;
+        // ‏الحقلُ `dir="ltr"`: السهمُ الأيسر نحو بداية النصّ، والأيمنُ نحو نهايته.
+        const atEdge = k === "ArrowLeft" ? start === 0 : end === inp.value.length;
+        if (!(collapsed && atEdge)) return;
+      }
       e.preventDefault();
       go(moveFocus(sheet, focused, k as MoveKey, { rtl: true, jump: e.ctrlKey }), e.shiftKey);
       return;
@@ -239,14 +256,25 @@ export function SheetGrid({ grid, exportHref }: Props) {
         onCopy={onCopy}
         onPaste={onPaste}
       >
-        <table className="w-full min-w-[560px] border-collapse text-xs">
+        <table className="w-full min-w-[420px] border-collapse text-xs sm:min-w-[560px]">
           <caption className="sr-only">{sheet.titleAr} — جدول حسابات بمعادلات حيّة</caption>
           <thead>
             {/* ‏صفُّ عناوين إكسل: A · B · C … مطابقًا للملفّ المنزَّل. */}
             <tr className="bg-muted text-[10px] text-muted-foreground">
               <th scope="col" className="sticky start-0 z-20 w-8 bg-muted px-1 py-0.5 font-mono font-normal" aria-label="أرقام الصفوف" />
               {Array.from({ length: colCount }, (_, i) => (
-                <th key={i} scope="col" className="px-2 py-0.5 text-center font-mono font-normal" dir="ltr">
+                <th
+                  key={i}
+                  scope="col"
+                  /*
+                   * ‏العمودُ B (‏`Item` الإنجليزي) يُخفى على الضيّق — وقِيس السبب: على
+                   * ‏٣٩٠px كانت العناوينُ تملأ الشاشة و**الأرقامُ كلُّها خارجها**، أي أنّ
+                   * ‏الورقة تُعرض بلا ما فيها. ويُخفى **حرفُه معه**، فتبقى العناوينُ
+                   * ‏صادقةً: A · C · D — وهو بعينه ما يعرضه إكسل حين يُخفى عمود.
+                   */
+                  className={`px-2 py-0.5 text-center font-mono font-normal ${i === 1 ? "hidden sm:table-cell" : ""}`}
+                  dir="ltr"
+                >
                   {colLetter(i + 1)}
                 </th>
               ))}
@@ -254,7 +282,7 @@ export function SheetGrid({ grid, exportHref }: Props) {
             <tr className="bg-navy text-white">
               <th scope="col" className="sticky start-0 z-20 bg-navy px-1 py-2" aria-label="رقم الصفّ" />
               <th scope="col" className="px-2 py-2 text-start font-semibold">البيان</th>
-              <th scope="col" className="px-2 py-2 text-start font-semibold">Item</th>
+              <th scope="col" className="hidden px-2 py-2 text-start font-semibold sm:table-cell">Item</th>
               <th scope="col" className="px-2 py-2 text-center font-semibold">الوحدة</th>
               {sheet.columns.map((c, i) => (
                 <th key={i} scope="col" className="px-2 py-2 text-center font-semibold">{c}</th>
@@ -278,7 +306,7 @@ export function SheetGrid({ grid, exportHref }: Props) {
                     {r.row}
                   </th>
                   <td className="px-2 py-1.5 text-start font-medium text-navy">{r.labelAr}</td>
-                  <td className="px-2 py-1.5 text-start text-[10px] text-muted-foreground" dir="ltr">{r.labelEn ?? ""}</td>
+                  <td className="hidden px-2 py-1.5 text-start text-[10px] text-muted-foreground sm:table-cell" dir="ltr">{r.labelEn ?? ""}</td>
                   <td className="px-2 py-1.5 text-center text-muted-foreground" dir="ltr">{r.unit ?? ""}</td>
                   {sheet.columns.map((_, i) => {
                     const cell = r.cells[i] ?? null;
@@ -315,7 +343,7 @@ export function SheetGrid({ grid, exportHref }: Props) {
       {/* ‏مفتاحُ الألوان — حدُّ الثقة يُقال لا يُضمَر. */}
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         <li className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm border border-border bg-white" aria-hidden /> قياسٌ يُدخَل
+          <span className="inline-block h-3 w-3 rounded-sm border border-navy/40 bg-white" aria-hidden /> قياسٌ يُدخَل
         </li>
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm border border-blue-200 bg-blue-50" aria-hidden /> معادلةٌ محسوبة — لا تُكتب
